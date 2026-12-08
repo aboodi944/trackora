@@ -58,8 +58,8 @@ npx @bubblewrap/cli build
     navigationColor: "#101217",
     backgroundColor: "#101217",
     startUrl: "/",
-    iconUrl: "/pwa-512x512.png",
-    maskableIconUrl: "/pwa-maskable-512x512.png",
+    iconUrl: new URL("/pwa-512x512.png", appOrigin).href,
+    maskableIconUrl: new URL("/pwa-maskable-512x512.png", appOrigin).href,
     appVersionName: "1.0.0",
     appVersionCode: 1,
     shortcuts: [
@@ -67,13 +67,13 @@ npx @bubblewrap/cli build
         name: "Scan Hardware",
         shortName: "Scan",
         url: "/?action=scan",
-        icon: "/pwa-192x192.png"
+        icon: new URL("/pwa-192x192.png", appOrigin).href
       },
       {
         name: "Floor Audit",
         shortName: "Audit",
         url: "/?action=audit",
-        icon: "/pwa-192x192.png"
+        icon: new URL("/pwa-192x192.png", appOrigin).href
       }
     ],
     features: {
