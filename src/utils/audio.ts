@@ -1,10 +1,13 @@
+import { triggerNativeHaptic } from './nativeAndroid';
+
 /**
  * Synthesizes a crisp scanner beep using the Web Audio API
- * and triggers device vibration if supported on Android.
+ * and triggers native Android Capacitor Haptics / vibration.
  */
 let audioCtx: AudioContext | null = null;
 
 export function playBeep(type: 'success' | 'warning' | 'error' = 'success') {
+  void triggerNativeHaptic(type);
   try {
     const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass) return;

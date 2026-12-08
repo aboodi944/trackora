@@ -3,6 +3,7 @@ import { Smartphone, Monitor, Wifi, BatteryCharging, Sparkles, Download, RotateC
 import { PricingTier } from '../types/asset';
 import { useLanguage } from '../i18n/LanguageContext';
 import { PWAInstallButton } from './PWAInstallButton';
+import { isStandaloneMobileApp } from '../utils/nativeAndroid';
 
 interface AndroidFrameProps {
   children: React.ReactNode;
@@ -21,11 +22,13 @@ export const AndroidFrame: React.FC<AndroidFrameProps> = ({
   onExportData,
   onOpenPlayStore,
 }) => {
-  const { t, isRtl, dir } = useLanguage();
+  const { t } = useLanguage();
   const [isMobileMode, setIsMobileMode] = useState<boolean>(true);
+  const [isNativeShell, setIsNativeShell] = useState<boolean>(() => isStandaloneMobileApp());
   const [currentTime, setCurrentTime] = useState<string>('09:41');
 
   useEffect(() => {
+    setIsNativeShell(isStandaloneMobileApp());
     const updateTime = () => {
       const d = new Date();
       const hours = d.getHours().toString().padStart(2, '0');
@@ -36,6 +39,14 @@ export const AndroidFrame: React.FC<AndroidFrameProps> = ({
     const interval = setInterval(updateTime, 30000);
     return () => clearInterval(interval);
   }, []);
+
+  if (isNativeShell) {
+    return (
+      <div className="h-[100dvh] w-full bg-[#101217] text-slate-100 flex flex-col overflow-hidden font-sans selection:bg-blue-600 pt-safe pb-safe">
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0d0f14] text-slate-100 flex flex-col font-sans selection:bg-blue-600">

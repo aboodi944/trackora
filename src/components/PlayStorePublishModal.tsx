@@ -247,24 +247,57 @@ npx @bubblewrap/cli build
                 </div>
               )}
 
-              <div className="bg-blue-500/10 border border-blue-500/25 rounded-2xl p-4 flex items-start gap-3">
-                <Info className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
+              <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-4 flex items-start gap-3">
+                <Info className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                 <div className="text-xs text-slate-300 leading-relaxed">
-                  <span className="font-bold text-white">Downloadable .APK &amp; Play Store .AAB:</span> Trackora includes full Service Worker caching and Android adaptive PNG icons (<code className="text-blue-300 font-mono">192px &amp; 512px</code>). Because Android APK compilation requires Java JDK &amp; Android SDK, use <strong className="text-white">PWABuilder</strong> below to cloud-compile and download your signed <code className="text-emerald-300 font-mono">.apk</code> file in ~15 seconds.
+                  <span className="font-bold text-white">Native Android Project Configured (/android):</span> Trackora now includes a full <strong className="text-white">Capacitor Android Studio &amp; Gradle</strong> project (<code className="text-emerald-300 font-mono">com.trackora.itassets</code>) with native StatusBar, SplashScreen, Haptics, hardware Back button, Camera permissions, and an automated GitHub Actions <code className="text-blue-300 font-mono">.apk</code> / <code className="text-blue-300 font-mono">.aab</code> build workflow.
                 </div>
               </div>
 
-              {/* Method 1: Instant Cloud APK & AAB Download via PWABuilder */}
-              <div className="bg-[#171a22] border border-emerald-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md">
+              {/* Method 1: Native Android Studio / Gradle APK Build */}
+              <div className="bg-[#0b0d13] border border-emerald-500/30 rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between text-xs text-slate-300">
+                  <div className="flex items-center gap-1.5 font-mono">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                    <span className="font-bold text-white">Native Android APK &amp; Play Store AAB (Android Studio / Gradle)</span>
+                  </div>
+                  <button
+                    onClick={() => copyToClipboard('npm run cap:sync && cd android && ./gradlew assembleDebug bundleRelease', 'gradle')}
+                    className="flex items-center gap-1 text-slate-300 hover:text-white transition-colors"
+                  >
+                    {copiedKey === 'gradle' ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <span className="text-emerald-400 font-medium">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <pre className="text-[11px] font-mono text-emerald-400/90 whitespace-pre-wrap overflow-x-auto p-2.5 bg-black/50 rounded-xl leading-relaxed">
+{`# Sync assets to /android & open Android Studio:
+npm run cap:android
+
+# Or compile APK + Play Store AAB via CLI (or push to GitHub Actions):
+npm run cap:sync && cd android && ./gradlew assembleDebug bundleRelease`}
+                </pre>
+              </div>
+
+              {/* Method 2: Instant Cloud APK & AAB Download via PWABuilder */}
+              <div className="bg-[#171a22] border border-white/10 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase tracking-wider">
-                      Download .APK / .AAB Now
+                    <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-bold uppercase tracking-wider">
+                      Cloud Packager
                     </span>
                     <h4 className="text-xs font-bold text-white">Generate Signed APK Online (PWABuilder)</h4>
                   </div>
                   <p className="text-[11px] text-slate-300 leading-relaxed">
-                    Opens Trackora in PWABuilder. Click <strong className="text-white">Package for stores → Android → Download Package</strong> to download a ZIP containing <code className="text-emerald-300 font-mono">app-release-signed.apk</code> (for direct phone installation) and <code className="text-blue-300 font-mono">.aab</code> (for Play Store).
+                    Alternatively, package Trackora online via PWABuilder to download <code className="text-emerald-300 font-mono">app-release-signed.apk</code> and <code className="text-blue-300 font-mono">.aab</code> without installing Android Studio.
                   </p>
                 </div>
                 <a
@@ -278,12 +311,12 @@ npx @bubblewrap/cli build
                 </a>
               </div>
 
-              {/* Method 2: Google Official CLI (Bubblewrap) */}
+              {/* Method 3: Google Official CLI (Bubblewrap) */}
               <div className="bg-[#0b0d13] border border-white/10 rounded-2xl p-4 space-y-2">
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <div className="flex items-center gap-1.5 font-mono">
                     <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-                    <span>Method 2: Google Bubblewrap CLI (Terminal)</span>
+                    <span>Method 3: Google Bubblewrap CLI (TWA)</span>
                   </div>
                   <button
                     onClick={() => copyToClipboard(bubblewrapCommand, 'bubblewrap')}

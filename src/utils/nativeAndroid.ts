@@ -1,0 +1,86 @@
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { SplashScreen } from '@capacitor/splash-screen';
+import { App as CapApp } from '@capacitor/app';
+import { Haptics, NotificationType, ImpactStyle } from '@capacitor/haptics';
+
+export function isNativeAndroid(): boolean {
+  try {
+    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  } catch {
+    return false;
+  }
+}
+
+export function isStandaloneMobileApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (Capacitor.isNativePlatform()) return true;
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function initNativeAndroidShell(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+
+  try {
+    await StatusBar.setStyle({ style: Style.Dark });
+    if (Capacitor.getPlatform() === 'android') {
+      await StatusBar.setBackgroundColor({ color: '#131720' });
+    }
+  } catch {
+    // Ignore status bar errors on unsupported platforms
+  }
+
+  try {
+    await SplashScreen.hide();
+  } catch {
+    // Ignore splash screen errors
+  }
+}
+
+export async function triggerNativeHaptic(type: 'success' | 'warning' | 'error' | 'tap'): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    if (type === 'tap') {
+      await Haptics.impact({ style: ImpactStyle.Light });
+    } else if (type === 'success') {
+      await Haptics.notification({ type: NotificationType.Success });
+    } else if (type === 'warning') {
+      await Haptics.notification({ type: NotificationType.Warning });
+    } else {
+      await Haptics.notification({ type: NotificationType.Error });
+    }
+  } catch {
+    // Ignore haptic failures
+  }
+}
+
+export function registerAndroidBackHandler(onBack: () => boolean): () => void {
+  if (!Capacitor.isNativePlatform()) {
+    return () => {};
+  }
+
+  let removed = false;
+  const listenerPromise = CapApp.addListener('backButton', ({ canGoBack }) => {
+    const handled = onBack();
+    if (!handled) {
+      if (canGoBack) {
+        window.history.back();
+      } else {
+        CapApp.exitApp();
+      }
+    }
+  });
+
+  return () => {
+    if (removed) return;
+    removed = true;
+    listenerPromise.then((handle) => handle.remove()).catch(() => {});
+  };
+}

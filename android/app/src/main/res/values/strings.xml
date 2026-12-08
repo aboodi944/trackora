@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Trackora</string>
+    <string name="title_activity_main">Trackora</string>
+    <string name="package_name">com.trackora.itassets</string>
+    <string name="custom_url_scheme">com.trackora.itassets</string>
+</resources>

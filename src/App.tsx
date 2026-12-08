@@ -23,6 +23,7 @@ import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { PlayStorePublishModal } from './components/PlayStorePublishModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { playBeep } from './utils/audio';
+import { initNativeAndroidShell, registerAndroidBackHandler } from './utils/nativeAndroid';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 
 const STORAGE_KEY_ASSETS = 'assetpulse_fleet_v1';
@@ -116,6 +117,40 @@ function MainAppContent() {
       console.warn('Could not save tier to localStorage', e);
     }
   }, [activeTier]);
+
+  useEffect(() => {
+    void initNativeAndroidShell();
+  }, []);
+
+  useEffect(() => {
+    return registerAndroidBackHandler(() => {
+      if (isPlayStoreOpen) { setIsPlayStoreOpen(false); return true; }
+      if (isDriveOpen) { setIsDriveOpen(false); return true; }
+      if (isMonetizationOpen) { setIsMonetizationOpen(false); return true; }
+      if (isAuditOpen) { setIsAuditOpen(false); return true; }
+      if (isPrintOpen) { setIsPrintOpen(false); return true; }
+      if (isFormOpen) { setIsFormOpen(false); return true; }
+      if (isDetailOpen) { setIsDetailOpen(false); return true; }
+      if (isSignatureOpen) { setIsSignatureOpen(false); return true; }
+      if (isScannerOpen) { setIsScannerOpen(false); return true; }
+      if (currentTab !== 'dashboard') {
+        setCurrentTab('dashboard');
+        return true;
+      }
+      return false;
+    });
+  }, [
+    isPlayStoreOpen,
+    isDriveOpen,
+    isMonetizationOpen,
+    isAuditOpen,
+    isPrintOpen,
+    isFormOpen,
+    isDetailOpen,
+    isSignatureOpen,
+    isScannerOpen,
+    currentTab,
+  ]);
 
   // Handlers
   const handleSelectAsset = (asset: ITAsset) => {
