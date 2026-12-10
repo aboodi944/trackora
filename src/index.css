@@ -240,3 +240,75 @@ button, a {
   font-weight: 700;
 }
 .trackora-settings { overflow-y: auto; }
+
+:root {
+  --trackora-motion-short: 120ms;
+  --trackora-motion-enter: 220ms;
+  --trackora-motion-standard: cubic-bezier(0.2, 0, 0, 1);
+  --trackora-motion-decelerate: cubic-bezier(0, 0, 0, 1);
+}
+
+@keyframes trackora-screen-enter {
+  from { opacity: 0.75; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes trackora-surface-enter {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes trackora-scrim-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.trackora-screen {
+  animation: trackora-screen-enter var(--trackora-motion-enter) var(--trackora-motion-decelerate);
+}
+
+.fixed.inset-0.z-50 {
+  animation: trackora-scrim-enter var(--trackora-motion-short) var(--trackora-motion-standard);
+}
+
+.fixed.inset-0.z-50 > :first-child,
+.trackora-settings[open],
+#trackora-language-list {
+  animation: trackora-surface-enter var(--trackora-motion-enter) var(--trackora-motion-decelerate);
+}
+
+.trackora-nav-item,
+.trackora-nav-icon,
+.trackora-header-button,
+.trackora-setting-row,
+.trackora-language-option {
+  transition: color var(--trackora-motion-short) var(--trackora-motion-standard),
+    background-color var(--trackora-motion-short) var(--trackora-motion-standard),
+    scale var(--trackora-motion-short) var(--trackora-motion-standard);
+}
+
+.trackora-nav-item:active .trackora-nav-icon,
+.trackora-header-button:active,
+button.trackora-setting-row:active,
+.trackora-language-option:active {
+  scale: 0.97;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trackora-screen,
+  .fixed.inset-0.z-50,
+  .fixed.inset-0.z-50 > :first-child,
+  .trackora-settings[open],
+  #trackora-language-list {
+    animation: none;
+  }
+
+  .trackora-nav-item,
+  .trackora-nav-icon,
+  .trackora-header-button,
+  .trackora-setting-row,
+  .trackora-language-option {
+    transition: none;
+    scale: none;
+  }
+}
