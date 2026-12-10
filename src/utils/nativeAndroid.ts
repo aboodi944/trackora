@@ -28,14 +28,12 @@ export function isStandaloneMobileApp(): boolean {
 export async function initNativeAndroidShell(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
 
-  try {
-    await StatusBar.setStyle({ style: Style.Dark });
-    if (Capacitor.getPlatform() === 'android') {
-      await StatusBar.setBackgroundColor({ color: '#131720' });
-    }
-  } catch {
-    // Ignore status bar errors on unsupported platforms
-  }
+  const appearance = window.matchMedia('(prefers-color-scheme: light)');
+  const updateStatusBar = () => {
+    void StatusBar.setStyle({ style: appearance.matches ? Style.Light : Style.Dark }).catch(() => {});
+  };
+  appearance.addEventListener('change', updateStatusBar);
+  updateStatusBar();
 
   try {
     await SplashScreen.hide();
