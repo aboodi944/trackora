@@ -1,18 +1,20 @@
-import { useRef } from 'react';
-import { Plus, Shield, Settings, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Plus, Shield, Settings, X, Check, Languages, ChevronDown } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
-import { LANGUAGES, type LanguageCode } from '../i18n/translations';
+import { LANGUAGES } from '../i18n/translations';
 
 interface TopBarProps {
   title: string;
   onOpenAddModal: () => void;
   onOpenDriveModal: () => void;
-  onExportData: () => void;
+  onExportData: () => Promise<boolean>;
 }
 
 export function TopBar({ title, onOpenAddModal, onOpenDriveModal, onExportData }: TopBarProps) {
   const { t, language, setLanguage, isRtl } = useLanguage();
   const settings = useRef<HTMLDialogElement>(null);
+  const [languagesOpen, setLanguagesOpen] = useState(false);
+  const [backupStatus, setBackupStatus] = useState('');
   const close = () => settings.current?.close();
 
   return (
@@ -27,7 +29,7 @@ export function TopBar({ title, onOpenAddModal, onOpenDriveModal, onExportData }
         aria-label={t('addAsset')} onClick={onOpenAddModal}>
         <Plus size={22} aria-hidden="true" />
       </button>
-      <dialog ref={settings} className="trackora-settings" dir={isRtl ? 'rtl' : 'ltr'} aria-labelledby="settings-heading">
+      <dialog ref={settings} onClose={() => setLanguagesOpen(false)} className="trackora-settings" dir={isRtl ? 'rtl' : 'ltr'} aria-labelledby="settings-heading">
         <div className="trackora-header flex items-center justify-between px-4 py-2">
           <h2 id="settings-heading" className="text-lg font-bold">Settings</h2>
           <button type="button" className="trackora-header-button" aria-label="Close settings" onClick={close}>
@@ -35,18 +37,42 @@ export function TopBar({ title, onOpenAddModal, onOpenDriveModal, onExportData }
           </button>
         </div>
         <div className="mx-auto grid max-w-xl gap-6 p-4">
-          <label className="grid gap-2 font-medium">
-            {t('switchLanguage')}
-            <select className="trackora-setting-row" value={language}
-              onChange={(event) => setLanguage(event.target.value as LanguageCode)}>
-              {LANGUAGES.map(({ code, nativeName }) => <option key={code} value={code}>{nativeName}</option>)}
-            </select>
-          </label>
+          <div className="grid gap-2">
+            <button type="button" className="trackora-setting-row flex items-center gap-3"
+              aria-expanded={languagesOpen} aria-controls="trackora-language-list"
+              onClick={() => setLanguagesOpen(!languagesOpen)}>
+              <Languages size={20} aria-hidden="true" />
+              <span className="flex-1">{t('switchLanguage')} · {LANGUAGES.find((option) => option.code === language)?.nativeName}</span>
+              <ChevronDown size={18} aria-hidden="true" />
+            </button>
+            {languagesOpen && (
+              <ul id="trackora-language-list" className="grid gap-1 rounded-3xl bg-[var(--trackora-nav-bg)] p-2">
+                {LANGUAGES.map(({ code, nativeName, flag }) => (
+                  <li key={code}>
+                    <button type="button" aria-pressed={language === code} className="trackora-language-option"
+                      onClick={() => { setLanguage(code); setLanguagesOpen(false); }}>
+                      <span aria-hidden="true">{flag}</span>
+                      <span className="flex-1" lang={code}>{nativeName}</span>
+                      {language === code && <Check size={19} aria-hidden="true" />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <div className="trackora-setting-row">Appearance · Follows device settings</div>
           <button type="button" className="trackora-setting-row"
             onClick={() => { close(); onOpenDriveModal(); }}>{t('googleDriveSync')}</button>
           <button type="button" className="trackora-setting-row"
-            onClick={onExportData}>Export backup</button>
+            onClick={async () => {
+              setBackupStatus('');
+              try {
+                if (await onExportData()) setBackupStatus('Backup exported.');
+              } catch {
+                setBackupStatus('Could not export the backup. Try another save location.');
+              }
+            }}>Export backup</button>
+          {backupStatus && <p role="status">{backupStatus}</p>}
         </div>
       </dialog>
     </header>
