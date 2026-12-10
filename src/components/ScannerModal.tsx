@@ -260,10 +260,10 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
   const quickFleetAssets = assets.slice(0, 4);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 pt-[max(8px,env(safe-area-inset-top,0px))] pb-[max(16px,env(safe-area-inset-bottom,0px))] sm:px-4 bg-black/70 backdrop-blur-xl">
       <div className="w-full max-w-md h-full md:h-[690px] bg-[#141720] md:rounded-[36px] border border-white/10 flex flex-col overflow-hidden shadow-2xl relative">
         {/* Material 3 Top Header */}
-        <div className="h-16 px-5 bg-[#171b26]/90 border-b border-white/[0.08] flex items-center justify-between z-20 shrink-0">
+        <div className="h-16 px-5 bg-[var(--m3-surface-container-high)] border-b border-white/[0.08] flex items-center justify-between z-20 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
               <Camera className="w-5 h-5" />
@@ -308,7 +308,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
         </div>
 
         {/* Viewfinder Viewport */}
-        <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden">
+        <div className="relative flex-1 min-h-0 bg-black flex items-center justify-center overflow-hidden">
           {/* Always keep <video> mounted so videoRef.current is valid during camera init */}
           <video
             ref={videoRef}
@@ -356,7 +356,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
           {/* Viewfinder HUD Overlay (shown when camera stream is live) */}
           {cameraActive && (
             <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
-              <div className="relative w-64 h-64 border-2 border-blue-400/80 rounded-3xl shadow-[0_0_30px_rgba(59,130,246,0.35)] flex items-center justify-center">
+              <div className="relative w-[min(65vw,260px,42dvh)] aspect-square border-2 border-blue-400/80 rounded-3xl shadow-[0_0_30px_rgba(59,130,246,0.35)] flex items-center justify-center">
                 <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-blue-400 rounded-tl-xl" />
                 <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-blue-400 rounded-tr-xl" />
                 <div className="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-blue-400 rounded-bl-xl" />
@@ -365,18 +365,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                 <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-red-500 to-transparent shadow-[0_0_10px_#ef4444] animate-pulse" />
               </div>
 
-              <div className="mt-4 flex items-center gap-2 pointer-events-auto">
-                <p className="text-[11px] font-medium text-slate-200 bg-black/75 px-4 py-1.5 rounded-full backdrop-blur-xl border border-white/10 shadow-lg">
-                  {lastDecodedText ? `Scanned: ${lastDecodedText}` : t('scannerPrompt')}
-                </p>
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="p-2 rounded-full bg-black/75 hover:bg-black text-slate-200 border border-white/10 shadow-lg"
-                  title="Scan from Photo"
-                >
-                  <ImagePlus className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              {lastDecodedText && <p role="status" className="mt-3 max-w-[90%] truncate rounded-xl bg-black/70 px-3 py-1 text-xs text-white">{lastDecodedText}</p>}
             </div>
           )}
 
@@ -391,7 +380,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
         </div>
 
         {/* Material 3 Bottom Drawer */}
-        <div className="p-4 bg-[#141720] border-t border-white/[0.08] shrink-0">
+        <div className="p-3 bg-[var(--m3-surface-container)] border-t border-[var(--m3-outline-variant)] shrink-0 max-h-[44dvh] overflow-y-auto">
           {scannedAsset ? (
             <div className="bg-[#1c212d] border border-emerald-500/30 rounded-3xl p-4 space-y-3 shadow-lg">
               <div className="flex items-start justify-between gap-2">
@@ -506,19 +495,26 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="scanner-manual-tag" className="text-xs font-semibold text-slate-200">Asset tag or serial number</label>
+                <button type="button" onClick={() => fileInputRef.current?.click()} className="flex items-center gap-1 rounded-xl px-2 py-2 text-xs text-slate-200"><ImagePlus size={16} aria-hidden="true" /> Scan photo</button>
+              </div>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                 <input
                   type="text"
-                  placeholder="Enter Asset Tag or Serial..."
+                  id="scanner-manual-tag"
+                  dir="auto"
+                  autoComplete="off"
+                  placeholder="e.g. AST-12345"
                   value={manualInput}
                   onChange={(e) => setManualInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleProcessTag(manualInput)}
-                  className="flex-1 bg-[#1c212d] border border-white/10 rounded-full px-4 py-2.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500 font-mono uppercase"
+                  className="min-w-0 w-full min-h-11 bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500 font-mono uppercase"
                 />
                 <button
                   onClick={() => handleProcessTag(manualInput)}
-                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-full shadow-md active:scale-95 transition-all"
+                  className="min-h-11 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl shadow-md active:scale-95 transition-all"
                 >
                   {t('verify')}
                 </button>
