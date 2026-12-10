@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { ITAsset, SoftwareLicense, PricingTier, MaintenanceLog, Department } from './types/asset';
 import { INITIAL_ASSETS, INITIAL_LICENSES } from './data/mockAssets';
 import { AndroidFrame } from './components/AndroidFrame';
+import { FirstRunGuide } from './components/FirstRunGuide';
 import { TopBar } from './components/TopBar';
 import { BottomNav, TabType } from './components/BottomNav';
 import { DashboardView } from './components/DashboardView';
@@ -383,6 +384,7 @@ function MainAppContent() {
       onResetData={handleResetData}
       onExportData={handleExportData}
     >
+      <FirstRunGuide />
       {/* Top Android Material 3 App Bar */}
       <TopBar
         title={getTabTitle()}
