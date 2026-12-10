@@ -125,10 +125,10 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-xl">
-      <div className="w-full max-w-xl bg-[#141720] rounded-[32px] border border-white/10 flex flex-col max-h-[92vh] overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 pt-[max(8px,env(safe-area-inset-top,0px))] pb-[max(16px,env(safe-area-inset-bottom,0px))] sm:px-4 bg-black/70 backdrop-blur-xl">
+      <div className="w-full max-w-xl bg-[#141720] rounded-[32px] border border-white/10 flex flex-col max-h-full overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="h-16 px-5 bg-[#171b26]/90 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+        <div className="h-16 px-5 bg-[var(--m3-surface-container-high)] border-b border-white/[0.08] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
               <Tag className="w-5 h-5" />
@@ -163,7 +163,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 value={tag}
                 onChange={(e) => setTag(e.target.value)}
                 required
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-blue-400 font-mono uppercase focus:outline-none focus:border-blue-500 font-bold"
+                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-blue-400 font-mono uppercase focus:outline-none focus:border-blue-500 font-bold"
               />
             </div>
             <div>
@@ -175,7 +175,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 value={serialNumber}
                 onChange={(e) => setSerialNumber(e.target.value)}
                 required
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 font-mono uppercase focus:outline-none focus:border-blue-500"
+                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 font-mono uppercase focus:outline-none focus:border-blue-500"
               />
             </div>
           </div>
@@ -192,7 +192,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 value={manufacturer}
                 onChange={(e) => setManufacturer(e.target.value)}
                 required
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
+                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
               />
             </div>
             <div>
@@ -205,7 +205,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
                 required
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
+                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
               />
             </div>
           </div>
@@ -219,7 +219,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as AssetCategory)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
+                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
               >
                 <option value="laptop">Laptop</option>
                 <option value="desktop">Workstation</option>
@@ -238,7 +238,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as AssetStatus)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
+                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
               >
                 <option value="available">Available in Stock</option>
                 <option value="in_use">In Use / Assigned</option>
@@ -256,13 +256,13 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 type="text"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500 truncate"
+                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500 truncate"
               />
             </div>
           </div>
 
           {/* Financials & Depreciation */}
-          <div className="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 space-y-3">
+          <div className="bg-[var(--m3-surface-container)] p-3.5 rounded-2xl border border-[var(--m3-outline-variant)] space-y-3">
             <span className="font-bold text-slate-200 text-xs flex items-center gap-1.5">
               <DollarSign className="w-4 h-4 text-emerald-400" />
               <span>Capital Expenditure &amp; Depreciation Rules</span>
@@ -275,7 +275,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   type="number"
                   value={purchaseCost}
                   onChange={(e) => setPurchaseCost(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
+                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
                 />
               </div>
 
@@ -285,7 +285,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   type="number"
                   value={residualValue}
                   onChange={(e) => setResidualValue(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
+                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
                 />
               </div>
 
@@ -294,7 +294,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 <select
                   value={lifespanMonths}
                   onChange={(e) => setLifespanMonths(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
+                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
                 >
                   <option value="24">24 Mos (2 Years)</option>
                   <option value="36">36 Mos (3 Years - Laptop)</option>
@@ -309,14 +309,14 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   type="date"
                   value={warrantyExpires}
                   onChange={(e) => setWarrantyExpires(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2 py-1.5 text-xs text-slate-100 font-mono"
+                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2 py-1.5 text-xs text-slate-100 font-mono"
                 />
               </div>
             </div>
           </div>
 
           {/* Hardware Specs */}
-          <div className="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 space-y-3">
+          <div className="bg-[var(--m3-surface-container)] p-3.5 rounded-2xl border border-[var(--m3-outline-variant)] space-y-3">
             <span className="font-bold text-slate-200 text-xs flex items-center gap-1.5">
               <Cpu className="w-4 h-4 text-blue-400" />
               <span>Hardware Specs (Optional)</span>
@@ -330,7 +330,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   placeholder="e.g. M3 Max or Intel i7"
                   value={processor}
                   onChange={(e) => setProcessor(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
+                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
                 />
               </div>
               <div>
@@ -340,7 +340,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   placeholder="e.g. 32 GB"
                   value={ram}
                   onChange={(e) => setRam(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
+                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
                 />
               </div>
               <div>
@@ -350,7 +350,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   placeholder="e.g. 1 TB SSD"
                   value={storage}
                   onChange={(e) => setStorage(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
+                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
                 />
               </div>
               <div>
@@ -360,7 +360,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   placeholder="e.g. macOS Sonoma / Windows 11"
                   value={operatingSystem}
                   onChange={(e) => setOperatingSystem(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
+                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
                 />
               </div>
             </div>
@@ -375,7 +375,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Enrolled in Jamf Pro MDM, FileVault encryption key backed up..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
+              className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
             />
           </div>
 
