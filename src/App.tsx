@@ -22,7 +22,8 @@ import { MonetizationModal } from './components/MonetizationModal';
 import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { playBeep } from './utils/audio';
-import { initNativeAndroidShell, registerAndroidBackHandler } from './utils/nativeAndroid';
+import { registerPlugin } from '@capacitor/core';
+import { isNativeAndroid, initNativeAndroidShell, registerAndroidBackHandler } from './utils/nativeAndroid';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 
 const STORAGE_KEY_ASSETS = 'assetpulse_fleet_v1';
@@ -335,17 +336,21 @@ function MainAppContent() {
     }
   };
 
-  const handleExportData = () => {
-    playBeep('success');
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(
-      JSON.stringify({ assets, licenses, exportedAt: new Date().toISOString() }, null, 2)
-    );
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `trackora_fleet_backup_${Date.now()}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
+  const handleExportData = async (): Promise<boolean> => {
+    const json = JSON.stringify({ assets, licenses, exportedAt: new Date().toISOString() }, null, 2);
+    const name = `trackora_fleet_backup_${Date.now()}.json`;
+    if (isNativeAndroid()) {
+      return (await registerPlugin<{ save(options: { name: string; json: string }): Promise<{ saved: boolean }> }>('BackupFile').save({ name, json })).saved;
+    }
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = name;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
   };
 
   const handleOpenPrint = (asset: ITAsset) => {
