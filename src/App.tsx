@@ -373,10 +373,8 @@ function MainAppContent() {
       {/* Top Android Material 3 App Bar */}
       <TopBar
         title={getTabTitle()}
-        subtitle={t('appSubtitle')}
         onOpenAddModal={() => handleOpenAddModal()}
-        alertCount={1}
-        onAlertClick={() => setCurrentTab('dashboard')}
+        onExportData={handleExportData}
         onOpenDriveModal={() => setIsDriveOpen(true)}
       />
 
