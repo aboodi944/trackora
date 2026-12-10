@@ -353,6 +353,14 @@ function MainAppContent() {
     return true;
   };
 
+  const openDriveBackup = () => {
+    if (isNativeAndroid()) {
+      void handleExportData().catch(() => window.alert('Could not save the backup. Try another location.'));
+      return;
+    }
+    setIsDriveOpen(true);
+  };
+
   const handleOpenPrint = (asset: ITAsset) => {
     setPrintAsset(asset);
     setIsPrintOpen(true);
@@ -380,7 +388,7 @@ function MainAppContent() {
         title={getTabTitle()}
         onOpenAddModal={() => handleOpenAddModal()}
         onExportData={handleExportData}
-        onOpenDriveModal={() => setIsDriveOpen(true)}
+        onOpenDriveModal={openDriveBackup}
       />
 
       {/* Main View Router */}
@@ -395,7 +403,7 @@ function MainAppContent() {
           onSelectAsset={handleSelectAsset}
           onOpenLicenses={() => setCurrentTab('licenses')}
           onOpenMonetization={() => setIsMonetizationOpen(true)}
-          onOpenDrive={() => setIsDriveOpen(true)}
+          onOpenDrive={openDriveBackup}
         />
       )}
 
