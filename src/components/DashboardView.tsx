@@ -81,7 +81,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* 3 Material 3 Metric Sub-tiles */}
         <div className="grid grid-cols-3 gap-2 pt-3 border-t border-white/[0.06]">
-          <div className="bg-[#101217]/80 p-2.5 rounded-2xl border border-white/[0.05]">
+          <div className="trackora-stat-tile p-2.5 rounded-2xl border border-white/[0.05]">
             <span className="text-[10px] text-slate-400 block truncate">
               {t('deployedInUse')}
             </span>
@@ -89,7 +89,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {inUseCount}
             </span>
           </div>
-          <div className="bg-[#101217]/80 p-2.5 rounded-2xl border border-white/[0.05]">
+          <div className="trackora-stat-tile p-2.5 rounded-2xl border border-white/[0.05]">
             <span className="text-[10px] text-slate-400 block truncate">
               {t('inStockReady')}
             </span>
@@ -97,7 +97,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {availableCount}
             </span>
           </div>
-          <div className="bg-[#101217]/80 p-2.5 rounded-2xl border border-white/[0.05]">
+          <div className="trackora-stat-tile p-2.5 rounded-2xl border border-white/[0.05]">
             <span className="text-[10px] text-slate-400 block truncate">
               {t('repairBench')}
             </span>
