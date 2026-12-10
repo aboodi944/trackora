@@ -391,6 +391,7 @@ function MainAppContent() {
         onOpenDriveModal={openDriveBackup}
       />
 
+      <main key={currentTab} className="trackora-screen flex min-h-0 flex-1 flex-col">
       {/* Main View Router */}
       {currentTab === 'dashboard' && (
         <DashboardView
@@ -474,6 +475,8 @@ function MainAppContent() {
           </div>
         </div>
       )}
+
+      </main>
 
       {/* Bottom Material 3 Navigation Bar */}
       <BottomNav
