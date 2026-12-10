@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Plus, Save, Tag, DollarSign, Cpu } from 'lucide-react';
 import { ITAsset, AssetCategory, AssetStatus, Department } from '../types/asset';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -18,6 +18,27 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   initialAsset,
   initialTag,
 }) => {
+  const overlay = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isOpen || !window.visualViewport) return;
+    const viewport = window.visualViewport;
+    const resize = () => {
+      overlay.current?.style.setProperty('height', viewport.height + 'px');
+      overlay.current?.style.setProperty('top', viewport.offsetTop + 'px');
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && overlay.current?.contains(focused)
+          && focused.matches('input, textarea, select')) {
+        focused.scrollIntoView({ block: 'nearest' });
+      }
+    };
+    resize();
+    viewport.addEventListener('resize', resize);
+    viewport.addEventListener('scroll', resize);
+    return () => {
+      viewport.removeEventListener('resize', resize);
+      viewport.removeEventListener('scroll', resize);
+    };
+  }, [isOpen]);
   const { t, isRtl } = useLanguage();
   const [tag, setTag] = useState('');
   const [serialNumber, setSerialNumber] = useState('');
@@ -66,24 +87,21 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       // Auto-generate fresh tag if not provided
       const randomTag = initialTag || `AST-${Math.floor(10000 + Math.random() * 90000)}`;
       setTag(randomTag);
-      setSerialNumber(`SN-${Math.random().toString(36).substring(2, 10).toUpperCase()}`);
+      setSerialNumber('');
       setModel('');
-      setManufacturer('Apple');
+      setManufacturer('');
       setCategory('laptop');
       setStatus('available');
-      setLocation('HQ - Storage Cage B (Shelf 01)');
+      setLocation('');
       const today = new Date().toISOString().split('T')[0];
       setPurchaseDate(today);
-      setPurchaseCost('2400');
-      setResidualValue('400');
+      setPurchaseCost('');
+      setResidualValue('');
       setLifespanMonths('36');
-      // Set warranty 3 years from today
-      const wDate = new Date();
-      wDate.setFullYear(wDate.getFullYear() + 3);
-      setWarrantyExpires(wDate.toISOString().split('T')[0]);
+      setWarrantyExpires('');
       setProcessor('');
-      setRam('16 GB');
-      setStorage('512 GB SSD');
+      setRam('');
+      setStorage('');
       setOperatingSystem('');
       setAssignedUser('');
       setDepartment('');
@@ -95,8 +113,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tag.trim() || !model.trim() || !manufacturer.trim()) {
-      alert('Please fill in required fields: Tag, Model, and Manufacturer.');
+    if (!tag.trim() || !serialNumber.trim() || !model.trim() || !manufacturer.trim()) {
+      alert('Please fill in required fields: Tag, Serial Number, Model, and Manufacturer.');
       return;
     }
 
@@ -125,7 +143,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 pt-[max(8px,env(safe-area-inset-top,0px))] pb-[max(16px,env(safe-area-inset-bottom,0px))] sm:px-4 bg-black/70 backdrop-blur-xl">
+    <div ref={overlay} className="fixed inset-x-0 top-0 h-[100dvh] z-50 flex items-center justify-center p-2 pt-[max(8px,env(safe-area-inset-top,0px))] pb-[max(16px,env(safe-area-inset-bottom,0px))] sm:px-4 bg-black/70 backdrop-blur-xl">
       <div className="w-full max-w-xl bg-[#141720] rounded-[32px] border border-white/10 flex flex-col max-h-full overflow-hidden shadow-2xl">
         {/* Header */}
         <div className="h-16 px-5 bg-[var(--m3-surface-container-high)] border-b border-white/[0.08] flex items-center justify-between shrink-0">
@@ -151,7 +169,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
         </div>
 
         {/* Scrollable Form */}
-        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
+        <form onSubmit={handleSubmit} className="p-5 min-h-0 overflow-y-auto overscroll-contain space-y-4 text-xs flex-1 [&_input]:min-w-0 [&_input]:text-base [&_textarea]:text-base">
           {/* Tag & Serial Number */}
           <div className="grid grid-cols-2 gap-3">
             <div>
