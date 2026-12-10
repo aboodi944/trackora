@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Plus, Shield, Settings, X, Check, Languages, ChevronDown } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { isNativeAndroid } from '../utils/nativeAndroid';
 import { LANGUAGES } from '../i18n/translations';
 
 interface TopBarProps {
@@ -62,7 +63,8 @@ export function TopBar({ title, onOpenAddModal, onOpenDriveModal, onExportData }
           </div>
           <div className="trackora-setting-row">Appearance · Follows device settings</div>
           <button type="button" className="trackora-setting-row"
-            onClick={() => { close(); onOpenDriveModal(); }}>{t('googleDriveSync')}</button>
+            onClick={() => { close(); onOpenDriveModal(); }}>{isNativeAndroid() ? 'Save backup to Google Drive' : t('googleDriveSync')}</button>
+          {isNativeAndroid() && <p className="text-sm">Choose Google Drive in Android’s file picker if it is available on your device.</p>}
           <button type="button" className="trackora-setting-row"
             onClick={async () => {
               setBackupStatus('');
