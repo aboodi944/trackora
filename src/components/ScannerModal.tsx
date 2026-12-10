@@ -1,5 +1,20 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { X, Flashlight, Camera, CheckCircle2, AlertTriangle, ArrowRight, CornerDownRight, Laptop, User, MapPin } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  X,
+  Flashlight,
+  Camera,
+  CheckCircle2,
+  AlertTriangle,
+  ArrowRight,
+  CornerDownRight,
+  User,
+  MapPin,
+  SwitchCamera,
+  RefreshCw,
+  ImagePlus,
+} from 'lucide-react';
+import { BrowserMultiFormatReader, IScannerControls } from '@zxing/browser';
+import { DecodeHintType } from '@zxing/library';
 import { ITAsset } from '../types/asset';
 import { playBeep } from '../utils/audio';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -25,111 +40,55 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
 }) => {
   const { t, isRtl } = useLanguage();
   const [torchOn, setTorchOn] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [manualInput, setManualInput] = useState('');
   const [scannedAsset, setScannedAsset] = useState<ITAsset | null>(null);
   const [unrecognizedTag, setUnrecognizedTag] = useState<string | null>(null);
+  const [lastDecodedText, setLastDecodedText] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState<boolean>(false);
+  const [isInitializing, setIsInitializing] = useState<boolean>(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const controlsRef = useRef<IScannerControls | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const assetsRef = useRef<ITAsset[]>(assets);
+  const lastScanRef = useRef<{ code: string; time: number }>({ code: '', time: 0 });
+  const isPausedRef = useRef<boolean>(false);
 
-  // Quick demo test barcodes
-  const sampleTags = [
-    { tag: 'AST-10024', label: 'MacBook Pro 16" M3 Max' },
-    { tag: 'AST-10038', label: 'ThinkPad X1 Carbon Gen 11' },
-    { tag: 'AST-10077', label: 'Dell PowerEdge R750 Server' },
-    { tag: 'AST-10091', label: 'Cisco Meraki MX85 Firewall' },
-    { tag: 'AST-10115', label: 'Dell UltraSharp 4K Display' },
-    { tag: 'AST-99999', label: 'New Unregistered Tag' },
-  ];
-
-  // Camera initialization
   useEffect(() => {
-    if (!isOpen) {
-      stopCamera();
-      setScannedAsset(null);
-      setUnrecognizedTag(null);
-      return;
-    }
+    assetsRef.current = assets;
+  }, [assets]);
 
-    let isMounted = true;
-
-    async function startCamera() {
+  const stopCamera = useCallback(() => {
+    if (controlsRef.current) {
       try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          throw new Error('Camera API unavailable in this browser context.');
-        }
-
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: 'environment' },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-          audio: false,
-        });
-
-        if (!isMounted) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
-        }
-        setCameraActive(true);
-        setCameraError(null);
-      } catch (err: unknown) {
-        console.warn('Camera stream could not be started:', err);
-        setCameraActive(false);
-        setCameraError('Camera stream simulated for preview. Use quick tag triggers below.');
+        controlsRef.current.stop();
+      } catch {
+        // Ignore stop errors
       }
+      controlsRef.current = null;
     }
 
-    startCamera();
-
-    return () => {
-      isMounted = false;
-      stopCamera();
-    };
-  }, [isOpen]);
-
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach((track) => track.stop());
+      videoRef.current.srcObject = null;
     }
+
     setCameraActive(false);
     setTorchOn(false);
-  };
+    setTorchSupported(false);
+  }, []);
 
-  const toggleTorch = async () => {
-    if (!streamRef.current) return;
-    const track = streamRef.current.getVideoTracks()[0];
-    if (track && 'applyConstraints' in track) {
-      try {
-        const nextState = !torchOn;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (track as any).applyConstraints({
-          advanced: [{ torch: nextState }],
-        });
-        setTorchOn(nextState);
-      } catch {
-        setTorchOn(!torchOn);
-      }
-    } else {
-      setTorchOn(!torchOn);
-    }
-  };
-
-  const handleProcessTag = (tagInput: string) => {
+  const handleProcessTag = useCallback((tagInput: string) => {
     const cleanTag = tagInput.trim().toUpperCase();
     if (!cleanTag) return;
 
-    const match = assets.find(
+    setLastDecodedText(cleanTag);
+
+    const match = assetsRef.current.find(
       (a) =>
         a.tag.toUpperCase() === cleanTag ||
         a.serialNumber.toUpperCase() === cleanTag
@@ -139,43 +98,209 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
       playBeep('success');
       setScannedAsset(match);
       setUnrecognizedTag(null);
+      isPausedRef.current = true;
     } else {
       playBeep('warning');
       setScannedAsset(null);
       setUnrecognizedTag(cleanTag);
+      isPausedRef.current = true;
+    }
+  }, []);
+
+  const startCamera = useCallback(async (requestedFacing: 'environment' | 'user') => {
+    stopCamera();
+    setCameraError(null);
+    setIsInitializing(true);
+
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Camera access requires HTTPS or native Android permissions.');
+      }
+
+      if (!videoRef.current) {
+        throw new Error('Camera viewfinder element is not ready.');
+      }
+
+      const hints = new Map();
+      hints.set(DecodeHintType.TRY_HARDER, true);
+
+      const reader = new BrowserMultiFormatReader(hints, {
+        delayBetweenScanAttempts: 180,
+        delayBetweenScanSuccess: 1200,
+      });
+
+      const constraints: MediaStreamConstraints = {
+        video: {
+          facingMode: { ideal: requestedFacing },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      };
+
+      const controls = await reader.decodeFromConstraints(
+        constraints,
+        videoRef.current,
+        (result) => {
+          if (!result || isPausedRef.current) return;
+          const text = result.getText()?.trim();
+          if (!text) return;
+
+          const now = Date.now();
+          if (
+            lastScanRef.current.code === text &&
+            now - lastScanRef.current.time < 2000
+          ) {
+            return;
+          }
+          lastScanRef.current = { code: text, time: now };
+          handleProcessTag(text);
+        }
+      );
+
+      controlsRef.current = controls;
+      setCameraActive(true);
+      setIsInitializing(false);
+
+      // Check torch capability on active video track
+      const stream = videoRef.current?.srcObject as MediaStream | null;
+      const track = stream?.getVideoTracks()?.[0];
+      if (track && typeof track.getCapabilities === 'function') {
+        try {
+          const caps = track.getCapabilities() as MediaTrackCapabilities & { torch?: boolean };
+          setTorchSupported(Boolean(caps?.torch));
+        } catch {
+          setTorchSupported(false);
+        }
+      }
+    } catch (err: unknown) {
+      stopCamera();
+      setIsInitializing(false);
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Unable to open camera. Grant camera permission or scan from photo.';
+      setCameraError(message);
+    }
+  }, [handleProcessTag, stopCamera]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopCamera();
+      setScannedAsset(null);
+      setUnrecognizedTag(null);
+      setLastDecodedText(null);
+      isPausedRef.current = false;
+      return;
+    }
+
+    isPausedRef.current = false;
+    const timer = setTimeout(() => {
+      void startCamera(facingMode);
+    }, 60);
+
+    return () => {
+      clearTimeout(timer);
+      stopCamera();
+    };
+  }, [isOpen, facingMode, startCamera, stopCamera]);
+
+  const toggleTorch = async () => {
+    const stream = videoRef.current?.srcObject as MediaStream | null;
+    const track = stream?.getVideoTracks()?.[0];
+    if (!track || !('applyConstraints' in track)) return;
+
+    try {
+      const nextState = !torchOn;
+      await track.applyConstraints({
+        advanced: [{ torch: nextState } as MediaTrackConstraintSet],
+      });
+      setTorchOn(nextState);
+    } catch {
+      setTorchSupported(false);
+    }
+  };
+
+  const handleFlipCamera = () => {
+    setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'));
+  };
+
+  const handleScanNext = () => {
+    setScannedAsset(null);
+    setUnrecognizedTag(null);
+    setLastDecodedText(null);
+    isPausedRef.current = false;
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const hints = new Map();
+      hints.set(DecodeHintType.TRY_HARDER, true);
+      const reader = new BrowserMultiFormatReader(hints);
+      const result = await reader.decodeFromImageUrl(objectUrl);
+      const text = result.getText()?.trim();
+      if (text) {
+        handleProcessTag(text);
+      }
+    } catch {
+      playBeep('error');
+      setCameraError('No barcode or QR code detected in that photo. Try a clearer, closer shot.');
+    } finally {
+      URL.revokeObjectURL(objectUrl);
     }
   };
 
   if (!isOpen) return null;
 
+  const quickFleetAssets = assets.slice(0, 4);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-xl">
-      <div className="w-full max-w-md h-full md:h-[680px] bg-[#141720] md:rounded-[36px] border border-white/10 flex flex-col overflow-hidden shadow-2xl relative">
+      <div className="w-full max-w-md h-full md:h-[690px] bg-[#141720] md:rounded-[36px] border border-white/10 flex flex-col overflow-hidden shadow-2xl relative">
         {/* Material 3 Top Header */}
-        <div className="h-16 px-5 bg-[#171b26]/90 border-b border-white/[0.08] flex items-center justify-between z-20">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
+        <div className="h-16 px-5 bg-[#171b26]/90 border-b border-white/[0.08] flex items-center justify-between z-20 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
               <Camera className="w-5 h-5" />
             </div>
-            <span className="font-bold text-slate-100 text-sm">
+            <span className="font-bold text-slate-100 text-sm truncate">
               {t('scannerTitle')}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 shrink-0">
             <button
-              onClick={toggleTorch}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
-                torchOn ? 'bg-amber-500/20 text-amber-400' : 'text-slate-400 hover:text-slate-200 hover:bg-white/10'
-              }`}
-              title="Flashlight"
+              onClick={handleFlipCamera}
+              className="w-9 h-9 rounded-full flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+              title="Switch Camera"
+              aria-label="Switch Camera"
             >
-              <Flashlight className="w-4 h-4" />
+              <SwitchCamera className="w-4 h-4" />
             </button>
+
+            {torchSupported && (
+              <button
+                onClick={toggleTorch}
+                className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
+                  torchOn ? 'bg-amber-500/20 text-amber-400' : 'text-slate-300 hover:text-white hover:bg-white/10'
+                }`}
+                title="Flashlight"
+                aria-label="Flashlight"
+              >
+                <Flashlight className="w-4 h-4" />
+              </button>
+            )}
+
             <button
               onClick={onClose}
               className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-200 hover:bg-white/10 transition-colors"
               title={t('close')}
+              aria-label={t('close')}
             >
               <X className="w-5 h-5" />
             </button>
@@ -184,49 +309,85 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
 
         {/* Viewfinder Viewport */}
         <div className="relative flex-1 bg-black flex items-center justify-center overflow-hidden">
-          {cameraActive ? (
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              autoPlay
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full bg-radial from-[#181d28] to-black flex flex-col items-center justify-center p-6 text-center">
+          {/* Always keep <video> mounted so videoRef.current is valid during camera init */}
+          <video
+            ref={videoRef}
+            playsInline
+            muted
+            autoPlay
+            className={`w-full h-full object-cover transition-opacity duration-200 ${
+              cameraActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
+          />
+
+          {!cameraActive && (
+            <div className="absolute inset-0 bg-radial from-[#181d28] to-black flex flex-col items-center justify-center p-6 text-center z-10">
               <div className="w-16 h-16 rounded-3xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center mb-3 shadow-lg">
-                <Camera className="w-8 h-8 text-blue-400 animate-pulse" />
+                <Camera className={`w-8 h-8 text-blue-400 ${isInitializing ? 'animate-pulse' : ''}`} />
               </div>
               <p className="text-xs font-semibold text-slate-200 max-w-xs">
-                {t('scannerTitle')}
+                {isInitializing ? 'Starting camera...' : t('scannerTitle')}
               </p>
-              <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+              <p className="text-[11px] text-slate-400 mt-1.5 max-w-xs leading-relaxed">
                 {cameraError || t('scannerPrompt')}
               </p>
+
+              {!isInitializing && (
+                <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
+                  <button
+                    onClick={() => void startCamera(facingMode)}
+                    className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Retry Camera</span>
+                  </button>
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-semibold flex items-center gap-1.5 border border-white/10 active:scale-95 transition-all"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    <span>Scan Photo</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
-          {/* Viewfinder HUD Overlay */}
-          <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
-            <div className="relative w-64 h-64 border-2 border-blue-400/80 rounded-3xl shadow-[0_0_30px_rgba(59,130,246,0.35)] flex items-center justify-center">
-              {/* Corner brackets */}
-              <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-blue-400 rounded-tl-xl" />
-              <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-blue-400 rounded-tr-xl" />
-              <div className="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-blue-400 rounded-bl-xl" />
-              <div className="absolute -bottom-1 -right-1 w-6 h-6 border-b-4 border-r-4 border-blue-400 rounded-br-xl" />
+          {/* Viewfinder HUD Overlay (shown when camera stream is live) */}
+          {cameraActive && (
+            <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
+              <div className="relative w-64 h-64 border-2 border-blue-400/80 rounded-3xl shadow-[0_0_30px_rgba(59,130,246,0.35)] flex items-center justify-center">
+                <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-blue-400 rounded-tl-xl" />
+                <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-blue-400 rounded-tr-xl" />
+                <div className="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-blue-400 rounded-bl-xl" />
+                <div className="absolute -bottom-1 -right-1 w-6 h-6 border-b-4 border-r-4 border-blue-400 rounded-br-xl" />
 
-              {/* Animated Laser Barcode Line */}
-              <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-red-500 to-transparent shadow-[0_0_10px_#ef4444] animate-bounce" />
+                <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-red-500 to-transparent shadow-[0_0_10px_#ef4444] animate-pulse" />
+              </div>
 
-              <div className="w-4 h-4 border border-blue-400/50 rounded-full flex items-center justify-center">
-                <div className="w-1 h-1 bg-blue-400 rounded-full" />
+              <div className="mt-4 flex items-center gap-2 pointer-events-auto">
+                <p className="text-[11px] font-medium text-slate-200 bg-black/75 px-4 py-1.5 rounded-full backdrop-blur-xl border border-white/10 shadow-lg">
+                  {lastDecodedText ? `Scanned: ${lastDecodedText}` : t('scannerPrompt')}
+                </p>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="p-2 rounded-full bg-black/75 hover:bg-black text-slate-200 border border-white/10 shadow-lg"
+                  title="Scan from Photo"
+                >
+                  <ImagePlus className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
+          )}
 
-            <p className="text-[11px] font-medium text-slate-200 mt-4 bg-black/75 px-4 py-1.5 rounded-full backdrop-blur-xl border border-white/10 shadow-lg">
-              {t('scannerPrompt')}
-            </p>
-          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleImageUpload}
+            className="hidden"
+          />
         </div>
 
         {/* Material 3 Bottom Drawer */}
@@ -267,7 +428,6 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                 </div>
               </div>
 
-              {/* Material 3 Actions */}
               <div className="flex items-center gap-2 pt-1">
                 <button
                   onClick={() => {
@@ -303,7 +463,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                 )}
 
                 <button
-                  onClick={() => setScannedAsset(null)}
+                  onClick={handleScanNext}
                   className="py-2 px-3 rounded-full text-slate-400 hover:text-slate-200 text-xs"
                 >
                   {t('scanNext')}
@@ -338,7 +498,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                   <CornerDownRight className="w-3.5 h-3.5" />
                 </button>
                 <button
-                  onClick={() => setUnrecognizedTag(null)}
+                  onClick={handleScanNext}
                   className="py-2 px-4 rounded-full bg-white/10 hover:bg-white/15 text-slate-300 text-xs font-medium"
                 >
                   {t('dismiss')}
@@ -347,11 +507,10 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
             </div>
           ) : (
             <div className="space-y-3">
-              {/* Search Bar Input */}
               <div className="flex items-center gap-2">
                 <input
                   type="text"
-                  placeholder="AST-10024..."
+                  placeholder="Enter Asset Tag or Serial..."
                   value={manualInput}
                   onChange={(e) => setManualInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleProcessTag(manualInput)}
@@ -365,28 +524,29 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                 </button>
               </div>
 
-              {/* Fast Simulated Scanner Barcodes */}
-              <div>
-                <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5 px-1">
-                  {t('testFleetTags')}
-                </span>
-                <div className="grid grid-cols-2 gap-1.5 max-h-24 overflow-y-auto pr-1">
-                  {sampleTags.map((s) => (
-                    <button
-                      key={s.tag}
-                      onClick={() => handleProcessTag(s.tag)}
-                      className="text-left p-2 rounded-xl bg-[#1c212d] hover:bg-[#252b3a] border border-white/[0.06] hover:border-blue-400/40 transition-all group"
-                    >
-                      <div className="font-mono text-[10px] text-blue-400 group-hover:text-blue-300 font-semibold truncate">
-                        {s.tag}
-                      </div>
-                      <div className="text-[10px] text-slate-400 truncate">
-                        {s.label}
-                      </div>
-                    </button>
-                  ))}
+              {quickFleetAssets.length > 0 && (
+                <div>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block mb-1.5 px-1">
+                    {t('featuredFleetTitle')}
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5 max-h-24 overflow-y-auto pr-1">
+                    {quickFleetAssets.map((a) => (
+                      <button
+                        key={a.id}
+                        onClick={() => handleProcessTag(a.tag)}
+                        className="text-left p-2 rounded-xl bg-[#1c212d] hover:bg-[#252b3a] border border-white/[0.06] hover:border-blue-400/40 transition-all group"
+                      >
+                        <div className="font-mono text-[10px] text-blue-400 group-hover:text-blue-300 font-semibold truncate">
+                          {a.tag}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {a.manufacturer} {a.model}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </div>

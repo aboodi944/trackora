@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Smartphone, Monitor, Wifi, BatteryCharging, Sparkles, Download, RotateCcw } from 'lucide-react';
 import { PricingTier } from '../types/asset';
 import { useLanguage } from '../i18n/LanguageContext';
-import { PWAInstallButton } from './PWAInstallButton';
 import { isStandaloneMobileApp } from '../utils/nativeAndroid';
 
 interface AndroidFrameProps {
@@ -11,7 +10,6 @@ interface AndroidFrameProps {
   onOpenMonetization: () => void;
   onResetData: () => void;
   onExportData: () => void;
-  onOpenPlayStore?: () => void;
 }
 
 export const AndroidFrame: React.FC<AndroidFrameProps> = ({
@@ -20,7 +18,6 @@ export const AndroidFrame: React.FC<AndroidFrameProps> = ({
   onOpenMonetization,
   onResetData,
   onExportData,
-  onOpenPlayStore,
 }) => {
   const { t } = useLanguage();
   const [isMobileMode, setIsMobileMode] = useState<boolean>(true);
@@ -74,19 +71,6 @@ export const AndroidFrame: React.FC<AndroidFrameProps> = ({
               {t('planPrefix')}: {activeTier.toUpperCase()}
             </span>
           </button>
-
-          <PWAInstallButton onOpenApkKit={onOpenPlayStore} />
-
-          {onOpenPlayStore && (
-            <button
-              onClick={onOpenPlayStore}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 hover:border-emerald-400 transition-colors font-semibold text-[11px]"
-              title="Download Android APK & Google Play Store Package Kit"
-            >
-              <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
-              <span>APK / Play Store</span>
-            </button>
-          )}
         </div>
 
         <div className="flex items-center gap-2">

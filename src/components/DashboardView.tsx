@@ -2,7 +2,7 @@ import React from 'react';
 import { 
   Laptop, Server, Wifi, ShieldAlert, DollarSign, 
   ArrowUpRight, Clock, Plus, ScanBarcode, ClipboardCheck,
-  ChevronRight, AlertTriangle, CheckCircle2, TrendingDown, Layers, Sparkles, Cloud, Smartphone
+  ChevronRight, AlertTriangle, CheckCircle2, TrendingDown, Layers, Sparkles, Cloud
 } from 'lucide-react';
 import { ITAsset, SoftwareLicense, PricingTier } from '../types/asset';
 import { calculateDepreciation, formatCurrency, getDaysUntilWarranty, getStatusDetails } from '../utils/assetCalculations';
@@ -20,7 +20,6 @@ interface DashboardViewProps {
   onOpenLicenses: () => void;
   onOpenMonetization: () => void;
   onOpenDrive?: () => void;
-  onOpenPlayStore?: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -34,7 +33,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenLicenses,
   onOpenMonetization,
   onOpenDrive,
-  onOpenPlayStore,
 }) => {
   const { t, isRtl } = useLanguage();
 
@@ -180,12 +178,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
 
-        {/* Cloud & Native Mobile Ecosystem Integrations */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2.5">
-          {onOpenDrive && (
+        {/* Cloud Sync Integration */}
+        {onOpenDrive && (
+          <div className="mt-2.5">
             <button
               onClick={onOpenDrive}
-              className="p-3.5 rounded-2xl bg-gradient-to-r from-sky-950/40 to-[#171a22] hover:from-sky-900/40 hover:to-[#1e222d] border border-sky-500/25 hover:border-sky-400/50 flex items-center justify-between text-left transition-all active:scale-[0.98] shadow-sm group"
+              className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-sky-950/40 to-[#171a22] hover:from-sky-900/40 hover:to-[#1e222d] border border-sky-500/25 hover:border-sky-400/50 flex items-center justify-between text-left transition-all active:scale-[0.98] shadow-sm group"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-2xl bg-sky-500/20 text-sky-400 border border-sky-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -202,30 +200,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
               <ChevronRight className="w-4 h-4 text-sky-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
             </button>
-          )}
-
-          {onOpenPlayStore && (
-            <button
-              onClick={onOpenPlayStore}
-              className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-950/40 to-[#171a22] hover:from-emerald-900/40 hover:to-[#1e222d] border border-emerald-500/25 hover:border-emerald-400/50 flex items-center justify-between text-left transition-all active:scale-[0.98] shadow-sm group"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Smartphone className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <span className="font-bold text-slate-100 text-xs block truncate">
-                    {t('playStoreKit')}
-                  </span>
-                  <span className="text-[10px] text-emerald-300/80 block truncate">
-                    Android Bundle (.AAB) & Console Checklist
-                  </span>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-emerald-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Actionable Alerts (Expiring Warranties or Repairs) */}

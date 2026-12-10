@@ -20,7 +20,6 @@ import { PrintLabelModal } from './components/PrintLabelModal';
 import { AuditModeModal } from './components/AuditModeModal';
 import { MonetizationModal } from './components/MonetizationModal';
 import { GoogleDriveModal } from './components/GoogleDriveModal';
-import { PlayStorePublishModal } from './components/PlayStorePublishModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { playBeep } from './utils/audio';
 import { initNativeAndroidShell, registerAndroidBackHandler } from './utils/nativeAndroid';
@@ -85,7 +84,6 @@ function MainAppContent() {
   const [isAuditOpen, setIsAuditOpen] = useState(false);
   const [isMonetizationOpen, setIsMonetizationOpen] = useState(false);
   const [isDriveOpen, setIsDriveOpen] = useState(false);
-  const [isPlayStoreOpen, setIsPlayStoreOpen] = useState(false);
 
   const handleRestoreFleet = (restoredAssets: ITAsset[], restoredLicenses: SoftwareLicense[]) => {
     playBeep('success');
@@ -124,7 +122,6 @@ function MainAppContent() {
 
   useEffect(() => {
     return registerAndroidBackHandler(() => {
-      if (isPlayStoreOpen) { setIsPlayStoreOpen(false); return true; }
       if (isDriveOpen) { setIsDriveOpen(false); return true; }
       if (isMonetizationOpen) { setIsMonetizationOpen(false); return true; }
       if (isAuditOpen) { setIsAuditOpen(false); return true; }
@@ -140,7 +137,6 @@ function MainAppContent() {
       return false;
     });
   }, [
-    isPlayStoreOpen,
     isDriveOpen,
     isMonetizationOpen,
     isAuditOpen,
@@ -373,7 +369,6 @@ function MainAppContent() {
       onOpenMonetization={() => setIsMonetizationOpen(true)}
       onResetData={handleResetData}
       onExportData={handleExportData}
-      onOpenPlayStore={() => setIsPlayStoreOpen(true)}
     >
       {/* Top Android Material 3 App Bar */}
       <TopBar
@@ -383,7 +378,6 @@ function MainAppContent() {
         alertCount={1}
         onAlertClick={() => setCurrentTab('dashboard')}
         onOpenDriveModal={() => setIsDriveOpen(true)}
-        onOpenPlayStoreModal={() => setIsPlayStoreOpen(true)}
       />
 
       {/* Main View Router */}
@@ -399,7 +393,6 @@ function MainAppContent() {
           onOpenLicenses={() => setCurrentTab('licenses')}
           onOpenMonetization={() => setIsMonetizationOpen(true)}
           onOpenDrive={() => setIsDriveOpen(true)}
-          onOpenPlayStore={() => setIsPlayStoreOpen(true)}
         />
       )}
 
@@ -560,11 +553,6 @@ function MainAppContent() {
         assets={assets}
         licenses={licenses}
         onRestoreFleet={handleRestoreFleet}
-      />
-
-      <PlayStorePublishModal
-        isOpen={isPlayStoreOpen}
-        onClose={() => setIsPlayStoreOpen(false)}
       />
 
       <OfflineIndicator />

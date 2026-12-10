@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Plus, Bell, Shield, Search, Globe, ChevronDown, Check, Cloud, Smartphone } from 'lucide-react';
+import { Plus, Bell, Shield, Search, Globe, ChevronDown, Check, Cloud } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LANGUAGES, LanguageCode } from '../i18n/translations';
 
@@ -11,7 +11,6 @@ interface TopBarProps {
   alertCount: number;
   onAlertClick: () => void;
   onOpenDriveModal?: () => void;
-  onOpenPlayStoreModal?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -22,7 +21,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   alertCount,
   onAlertClick,
   onOpenDriveModal,
-  onOpenPlayStoreModal,
 }) => {
   const { t, language, setLanguage, currentOption, isRtl } = useLanguage();
   const [isLangOpen, setIsLangOpen] = useState(false);
@@ -128,18 +126,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             <Cloud className="w-4 h-4 text-sky-400" />
             <span className="absolute bottom-2 right-2 w-1.5 h-1.5 rounded-full bg-sky-400 ring-2 ring-[#131720]" />
-          </button>
-        )}
-
-        {/* Google Play Store Packaging Toolkit */}
-        {onOpenPlayStoreModal && (
-          <button
-            onClick={onOpenPlayStoreModal}
-            className="w-10 h-10 rounded-full flex items-center justify-center text-slate-300 hover:text-emerald-300 hover:bg-emerald-500/10 active:bg-emerald-500/20 transition-colors relative"
-            title={t('playStoreKit')}
-            aria-label={t('playStoreKit')}
-          >
-            <Smartphone className="w-4 h-4 text-emerald-400" />
           </button>
         )}
 
