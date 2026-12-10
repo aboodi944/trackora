@@ -39,7 +39,7 @@ export const AndroidFrame: React.FC<AndroidFrameProps> = ({
 
   if (isNativeShell) {
     return (
-      <div className="h-[100dvh] w-full bg-[#101217] text-slate-100 flex flex-col overflow-hidden font-sans selection:bg-blue-600 pt-safe pb-safe">
+      <div className="h-[100dvh] w-full bg-[#101217] text-slate-100 flex flex-col overflow-hidden font-sans selection:bg-blue-600 pt-safe">
         {children}
       </div>
     );
