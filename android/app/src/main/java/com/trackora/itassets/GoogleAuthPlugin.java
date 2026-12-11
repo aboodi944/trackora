@@ -21,7 +21,6 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -79,7 +78,7 @@ public class GoogleAuthPlugin extends Plugin {
                                 payload.put("photoUrl", googleCred.getProfilePictureUri().toString());
                             }
                             call.resolve(payload);
-                        } catch (GoogleIdTokenParsingException e) {
+                        } catch (Exception e) {
                             call.reject("Invalid Google ID token received from Credential Manager.", e);
                         }
                     } else {
