@@ -1,10 +1,50 @@
-import { ITAsset, SoftwareLicense } from '../types/asset';
+import { AssetCategory, AssetStatus, ITAsset, SoftwareLicense } from '../types/asset';
 
 export const SYNC_DEVICE_ID_KEY = 'trackora_device_id_v1';
-export const SYNC_OUTBOX_KEY = 'trackora_sync_outbox_v1';
+export const SYNC_OUTBOX_KEY = 'trackora_sync_outbox_v1'; // Legacy global outbox key (migrated cleanly)
+export const SYNC_OUTBOX_PREFIX = 'trackora_sync_outbox_v2_';
 export const SYNC_MIGRATION_LEDGER_KEY = 'trackora_sync_migrated_v1';
 export const SYNC_LAST_SYNCED_KEY = 'trackora_last_synced_v1';
+export const SYNC_LAST_SYNCED_PREFIX = 'trackora_last_synced_v1_';
 export const SYNC_CONFLICT_COUNT_KEY = 'trackora_conflict_count_v1';
+export const SYNC_CONFLICT_COUNT_PREFIX = 'trackora_conflict_count_v1_';
+
+export const LEGACY_ASSETS_KEY = 'assetpulse_fleet_v1';
+export const LEGACY_LICENSES_KEY = 'assetpulse_licenses_v1';
+export const LOCAL_UNOWNED_ASSETS_KEY = 'trackora_local_assets_v1';
+export const LOCAL_UNOWNED_LICENSES_KEY = 'trackora_local_licenses_v1';
+export const ACCT_ASSETS_PREFIX = 'trackora_acct_assets_v1_';
+export const ACCT_LICENSES_PREFIX = 'trackora_acct_licenses_v1_';
+export const LEGACY_ADOPTED_KEY = 'trackora_legacy_adopted_v1';
+
+export const LOCAL_WORKSPACE_SCOPE = 'local';
+
+const VALID_ASSET_CATEGORIES = new Set<AssetCategory>([
+  'laptop',
+  'desktop',
+  'server',
+  'network',
+  'monitor',
+  'mobile',
+  'peripheral',
+]);
+
+const VALID_ASSET_STATUSES = new Set<AssetStatus>([
+  'in_use',
+  'available',
+  'maintenance',
+  'reserved',
+  'retired',
+  'missing',
+]);
+
+const VALID_LICENSE_CATEGORIES = new Set<SoftwareLicense['category']>([
+  'Productivity',
+  'Security',
+  'DevOps',
+  'Design',
+  'Infrastructure',
+]);
 
 export type SyncEntityType = 'asset' | 'license';
 
@@ -23,12 +63,22 @@ export interface PendingSyncOp<T = ITAsset | SoftwareLicense> {
   payload: T;
   queuedAt: number;
   retryCount: number;
+  lastAttemptAt?: number;
+  nextRetryAt?: number;
+  lastError?: string;
 }
 
 export interface ConflictResolutionResult<T extends ITAsset | SoftwareLicense> {
   outcome: 'clean' | 'converged' | 'conflict_preserved';
   primaryRecord: T;
   conflictCopy?: T;
+}
+
+export interface WorkspaceSnapshot {
+  assets: ITAsset[];
+  licenses: SoftwareLicense[];
+  outbox: PendingSyncOp[];
+  newlyMigratedCount: number;
 }
 
 function getDefaultStorage(): StorageLike | null {
@@ -46,6 +96,25 @@ export function isValidStableId(id: unknown): id is string {
   return typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 }
 
+function sanitizeScope(scope?: string | null): string {
+  if (scope && isValidStableId(scope)) {
+    return scope;
+  }
+  return LOCAL_WORKSPACE_SCOPE;
+}
+
+export function getOutboxStorageKey(scope?: string | null): string {
+  return `${SYNC_OUTBOX_PREFIX}${sanitizeScope(scope)}`;
+}
+
+export function getLastSyncedStorageKey(uid?: string | null): string {
+  return uid && isValidStableId(uid) ? `${SYNC_LAST_SYNCED_PREFIX}${uid}` : SYNC_LAST_SYNCED_KEY;
+}
+
+export function getConflictCountStorageKey(uid?: string | null): string {
+  return uid && isValidStableId(uid) ? `${SYNC_CONFLICT_COUNT_PREFIX}${uid}` : SYNC_CONFLICT_COUNT_KEY;
+}
+
 function simpleHash(input: string): string {
   let h = 2166136261;
   for (let i = 0; i < input.length; i += 1) {
@@ -53,6 +122,32 @@ function simpleHash(input: string): string {
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0).toString(36);
+}
+
+function clampString(value: unknown, maxLen: number): string {
+  if (value === null || value === undefined) return '';
+  return String(value).trim().slice(0, maxLen);
+}
+
+function clampOptionalString(value: unknown, maxLen: number): string | undefined {
+  const trimmed = clampString(value, maxLen);
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const clean: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+      if (val !== undefined) {
+        clean[key] = stripUndefinedDeep(val);
+      }
+    }
+    return clean as T;
+  }
+  return value;
 }
 
 export function generateStableId(prefix: 'ast' | 'lic' | 'dev'): string {
@@ -107,29 +202,81 @@ export function normalizeAssetForSync(
     raw.id,
     `${raw.tag || ''}|${raw.serialNumber || ''}|${raw.manufacturer || ''}|${raw.model || ''}|${raw.purchaseDate || ''}`
   );
-  return {
+
+  const safeCategory: AssetCategory = VALID_ASSET_CATEGORIES.has(raw.category)
+    ? raw.category
+    : 'laptop';
+  const safeStatus: AssetStatus = VALID_ASSET_STATUSES.has(raw.status)
+    ? raw.status
+    : 'available';
+
+  const maintenanceHistory = Array.isArray(raw.maintenanceHistory)
+    ? raw.maintenanceHistory
+        .filter((item): item is ITAsset['maintenanceHistory'][number] => Boolean(item) && typeof item === 'object')
+        .slice(0, 100)
+        .map((item) => stripUndefinedDeep(item))
+    : [];
+
+  const custodyHistory = Array.isArray(raw.custodyHistory)
+    ? raw.custodyHistory
+        .filter((item): item is ITAsset['custodyHistory'][number] => Boolean(item) && typeof item === 'object')
+        .slice(0, 100)
+        .map((item) => stripUndefinedDeep(item))
+    : [];
+
+  const lifespanNum = Number(raw.lifespanMonths);
+  const clampedLifespan = Number.isFinite(lifespanNum)
+    ? Math.min(600, Math.max(1, Math.round(lifespanNum)))
+    : 36;
+
+  const normalized: ITAsset = {
     ...raw,
     id: stableId,
-    tag: String(raw.tag || '').trim(),
-    serialNumber: String(raw.serialNumber || '').trim(),
-    model: String(raw.model || '').trim(),
-    manufacturer: String(raw.manufacturer || '').trim(),
-    category: raw.category || 'laptop',
-    status: raw.status || 'available',
-    location: String(raw.location || '').trim(),
-    purchaseDate: raw.purchaseDate || new Date(now).toISOString().split('T')[0],
-    purchaseCost: Number.isFinite(raw.purchaseCost) ? Math.max(0, raw.purchaseCost) : 0,
-    residualValue: Number.isFinite(raw.residualValue) ? Math.max(0, raw.residualValue) : 0,
-    lifespanMonths: Number.isFinite(raw.lifespanMonths) && raw.lifespanMonths >= 1 ? raw.lifespanMonths : 36,
-    warrantyExpires: String(raw.warrantyExpires || ''),
-    maintenanceHistory: Array.isArray(raw.maintenanceHistory) ? raw.maintenanceHistory.slice(0, 100) : [],
-    custodyHistory: Array.isArray(raw.custodyHistory) ? raw.custodyHistory.slice(0, 100) : [],
+    ...(isValidStableId(raw.ownerUid) ? { ownerUid: raw.ownerUid } : {}),
+    tag: clampString(raw.tag, 80),
+    serialNumber: clampString(raw.serialNumber, 128),
+    model: clampString(raw.model, 160),
+    manufacturer: clampString(raw.manufacturer, 120),
+    category: safeCategory,
+    status: safeStatus,
+    location: clampString(raw.location, 200),
+    assignedUser: clampOptionalString(raw.assignedUser, 160),
+    assignedEmail: clampOptionalString(raw.assignedEmail, 320),
+    department: clampOptionalString(raw.department, 80) as ITAsset['department'],
+    purchaseDate: clampString(raw.purchaseDate || new Date(now).toISOString().split('T')[0], 32),
+    purchaseCost: Number.isFinite(Number(raw.purchaseCost)) ? Math.max(0, Number(raw.purchaseCost)) : 0,
+    residualValue: Number.isFinite(Number(raw.residualValue)) ? Math.max(0, Number(raw.residualValue)) : 0,
+    lifespanMonths: clampedLifespan,
+    warrantyExpires: clampString(raw.warrantyExpires, 32),
+    processor: clampOptionalString(raw.processor, 120),
+    ram: clampOptionalString(raw.ram, 64),
+    storage: clampOptionalString(raw.storage, 64),
+    operatingSystem: clampOptionalString(raw.operatingSystem, 120),
+    macAddress: clampOptionalString(raw.macAddress, 64),
+    ipAddress: clampOptionalString(raw.ipAddress, 64),
+    notes: clampOptionalString(raw.notes, 4000),
+    lastAuditedDate: clampOptionalString(raw.lastAuditedDate, 32),
+    maintenanceHistory,
+    custodyHistory,
     version: typeof raw.version === 'number' && raw.version >= 1 ? raw.version : 1,
     updatedAt: typeof raw.updatedAt === 'number' && raw.updatedAt >= 0 ? raw.updatedAt : now,
     updatedByDevice: isValidStableId(raw.updatedByDevice) ? raw.updatedByDevice : deviceId,
     deleted: Boolean(raw.deleted),
     ...(raw.deleted ? { deletedAt: typeof raw.deletedAt === 'number' ? raw.deletedAt : now } : {}),
   };
+
+  if (!isValidStableId(raw.ownerUid)) {
+    delete normalized.ownerUid;
+  }
+  if (!raw.deleted) {
+    delete normalized.deletedAt;
+  }
+  if (!isValidStableId(raw.conflictCopyOf)) {
+    delete normalized.conflictCopyOf;
+    delete normalized.conflictDetectedAt;
+  }
+
+  return stripUndefinedDeep(normalized);
 }
 
 export function normalizeLicenseForSync(
@@ -142,30 +289,56 @@ export function normalizeLicenseForSync(
     raw.id,
     `${raw.name || ''}|${raw.vendor || ''}|${raw.licenseKey || ''}`
   );
-  return {
+
+  const safeCategory: SoftwareLicense['category'] = VALID_LICENSE_CATEGORIES.has(raw.category)
+    ? raw.category
+    : 'Security';
+
+  const assignedUsers = Array.isArray(raw.assignedUsers)
+    ? raw.assignedUsers
+        .map((u) => clampString(u, 160))
+        .filter((u) => u.length > 0)
+        .slice(0, 100)
+    : [];
+
+  const normalized: SoftwareLicense = {
     ...raw,
     id: stableId,
-    name: String(raw.name || '').trim(),
-    vendor: String(raw.vendor || '').trim(),
-    category: raw.category || 'Security',
-    totalSeats: Number.isFinite(raw.totalSeats) ? Math.max(0, raw.totalSeats) : 0,
-    usedSeats: Number.isFinite(raw.usedSeats) ? Math.max(0, raw.usedSeats) : 0,
-    annualCost: Number.isFinite(raw.annualCost) ? Math.max(0, raw.annualCost) : 0,
-    renewalDate: String(raw.renewalDate || ''),
-    licenseKey: String(raw.licenseKey || '').trim(),
-    assignedUsers: Array.isArray(raw.assignedUsers) ? raw.assignedUsers.slice(0, 100) : [],
+    ...(isValidStableId(raw.ownerUid) ? { ownerUid: raw.ownerUid } : {}),
+    name: clampString(raw.name, 160),
+    vendor: clampString(raw.vendor, 160),
+    category: safeCategory,
+    totalSeats: Number.isFinite(Number(raw.totalSeats)) ? Math.max(0, Number(raw.totalSeats)) : 0,
+    usedSeats: Number.isFinite(Number(raw.usedSeats)) ? Math.max(0, Number(raw.usedSeats)) : 0,
+    annualCost: Number.isFinite(Number(raw.annualCost)) ? Math.max(0, Number(raw.annualCost)) : 0,
+    renewalDate: clampString(raw.renewalDate, 32),
+    licenseKey: clampString(raw.licenseKey, 200),
+    assignedUsers,
     version: typeof raw.version === 'number' && raw.version >= 1 ? raw.version : 1,
     updatedAt: typeof raw.updatedAt === 'number' && raw.updatedAt >= 0 ? raw.updatedAt : now,
     updatedByDevice: isValidStableId(raw.updatedByDevice) ? raw.updatedByDevice : deviceId,
     deleted: Boolean(raw.deleted),
     ...(raw.deleted ? { deletedAt: typeof raw.deletedAt === 'number' ? raw.deletedAt : now } : {}),
   };
+
+  if (!isValidStableId(raw.ownerUid)) {
+    delete normalized.ownerUid;
+  }
+  if (!raw.deleted) {
+    delete normalized.deletedAt;
+  }
+  if (!isValidStableId(raw.conflictCopyOf)) {
+    delete normalized.conflictCopyOf;
+    delete normalized.conflictDetectedAt;
+  }
+
+  return stripUndefinedDeep(normalized);
 }
 
-export function loadOutbox(storage: StorageLike | null = getDefaultStorage()): PendingSyncOp[] {
+function readJsonArray<T>(key: string, storage: StorageLike | null): T[] {
   if (!storage) return [];
   try {
-    const raw = storage.getItem(SYNC_OUTBOX_KEY);
+    const raw = storage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -174,13 +347,36 @@ export function loadOutbox(storage: StorageLike | null = getDefaultStorage()): P
   }
 }
 
-export function saveOutbox(ops: PendingSyncOp[], storage: StorageLike | null = getDefaultStorage()): void {
+function writeJsonSafe(key: string, value: unknown, storage: StorageLike | null): void {
   if (!storage) return;
   try {
-    storage.setItem(SYNC_OUTBOX_KEY, JSON.stringify(ops));
+    storage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore quota errors
+    // Ignore storage quota errors
   }
+}
+
+export function loadOutbox(
+  storage: StorageLike | null = getDefaultStorage(),
+  scope: string = LOCAL_WORKSPACE_SCOPE
+): PendingSyncOp[] {
+  if (!storage) return [];
+  const scopedKey = getOutboxStorageKey(scope);
+  const ops = readJsonArray<PendingSyncOp>(scopedKey, storage);
+  if (ops.length > 0) return ops;
+
+  // Fallback read from legacy un-scoped v1 outbox only for un-migrated upgrades
+  const legacyOps = readJsonArray<PendingSyncOp>(SYNC_OUTBOX_KEY, storage);
+  return legacyOps;
+}
+
+export function saveOutbox(
+  ops: PendingSyncOp[],
+  storage: StorageLike | null = getDefaultStorage(),
+  scope: string = LOCAL_WORKSPACE_SCOPE
+): void {
+  if (!storage) return;
+  writeJsonSafe(getOutboxStorageKey(scope), ops, storage);
 }
 
 export function enqueuePendingOp<T extends ITAsset | SoftwareLicense>(
@@ -190,20 +386,23 @@ export function enqueuePendingOp<T extends ITAsset | SoftwareLicense>(
   payload: T,
   baseVersion: number,
   storage: StorageLike | null = getDefaultStorage(),
-  now = Date.now()
+  now = Date.now(),
+  scope: string = LOCAL_WORKSPACE_SCOPE
 ): PendingSyncOp[] {
   const opKey = `${entityType}:${entityId}`;
-  const current = loadOutbox(storage);
+  const current = readJsonArray<PendingSyncOp>(getOutboxStorageKey(scope), storage);
   const existingIdx = current.findIndex((op) => op.opKey === opKey);
 
   if (existingIdx >= 0) {
-    // Coalesce repeated offline mutations while keeping the original synced baseVersion
+    // Coalesce repeated offline mutations while keeping original synced baseVersion and clearing stale backoff
     const prev = current[existingIdx];
     current[existingIdx] = {
       ...prev,
       action,
       payload,
       queuedAt: now,
+      nextRetryAt: undefined,
+      lastError: undefined,
     };
   } else {
     current.push({
@@ -218,28 +417,61 @@ export function enqueuePendingOp<T extends ITAsset | SoftwareLicense>(
     });
   }
 
-  saveOutbox(current, storage);
+  saveOutbox(current, storage, scope);
   return current;
 }
 
 export function removePendingOp(
   opKey: string,
-  storage: StorageLike | null = getDefaultStorage()
+  storage: StorageLike | null = getDefaultStorage(),
+  scope: string = LOCAL_WORKSPACE_SCOPE
 ): PendingSyncOp[] {
-  const next = loadOutbox(storage).filter((op) => op.opKey !== opKey);
-  saveOutbox(next, storage);
+  const next = readJsonArray<PendingSyncOp>(getOutboxStorageKey(scope), storage).filter(
+    (op) => op.opKey !== opKey
+  );
+  saveOutbox(next, storage, scope);
   return next;
+}
+
+export function computeRetryBackoffMs(retryCount: number): number {
+  const clampedAttempt = Math.max(0, Math.min(retryCount - 1, 5));
+  return Math.min(60_000, 2000 * Math.pow(2, clampedAttempt));
 }
 
 export function incrementPendingRetry(
   opKey: string,
-  storage: StorageLike | null = getDefaultStorage()
+  storage: StorageLike | null = getDefaultStorage(),
+  scope: string = LOCAL_WORKSPACE_SCOPE,
+  now = Date.now(),
+  errorMessage?: string
 ): PendingSyncOp[] {
-  const next = loadOutbox(storage).map((op) =>
-    op.opKey === opKey ? { ...op, retryCount: (op.retryCount || 0) + 1 } : op
-  );
-  saveOutbox(next, storage);
+  const current = readJsonArray<PendingSyncOp>(getOutboxStorageKey(scope), storage);
+  const next = current.map((op) => {
+    if (op.opKey !== opKey) return op;
+    const retryCount = (op.retryCount || 0) + 1;
+    const backoffMs = computeRetryBackoffMs(retryCount);
+    return {
+      ...op,
+      retryCount,
+      lastAttemptAt: now,
+      nextRetryAt: now + backoffMs,
+      ...(errorMessage ? { lastError: errorMessage.slice(0, 300) } : {}),
+    };
+  });
+  saveOutbox(next, storage, scope);
   return next;
+}
+
+export function getNextRetryDelayMs(ops: PendingSyncOp[], now = Date.now()): number | null {
+  if (ops.length === 0) return null;
+  let minDelay = Infinity;
+  for (const op of ops) {
+    if (!op.nextRetryAt || op.nextRetryAt <= now) {
+      return 0;
+    }
+    minDelay = Math.min(minDelay, op.nextRetryAt - now);
+  }
+  return Number.isFinite(minDelay) ? Math.max(500, minDelay) : null;
 }
 
 function loadMigrationLedger(storage: StorageLike | null = getDefaultStorage()): Record<string, string[]> {
@@ -259,15 +491,12 @@ function saveMigrationLedger(
   storage: StorageLike | null = getDefaultStorage()
 ): void {
   if (!storage) return;
-  try {
-    storage.setItem(SYNC_MIGRATION_LEDGER_KEY, JSON.stringify(ledger));
-  } catch {
-    // Ignore quota errors
-  }
+  writeJsonSafe(SYNC_MIGRATION_LEDGER_KEY, ledger, storage);
 }
 
 /**
  * Idempotent migration of existing offline records to stable IDs and the durable outbox for an account.
+ * Only migrates records that belong to `uid` or have no owner (`!ownerUid`).
  * Re-running for the same (uid, opKey) does NOT duplicate records or pending operations.
  */
 export function migrateOfflineRecordsForAccount(
@@ -287,7 +516,10 @@ export function migrateOfflineRecordsForAccount(
 
   const assetMap = new Map<string, ITAsset>();
   for (const raw of assets) {
-    const norm = normalizeAssetForSync(raw, deviceId, now);
+    if (raw.ownerUid && raw.ownerUid !== uid) {
+      continue;
+    }
+    const norm = normalizeAssetForSync({ ...raw, ownerUid: uid }, deviceId, now);
     if (!assetMap.has(norm.id)) {
       assetMap.set(norm.id, norm);
     }
@@ -296,7 +528,10 @@ export function migrateOfflineRecordsForAccount(
 
   const licenseMap = new Map<string, SoftwareLicense>();
   for (const raw of licenses) {
-    const norm = normalizeLicenseForSync(raw, deviceId, now);
+    if (raw.ownerUid && raw.ownerUid !== uid) {
+      continue;
+    }
+    const norm = normalizeLicenseForSync({ ...raw, ownerUid: uid }, deviceId, now);
     if (!licenseMap.has(norm.id)) {
       licenseMap.set(norm.id, norm);
     }
@@ -315,7 +550,8 @@ export function migrateOfflineRecordsForAccount(
         asset,
         0,
         storage,
-        now
+        now,
+        uid
       );
       alreadyMigrated.add(opKey);
       newlyQueuedCount += 1;
@@ -332,7 +568,8 @@ export function migrateOfflineRecordsForAccount(
         license,
         0,
         storage,
-        now
+        now,
+        uid
       );
       alreadyMigrated.add(opKey);
       newlyQueuedCount += 1;
@@ -346,6 +583,198 @@ export function migrateOfflineRecordsForAccount(
     migratedAssets,
     migratedLicenses,
     newlyQueuedCount,
+  };
+}
+
+/**
+ * Loads the unowned local workspace (used before sign-in or after signing out).
+ * Preserves legacy v1.5.5 data seamlessly without erasing any records.
+ */
+export function loadLocalUnownedWorkspace(
+  deviceId: string,
+  storage: StorageLike | null = getDefaultStorage(),
+  now = Date.now()
+): WorkspaceSnapshot {
+  if (!storage) {
+    return { assets: [], licenses: [], outbox: [], newlyMigratedCount: 0 };
+  }
+
+  const hasLocalAssetsKey = storage.getItem(LOCAL_UNOWNED_ASSETS_KEY) !== null;
+  const hasLocalLicensesKey = storage.getItem(LOCAL_UNOWNED_LICENSES_KEY) !== null;
+
+  const rawAssets = hasLocalAssetsKey
+    ? readJsonArray<ITAsset>(LOCAL_UNOWNED_ASSETS_KEY, storage)
+    : readJsonArray<ITAsset>(LEGACY_ASSETS_KEY, storage).filter((a) => !a.ownerUid);
+
+  const rawLicenses = hasLocalLicensesKey
+    ? readJsonArray<SoftwareLicense>(LOCAL_UNOWNED_LICENSES_KEY, storage)
+    : readJsonArray<SoftwareLicense>(LEGACY_LICENSES_KEY, storage).filter((l) => !l.ownerUid);
+
+  const assets = rawAssets.map((a) => {
+    const norm = normalizeAssetForSync(a, deviceId, now);
+    delete norm.ownerUid;
+    return norm;
+  });
+  const licenses = rawLicenses.map((l) => {
+    const norm = normalizeLicenseForSync(l, deviceId, now);
+    delete norm.ownerUid;
+    return norm;
+  });
+  const outbox = readJsonArray<PendingSyncOp>(getOutboxStorageKey(LOCAL_WORKSPACE_SCOPE), storage);
+
+  return { assets, licenses, outbox, newlyMigratedCount: 0 };
+}
+
+export function saveLocalUnownedWorkspace(
+  assets: ITAsset[],
+  licenses: SoftwareLicense[],
+  storage: StorageLike | null = getDefaultStorage()
+): void {
+  if (!storage) return;
+  const localAssets = assets.filter((a) => !a.ownerUid);
+  const localLicenses = licenses.filter((l) => !l.ownerUid);
+  writeJsonSafe(LOCAL_UNOWNED_ASSETS_KEY, localAssets, storage);
+  writeJsonSafe(LOCAL_UNOWNED_LICENSES_KEY, localLicenses, storage);
+  writeJsonSafe(LEGACY_ASSETS_KEY, localAssets, storage);
+  writeJsonSafe(LEGACY_LICENSES_KEY, localLicenses, storage);
+}
+
+export function saveAccountWorkspace(
+  uid: string,
+  assets: ITAsset[],
+  licenses: SoftwareLicense[],
+  storage: StorageLike | null = getDefaultStorage()
+): void {
+  if (!storage || !isValidStableId(uid)) return;
+  const ownedAssets = assets.map((a) => ({ ...a, ownerUid: uid }));
+  const ownedLicenses = licenses.map((l) => ({ ...l, ownerUid: uid }));
+  writeJsonSafe(`${ACCT_ASSETS_PREFIX}${uid}`, ownedAssets, storage);
+  writeJsonSafe(`${ACCT_LICENSES_PREFIX}${uid}`, ownedLicenses, storage);
+}
+
+export function loadAccountWorkspace(
+  uid: string,
+  deviceId: string,
+  storage: StorageLike | null = getDefaultStorage(),
+  now = Date.now()
+): { assets: ITAsset[]; licenses: SoftwareLicense[]; outbox: PendingSyncOp[] } {
+  if (!storage || !isValidStableId(uid)) {
+    return { assets: [], licenses: [], outbox: [] };
+  }
+  const assets = readJsonArray<ITAsset>(`${ACCT_ASSETS_PREFIX}${uid}`, storage).map((a) =>
+    normalizeAssetForSync({ ...a, ownerUid: uid }, deviceId, now)
+  );
+  const licenses = readJsonArray<SoftwareLicense>(`${ACCT_LICENSES_PREFIX}${uid}`, storage).map((l) =>
+    normalizeLicenseForSync({ ...l, ownerUid: uid }, deviceId, now)
+  );
+  const outbox = readJsonArray<PendingSyncOp>(getOutboxStorageKey(uid), storage);
+  return { assets, licenses, outbox };
+}
+
+/**
+ * Safely switches/activates Account `uid`'s partitioned workspace:
+ * - Preserves existing Account `uid` cached records and Account `uid` pending outbox
+ * - Safely migrates any unowned local records (plus legacy v1.5.5 outbox if upgrading) into Account `uid`
+ * - Never leaks records or outbox operations belonging to any other Google account
+ * - Never erases another account's persisted local cache or outbox
+ */
+export function activateAccountWorkspace(
+  uid: string,
+  deviceId: string,
+  storage: StorageLike | null = getDefaultStorage(),
+  now = Date.now()
+): WorkspaceSnapshot {
+  const existingAcct = loadAccountWorkspace(uid, deviceId, storage, now);
+  const localUnowned = loadLocalUnownedWorkspace(deviceId, storage, now);
+
+  // Adopt legacy v1.5.5 global outbox once (if present and not yet adopted)
+  let legacyOutbox: PendingSyncOp[] = [];
+  if (storage && storage.getItem(LEGACY_ADOPTED_KEY) === null) {
+    legacyOutbox = readJsonArray<PendingSyncOp>(SYNC_OUTBOX_KEY, storage);
+  }
+
+  const acctOutbox = [...existingAcct.outbox];
+  const queuedKeys = new Set(acctOutbox.map((op) => op.opKey));
+
+  // Merge pending ops from local unowned workspace + legacy v1.5.5 outbox for records owned/unowned
+  for (const op of [...localUnowned.outbox, ...legacyOutbox]) {
+    const payloadOwner = (op.payload as ITAsset | SoftwareLicense)?.ownerUid;
+    if (payloadOwner && payloadOwner !== uid) continue;
+    const ownedPayload = { ...(op.payload as ITAsset | SoftwareLicense), ownerUid: uid };
+    if (!queuedKeys.has(op.opKey)) {
+      acctOutbox.push({ ...op, payload: ownedPayload });
+      queuedKeys.add(op.opKey);
+    }
+  }
+  saveOutbox(acctOutbox, storage, uid);
+
+  // Also ensure any legacy assets/licenses not yet migrated on first v1.5.6 upgrade are included
+  const existingIds = new Set(existingAcct.assets.map((a) => a.id));
+  const legacyAssetsForUpgrade =
+    storage && storage.getItem(LEGACY_ADOPTED_KEY) === null
+      ? readJsonArray<ITAsset>(LEGACY_ASSETS_KEY, storage).filter(
+          (a) => (!a.ownerUid || a.ownerUid === uid) && !existingIds.has(a.id)
+        )
+      : [];
+
+  const existingLicIds = new Set(existingAcct.licenses.map((l) => l.id));
+  const legacyLicensesForUpgrade =
+    storage && storage.getItem(LEGACY_ADOPTED_KEY) === null
+      ? readJsonArray<SoftwareLicense>(LEGACY_LICENSES_KEY, storage).filter(
+          (l) => (!l.ownerUid || l.ownerUid === uid) && !existingLicIds.has(l.id)
+        )
+      : [];
+
+  const unownedAssetsToMigrate = [...localUnowned.assets, ...legacyAssetsForUpgrade];
+  const unownedLicensesToMigrate = [...localUnowned.licenses, ...legacyLicensesForUpgrade];
+
+  const migration = migrateOfflineRecordsForAccount(
+    uid,
+    unownedAssetsToMigrate,
+    unownedLicensesToMigrate,
+    deviceId,
+    storage,
+    now
+  );
+
+  // Merge Account `uid` existing records with newly migrated unowned local records (account cached records take precedence if ID collides)
+  const assetMap = new Map<string, ITAsset>();
+  for (const migrated of migration.migratedAssets) {
+    assetMap.set(migrated.id, migrated);
+  }
+  for (const acctAsset of existingAcct.assets) {
+    assetMap.set(acctAsset.id, acctAsset);
+  }
+  const mergedAssets = Array.from(assetMap.values());
+
+  const licMap = new Map<string, SoftwareLicense>();
+  for (const migrated of migration.migratedLicenses) {
+    licMap.set(migrated.id, migrated);
+  }
+  for (const acctLic of existingAcct.licenses) {
+    licMap.set(acctLic.id, acctLic);
+  }
+  const mergedLicenses = Array.from(licMap.values());
+
+  saveAccountWorkspace(uid, mergedAssets, mergedLicenses, storage);
+
+  // Clear ONLY the unowned local workspace bucket AFTER account partition is durably saved,
+  // so another account signing in later does not re-claim records already adopted by `uid`.
+  if (storage) {
+    writeJsonSafe(LOCAL_UNOWNED_ASSETS_KEY, [], storage);
+    writeJsonSafe(LOCAL_UNOWNED_LICENSES_KEY, [], storage);
+    saveOutbox([], storage, LOCAL_WORKSPACE_SCOPE);
+    if (storage.getItem(LEGACY_ADOPTED_KEY) === null) {
+      storage.setItem(LEGACY_ADOPTED_KEY, uid);
+      storage.removeItem(SYNC_OUTBOX_KEY);
+    }
+  }
+
+  return {
+    assets: mergedAssets,
+    licenses: mergedLicenses,
+    outbox: loadOutbox(storage, uid),
+    newlyMigratedCount: migration.newlyQueuedCount,
   };
 }
 
@@ -436,7 +865,6 @@ export function resolveConflictPreservingBoth<T extends ITAsset | SoftwareLicens
   const localVersion = Math.max(1, localRecord.version || 1);
 
   if (remoteVersion <= baseVersion) {
-    // No remote advance since our baseVersion: safe clean update
     return {
       outcome: 'clean',
       primaryRecord: {
@@ -448,7 +876,6 @@ export function resolveConflictPreservingBoth<T extends ITAsset | SoftwareLicens
     };
   }
 
-  // Remote has advanced beyond baseVersion
   if (areRecordsSemanticallyEqual(entityType, localRecord, remoteRecord)) {
     return {
       outcome: 'converged',
@@ -456,19 +883,22 @@ export function resolveConflictPreservingBoth<T extends ITAsset | SoftwareLicens
     };
   }
 
-  // True conflict: preserve remote as primary and save local edit as a conflict copy
   const conflictId = makeConflictCopyId(localRecord.id, deviceId, localVersion);
 
   if (entityType === 'asset') {
     const localAsset = localRecord as ITAsset;
-    const conflictNote = `[Sync Conflict Preserved · Local edit kept alongside ${localAsset.tag}]`;
-    const mergedNotes = localAsset.notes
-      ? `${localAsset.notes}\n${conflictNote}`
-      : conflictNote;
+    const conflictNote = localAsset.deleted
+      ? `[Sync Conflict Preserved · Local delete clashed with remote edit on ${localAsset.tag}]`
+      : `[Sync Conflict Preserved · Local edit kept alongside ${localAsset.tag}]`;
+    const mergedNotes = (localAsset.notes ? `${localAsset.notes}\n${conflictNote}` : conflictNote).slice(0, 4000);
+    const conflictTag = localAsset.tag.endsWith('-CONFLICT')
+      ? localAsset.tag.slice(0, 80)
+      : `${localAsset.tag.slice(0, 71)}-CONFLICT`;
+
     const conflictCopy: ITAsset = {
       ...localAsset,
       id: conflictId,
-      tag: localAsset.tag.endsWith('-CONFLICT') ? localAsset.tag : `${localAsset.tag}-CONFLICT`,
+      tag: conflictTag,
       notes: mergedNotes,
       deleted: false,
       deletedAt: null,
@@ -486,12 +916,14 @@ export function resolveConflictPreservingBoth<T extends ITAsset | SoftwareLicens
   }
 
   const localLicense = localRecord as SoftwareLicense;
+  const conflictName = localLicense.name.endsWith('(Conflict Copy)')
+    ? localLicense.name.slice(0, 160)
+    : `${localLicense.name.slice(0, 144)} (Conflict Copy)`;
+
   const conflictCopy: SoftwareLicense = {
     ...localLicense,
     id: conflictId,
-    name: localLicense.name.endsWith('(Conflict Copy)')
-      ? localLicense.name
-      : `${localLicense.name} (Conflict Copy)`,
+    name: conflictName,
     deleted: false,
     deletedAt: null,
     version: 1,
@@ -511,7 +943,7 @@ export function resolveConflictPreservingBoth<T extends ITAsset | SoftwareLicens
 /**
  * Merges incoming remote records with local state while respecting:
  * 1) pending local outbox edits (never overwritten before flush)
- * 2) deletion tombstones (`deleted: true` stays deleted unless resurrected by a newer edit)
+ * 2) deletion tombstones (`deleted: true` stays deleted unless superseded by higher version/newer timestamp)
  */
 export function mergeRemoteWithLocal<T extends ITAsset | SoftwareLicense>(
   entityType: SyncEntityType,
@@ -530,7 +962,6 @@ export function mergeRemoteWithLocal<T extends ITAsset | SoftwareLicense>(
 
   for (const remote of remoteItems) {
     if (pendingIds.has(remote.id)) {
-      // Keep pending local edit in place until transaction reconciliation finishes
       continue;
     }
 

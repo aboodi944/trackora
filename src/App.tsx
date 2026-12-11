@@ -5,16 +5,7 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { User } from 'firebase/auth';
-import {
-  ITAsset,
-  SoftwareLicense,
-  PricingTier,
-  MaintenanceLog,
-  Department,
-  SyncPhase,
-  SyncStatusInfo,
-} from './types/asset';
-import { INITIAL_ASSETS, INITIAL_LICENSES } from './data/mockAssets';
+import { ITAsset, SoftwareLicense, PricingTier, MaintenanceLog, Department, SyncPhase, SyncStatusInfo } from './types/asset';
 import { AndroidFrame } from './components/AndroidFrame';
 import { FirstRunGuide } from './components/FirstRunGuide';
 import { TopBar } from './components/TopBar';
@@ -33,7 +24,12 @@ import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { OfflineIndicator, useOnlineStatus } from './components/OfflineIndicator';
 import { playBeep } from './utils/audio';
 import { registerPlugin } from '@capacitor/core';
-import { isNativeAndroid, initNativeAndroidShell, registerAndroidBackHandler } from './utils/nativeAndroid';
+import {
+  isNativeAndroid,
+  initNativeAndroidShell,
+  registerAndroidBackHandler,
+  registerAppResumeHandler,
+} from './utils/nativeAndroid';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import {
   subscribeAuthState,
@@ -41,24 +37,30 @@ import {
   logoutGoogle,
 } from './services/firebaseAuth';
 import {
-  SYNC_CONFLICT_COUNT_KEY,
-  SYNC_LAST_SYNCED_KEY,
+  LOCAL_WORKSPACE_SCOPE,
+  activateAccountWorkspace,
   enqueuePendingOp,
   generateStableId,
+  getConflictCountStorageKey,
+  getLastSyncedStorageKey,
   getOrCreateDeviceId,
+  loadLocalUnownedWorkspace,
   loadOutbox,
-  migrateOfflineRecordsForAccount,
+  mergeRemoteWithLocal,
   normalizeAssetForSync,
   normalizeLicenseForSync,
+  saveAccountWorkspace,
+  saveLocalUnownedWorkspace,
+  saveOutbox,
+  stripUndefinedDeep,
 } from './services/syncEngine';
 import {
+  fetchRemoteCollectionsForAccount,
   flushPendingOutbox,
   subscribeAccountCollections,
   syncUserProfileDoc,
 } from './services/firestoreSync';
 
-const STORAGE_KEY_ASSETS = 'assetpulse_fleet_v1';
-const STORAGE_KEY_LICENSES = 'assetpulse_licenses_v1';
 const STORAGE_KEY_TIER = 'assetpulse_tier_v1';
 
 function readInitialTimestamp(key: string): number | null {
@@ -88,36 +90,11 @@ function MainAppContent() {
   const isOnline = useOnlineStatus();
   const [deviceId] = useState<string>(() => getOrCreateDeviceId());
 
-  // State with LocalStorage hydration (preserves all existing real records & tombstones)
-  const [assets, setAssets] = useState<ITAsset[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_ASSETS);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          return parsed.map((item) => normalizeAssetForSync(item as ITAsset, getOrCreateDeviceId()));
-        }
-      }
-    } catch {
-      // Fallback
-    }
-    return INITIAL_ASSETS;
-  });
+  const [initialLocalWorkspace] = useState(() => loadLocalUnownedWorkspace(deviceId));
 
-  const [licenses, setLicenses] = useState<SoftwareLicense[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_LICENSES);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          return parsed.map((item) => normalizeLicenseForSync(item as SoftwareLicense, getOrCreateDeviceId()));
-        }
-      }
-    } catch {
-      // Fallback
-    }
-    return INITIAL_LICENSES;
-  });
+  // State hydrated from unowned local workspace (or per-account partition once authenticated)
+  const [assets, setAssets] = useState<ITAsset[]>(() => initialLocalWorkspace.assets);
+  const [licenses, setLicenses] = useState<SoftwareLicense[]>(() => initialLocalWorkspace.licenses);
 
   const [activeTier, setActiveTier] = useState<PricingTier>(() => {
     try {
@@ -133,15 +110,18 @@ function MainAppContent() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
   const [syncPhase, setSyncPhase] = useState<SyncPhase>('signed_out');
-  const [pendingCount, setPendingCount] = useState<number>(() => loadOutbox().length);
-  const [conflictCount, setConflictCount] = useState<number>(() => readInitialInt(SYNC_CONFLICT_COUNT_KEY));
-  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(() => readInitialTimestamp(SYNC_LAST_SYNCED_KEY));
+  const [pendingCount, setPendingCount] = useState<number>(() => initialLocalWorkspace.outbox.length);
+  const [conflictCount, setConflictCount] = useState<number>(0);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [nextRetryAt, setNextRetryAt] = useState<number | null>(null);
   const [syncErrorMessage, setSyncErrorMessage] = useState<string | null>(null);
 
-  // Refs for fresh closures in async Firestore callbacks
+  // Refs for fresh closures in async Firestore callbacks and safe account partitioning
   const assetsRef = useRef<ITAsset[]>(assets);
   const licensesRef = useRef<SoftwareLicense[]>(licenses);
+  const activeUidRef = useRef<string | null>(null);
   const flushingRef = useRef<boolean>(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     assetsRef.current = assets;
@@ -177,22 +157,15 @@ function MainAppContent() {
   const [isMonetizationOpen, setIsMonetizationOpen] = useState(false);
   const [isDriveOpen, setIsDriveOpen] = useState(false);
 
-  // Sync to LocalStorage
+  // Persist to the active partition (account-isolated when signed in, unowned local workspace when signed out)
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_ASSETS, JSON.stringify(assets));
-    } catch (e) {
-      console.warn('Could not save assets to localStorage', e);
+    const activeUid = activeUidRef.current;
+    if (activeUid) {
+      saveAccountWorkspace(activeUid, assets, licenses);
+    } else {
+      saveLocalUnownedWorkspace(assets, licenses);
     }
-  }, [assets]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_LICENSES, JSON.stringify(licenses));
-    } catch (e) {
-      console.warn('Could not save licenses to localStorage', e);
-    }
-  }, [licenses]);
+  }, [assets, licenses]);
 
   useEffect(() => {
     try {
@@ -206,71 +179,147 @@ function MainAppContent() {
     void initNativeAndroidShell();
   }, []);
 
-  // Subscribe to Firebase Auth changes
-  useEffect(() => {
-    return subscribeAuthState((user) => {
-      setAuthUser(user);
-      if (!user) {
-        setSyncPhase('signed_out');
-        setSyncErrorMessage(null);
-      }
-    });
+  const clearRetryTimer = useCallback(() => {
+    if (retryTimerRef.current !== null) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
   }, []);
 
-  const runOutboxFlush = useCallback(async (uid: string) => {
-    if (flushingRef.current) return;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setPendingCount(loadOutbox().length);
-      setSyncPhase('offline');
-      return;
-    }
-
-    flushingRef.current = true;
-    setSyncPhase('syncing');
-    setSyncErrorMessage(null);
-
-    try {
-      const result = await flushPendingOutbox(uid, deviceId, (entityType, conflictRecord) => {
-        if (entityType === 'asset') {
-          const conflictAsset = conflictRecord as ITAsset;
-          setAssets((prev) =>
-            prev.some((a) => a.id === conflictAsset.id) ? prev : [conflictAsset, ...prev]
-          );
-        } else {
-          const conflictLicense = conflictRecord as SoftwareLicense;
-          setLicenses((prev) =>
-            prev.some((l) => l.id === conflictLicense.id) ? prev : [conflictLicense, ...prev]
-          );
-        }
-      });
-
-      setPendingCount(result.remainingCount);
-      setLastSyncedAt(readInitialTimestamp(SYNC_LAST_SYNCED_KEY) || Date.now());
-      const storedConflicts = readInitialInt(SYNC_CONFLICT_COUNT_KEY);
-      setConflictCount(storedConflicts);
-
-      if (result.conflictCount > 0 || storedConflicts > 0) {
-        setSyncPhase('conflict');
-      } else if (result.remainingCount > 0) {
-        setSyncPhase(navigator.onLine ? 'error' : 'offline');
-      } else {
-        setSyncPhase('synced');
+  // Subscribe to Firebase Auth changes and switch workspace partitions safely without erasing data
+  useEffect(() => {
+    return subscribeAuthState((user) => {
+      const prevUid = activeUidRef.current;
+      if (prevUid && (!user || user.uid !== prevUid)) {
+        // Save the outgoing account's latest state cleanly in its own partition before switching
+        saveAccountWorkspace(prevUid, assetsRef.current, licensesRef.current);
       }
-    } catch (err: unknown) {
-      setPendingCount(loadOutbox().length);
-      setSyncPhase(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
-      setSyncErrorMessage(err instanceof Error ? err.message : 'Sync failed.');
-    } finally {
-      flushingRef.current = false;
-    }
-  }, [deviceId]);
 
-  // Migrate offline records idempotently, subscribe to Firestore, and flush outbox when signed in & online
+      if (!user) {
+        clearRetryTimer();
+        activeUidRef.current = null;
+        setAuthUser(null);
+        const localSnap = loadLocalUnownedWorkspace(deviceId);
+        assetsRef.current = localSnap.assets;
+        licensesRef.current = localSnap.licenses;
+        setAssets(localSnap.assets);
+        setLicenses(localSnap.licenses);
+        setPendingCount(localSnap.outbox.length);
+        setConflictCount(0);
+        setLastSyncedAt(null);
+        setNextRetryAt(null);
+        setSyncPhase('signed_out');
+        setSyncErrorMessage(null);
+        return;
+      }
+
+      activeUidRef.current = user.uid;
+      setAuthUser(user);
+    });
+  }, [clearRetryTimer, deviceId]);
+
+  const runOutboxFlush = useCallback(
+    async (uid: string, forceRetry = false) => {
+      if (flushingRef.current || activeUidRef.current !== uid) return;
+      clearRetryTimer();
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setPendingCount(loadOutbox(undefined, uid).length);
+        setNextRetryAt(null);
+        setSyncPhase('offline');
+        return;
+      }
+
+      flushingRef.current = true;
+      setSyncPhase('syncing');
+      setSyncErrorMessage(null);
+
+      try {
+        const result = await flushPendingOutbox(uid, deviceId, {
+          forceRetry,
+          onConflictRecord: (entityType, conflictRecord) => {
+            if (activeUidRef.current !== uid) return;
+            if (entityType === 'asset') {
+              const conflictAsset = conflictRecord as ITAsset;
+              setAssets((prev) =>
+                prev.some((a) => a.id === conflictAsset.id) ? prev : [conflictAsset, ...prev]
+              );
+            } else {
+              const conflictLicense = conflictRecord as SoftwareLicense;
+              setLicenses((prev) =>
+                prev.some((l) => l.id === conflictLicense.id) ? prev : [conflictLicense, ...prev]
+              );
+            }
+          },
+          onPrimaryReconciled: (entityType, primaryRecord) => {
+            if (activeUidRef.current !== uid) return;
+            if (entityType === 'asset') {
+              const updatedAsset = primaryRecord as ITAsset;
+              setAssets((prev) =>
+                prev.map((a) => (a.id === updatedAsset.id ? updatedAsset : a))
+              );
+            } else {
+              const updatedLic = primaryRecord as SoftwareLicense;
+              setLicenses((prev) =>
+                prev.map((l) => (l.id === updatedLic.id ? updatedLic : l))
+              );
+            }
+          },
+        });
+
+        if (activeUidRef.current !== uid) return;
+
+        setPendingCount(result.remainingCount);
+        setLastSyncedAt(
+          readInitialTimestamp(getLastSyncedStorageKey(uid)) || Date.now()
+        );
+        const storedConflicts = readInitialInt(getConflictCountStorageKey(uid));
+        setConflictCount(storedConflicts);
+
+        if (result.remainingCount > 0 && result.nextRetryInMs !== null && navigator.onLine) {
+          const retryTarget = Date.now() + result.nextRetryInMs;
+          setNextRetryAt(retryTarget);
+          setSyncPhase('retrying');
+          if (result.lastError) {
+            setSyncErrorMessage(result.lastError);
+          }
+          retryTimerRef.current = setTimeout(() => {
+            void runOutboxFlush(uid, false);
+          }, result.nextRetryInMs);
+        } else if (result.remainingCount > 0) {
+          setNextRetryAt(null);
+          setSyncPhase('offline');
+        } else if (result.conflictCount > 0 || storedConflicts > 0) {
+          setNextRetryAt(null);
+          setSyncPhase('conflict');
+        } else {
+          setNextRetryAt(null);
+          setSyncPhase('synced');
+        }
+      } catch (err: unknown) {
+        if (activeUidRef.current !== uid) return;
+        const remaining = loadOutbox(undefined, uid);
+        setPendingCount(remaining.length);
+        setNextRetryAt(null);
+        setSyncPhase(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
+        setSyncErrorMessage(err instanceof Error ? err.message : 'Sync failed.');
+      } finally {
+        flushingRef.current = false;
+      }
+    },
+    [clearRetryTimer, deviceId]
+  );
+
+  // Activate account partition, migrate unowned local records idempotently,
+  // perform explicit initial server restore, subscribe to Firestore, and flush outbox on sign-in & reconnect
   useEffect(() => {
     if (!authUser) {
       setSyncPhase('signed_out');
       return;
     }
+
+    const uid = authUser.uid;
+    activeUidRef.current = uid;
 
     if (!authUser.emailVerified) {
       setSyncPhase('error');
@@ -278,25 +327,45 @@ function MainAppContent() {
       return;
     }
 
-    const migration = migrateOfflineRecordsForAccount(
-      authUser.uid,
-      assetsRef.current,
-      licensesRef.current,
-      deviceId
-    );
-    if (migration.newlyQueuedCount > 0) {
-      setAssets(migration.migratedAssets);
-      setLicenses(migration.migratedLicenses);
-      assetsRef.current = migration.migratedAssets;
-      licensesRef.current = migration.migratedLicenses;
-    }
-    setPendingCount(loadOutbox().length);
+    let cancelled = false;
 
-    const unsubscribeRemote = subscribeAccountCollections(authUser.uid, deviceId, {
+    const snapshot = activateAccountWorkspace(uid, deviceId);
+    assetsRef.current = snapshot.assets;
+    licensesRef.current = snapshot.licenses;
+    setAssets(snapshot.assets);
+    setLicenses(snapshot.licenses);
+    setPendingCount(snapshot.outbox.length);
+    setConflictCount(readInitialInt(getConflictCountStorageKey(uid)));
+    setLastSyncedAt(readInitialTimestamp(getLastSyncedStorageKey(uid)));
+
+    const runAccountRestore = async () => {
+      try {
+        const remote = await fetchRemoteCollectionsForAccount(uid, deviceId);
+        if (cancelled || activeUidRef.current !== uid) return;
+        const pending = loadOutbox(undefined, uid);
+        const mergedAssets = mergeRemoteWithLocal('asset', assetsRef.current, remote.assets, pending);
+        const mergedLicenses = mergeRemoteWithLocal('license', licensesRef.current, remote.licenses, pending);
+        assetsRef.current = mergedAssets;
+        licensesRef.current = mergedLicenses;
+        setAssets(mergedAssets);
+        setLicenses(mergedLicenses);
+        saveAccountWorkspace(uid, mergedAssets, mergedLicenses);
+        setLastSyncedAt(Date.now());
+      } catch (err: unknown) {
+        if (!cancelled && activeUidRef.current === uid) {
+          setSyncErrorMessage(err instanceof Error ? err.message : 'Could not restore cloud records.');
+        }
+      }
+    };
+
+    const unsubscribeRemote = subscribeAccountCollections(uid, deviceId, {
       getLocalAssets: () => assetsRef.current,
       getLocalLicenses: () => licensesRef.current,
       onAssetsMerged: (merged) => {
+        if (cancelled || activeUidRef.current !== uid) return;
+        assetsRef.current = merged;
         setAssets(merged);
+        saveAccountWorkspace(uid, merged, licensesRef.current);
         setSelectedAsset((prevSel) => {
           if (!prevSel) return null;
           const updatedSel = merged.find((a) => a.id === prevSel.id);
@@ -304,32 +373,70 @@ function MainAppContent() {
           return updatedSel;
         });
         setLastSyncedAt(Date.now());
-        setSyncPhase((prev) => (prev === 'conflict' ? 'conflict' : loadOutbox().length > 0 ? prev : 'synced'));
+        setSyncPhase((prev) =>
+          prev === 'conflict'
+            ? 'conflict'
+            : loadOutbox(undefined, uid).length > 0
+            ? prev
+            : 'synced'
+        );
       },
       onLicensesMerged: (merged) => {
+        if (cancelled || activeUidRef.current !== uid) return;
+        licensesRef.current = merged;
         setLicenses(merged);
+        saveAccountWorkspace(uid, assetsRef.current, merged);
         setLastSyncedAt(Date.now());
-        setSyncPhase((prev) => (prev === 'conflict' ? 'conflict' : loadOutbox().length > 0 ? prev : 'synced'));
+        setSyncPhase((prev) =>
+          prev === 'conflict'
+            ? 'conflict'
+            : loadOutbox(undefined, uid).length > 0
+            ? prev
+            : 'synced'
+        );
       },
       onSyncError: (errMsg) => {
-        setSyncPhase('error');
+        if (cancelled || activeUidRef.current !== uid) return;
+        setSyncPhase(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
         setSyncErrorMessage(errMsg);
       },
     });
 
-    if (isOnline) {
+    const triggerConnectedSync = () => {
+      if (cancelled || activeUidRef.current !== uid) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setSyncPhase('offline');
+        return;
+      }
       void syncUserProfileDoc(authUser, deviceId).catch((err: unknown) => {
-        setSyncErrorMessage(err instanceof Error ? err.message : 'Failed to update sync profile.');
+        if (!cancelled && activeUidRef.current === uid) {
+          setSyncErrorMessage(err instanceof Error ? err.message : 'Failed to update sync profile.');
+        }
       });
-      void runOutboxFlush(authUser.uid);
+      void runAccountRestore().then(() => {
+        if (!cancelled && activeUidRef.current === uid) {
+          void runOutboxFlush(uid, true);
+        }
+      });
+    };
+
+    if (isOnline) {
+      triggerConnectedSync();
     } else {
       setSyncPhase('offline');
     }
 
+    const unregisterResume = registerAppResumeHandler(() => {
+      triggerConnectedSync();
+    });
+
     return () => {
+      cancelled = true;
+      clearRetryTimer();
+      unregisterResume();
       unsubscribeRemote();
     };
-  }, [authUser, isOnline, deviceId, runOutboxFlush]);
+  }, [authUser, isOnline, deviceId, runOutboxFlush, clearRetryTimer]);
 
   // Keep selectedAsset closing if deleted from remote sync
   useEffect(() => {
@@ -372,10 +479,12 @@ function MainAppContent() {
     baseVersion: number,
     action: 'upsert' | 'delete'
   ) => {
-    enqueuePendingOp('asset', nextAsset.id, action, nextAsset, baseVersion);
-    setPendingCount(loadOutbox().length);
+    const scope = authUser ? authUser.uid : LOCAL_WORKSPACE_SCOPE;
+    const scopedAsset = authUser ? { ...nextAsset, ownerUid: authUser.uid } : nextAsset;
+    enqueuePendingOp('asset', scopedAsset.id, action, scopedAsset, baseVersion, undefined, Date.now(), scope);
+    setPendingCount(loadOutbox(undefined, scope).length);
     if (authUser && authUser.emailVerified && isOnline) {
-      void runOutboxFlush(authUser.uid);
+      void runOutboxFlush(authUser.uid, true);
     } else if (authUser && !isOnline) {
       setSyncPhase('offline');
     }
@@ -386,10 +495,12 @@ function MainAppContent() {
     baseVersion: number,
     action: 'upsert' | 'delete'
   ) => {
-    enqueuePendingOp('license', nextLicense.id, action, nextLicense, baseVersion);
-    setPendingCount(loadOutbox().length);
+    const scope = authUser ? authUser.uid : LOCAL_WORKSPACE_SCOPE;
+    const scopedLicense = authUser ? { ...nextLicense, ownerUid: authUser.uid } : nextLicense;
+    enqueuePendingOp('license', scopedLicense.id, action, scopedLicense, baseVersion, undefined, Date.now(), scope);
+    setPendingCount(loadOutbox(undefined, scope).length);
     if (authUser && authUser.emailVerified && isOnline) {
-      void runOutboxFlush(authUser.uid);
+      void runOutboxFlush(authUser.uid, true);
     } else if (authUser && !isOnline) {
       setSyncPhase('offline');
     }
@@ -409,6 +520,10 @@ function MainAppContent() {
   const handleGoogleSignOut = async () => {
     setIsAuthLoading(true);
     try {
+      clearRetryTimer();
+      if (authUser?.uid) {
+        saveAccountWorkspace(authUser.uid, assetsRef.current, licensesRef.current);
+      }
       await logoutGoogle();
       setSyncPhase('signed_out');
       setSyncErrorMessage(null);
@@ -420,15 +535,34 @@ function MainAppContent() {
 
   const handleSyncNow = async () => {
     if (!authUser || !authUser.emailVerified) return;
-    await runOutboxFlush(authUser.uid);
+    setSyncPhase('syncing');
+    try {
+      const remote = await fetchRemoteCollectionsForAccount(authUser.uid, deviceId);
+      const pending = loadOutbox(undefined, authUser.uid);
+      const mergedAssets = mergeRemoteWithLocal('asset', assetsRef.current, remote.assets, pending);
+      const mergedLicenses = mergeRemoteWithLocal('license', licensesRef.current, remote.licenses, pending);
+      assetsRef.current = mergedAssets;
+      licensesRef.current = mergedLicenses;
+      setAssets(mergedAssets);
+      setLicenses(mergedLicenses);
+      saveAccountWorkspace(authUser.uid, mergedAssets, mergedLicenses);
+    } catch {
+      // Outbox flush below still updates sync error/offline phase accurately
+    }
+    await runOutboxFlush(authUser.uid, true);
   };
 
   const handleRestoreFleet = (restoredAssets: ITAsset[], restoredLicenses: SoftwareLicense[]) => {
     playBeep('success');
     const now = Date.now();
+    const scope = authUser ? authUser.uid : LOCAL_WORKSPACE_SCOPE;
     const existingAssetsById = new Map(assetsRef.current.map((a) => [a.id, a]));
     const normalizedAssets = restoredAssets.map((raw) => {
-      const norm = normalizeAssetForSync(raw, deviceId, now);
+      const norm = normalizeAssetForSync(
+        authUser ? { ...raw, ownerUid: authUser.uid } : raw,
+        deviceId,
+        now
+      );
       const prev = existingAssetsById.get(norm.id);
       const baseVersion = prev ? prev.version || 1 : 0;
       const updated: ITAsset = {
@@ -439,7 +573,7 @@ function MainAppContent() {
         updatedAt: now,
         updatedByDevice: deviceId,
       };
-      enqueuePendingOp('asset', updated.id, 'upsert', updated, baseVersion);
+      enqueuePendingOp('asset', updated.id, 'upsert', updated, baseVersion, undefined, now, scope);
       return updated;
     });
 
@@ -449,7 +583,11 @@ function MainAppContent() {
 
     const existingLicensesById = new Map(licensesRef.current.map((l) => [l.id, l]));
     const normalizedLicenses = restoredLicenses.map((raw) => {
-      const norm = normalizeLicenseForSync(raw, deviceId, now);
+      const norm = normalizeLicenseForSync(
+        authUser ? { ...raw, ownerUid: authUser.uid } : raw,
+        deviceId,
+        now
+      );
       const prev = existingLicensesById.get(norm.id);
       const baseVersion = prev ? prev.version || 1 : 0;
       const updated: SoftwareLicense = {
@@ -460,7 +598,7 @@ function MainAppContent() {
         updatedAt: now,
         updatedByDevice: deviceId,
       };
-      enqueuePendingOp('license', updated.id, 'upsert', updated, baseVersion);
+      enqueuePendingOp('license', updated.id, 'upsert', updated, baseVersion, undefined, now, scope);
       return updated;
     });
 
@@ -468,9 +606,9 @@ function MainAppContent() {
     const untouchedLicenses = licensesRef.current.filter((l) => !restoredLicIds.has(l.id));
     setLicenses([...normalizedLicenses, ...untouchedLicenses]);
 
-    setPendingCount(loadOutbox().length);
+    setPendingCount(loadOutbox(undefined, scope).length);
     if (authUser && authUser.emailVerified && isOnline) {
-      void runOutboxFlush(authUser.uid);
+      void runOutboxFlush(authUser.uid, true);
     }
   };
 
@@ -614,7 +752,7 @@ function MainAppContent() {
     const now = Date.now();
     const baseVersion = targetAssetForHandover.version || 1;
 
-    const newRecord = {
+    const newRecord = stripUndefinedDeep({
       id: generateStableId('ast').replace(/^ast-/, 'cst-'),
       assignedTo: custodyData.assignedTo,
       employeeEmail: custodyData.employeeEmail,
@@ -622,21 +760,25 @@ function MainAppContent() {
       assignedDate: new Date(now).toISOString().split('T')[0],
       signatureDataUrl: custodyData.signatureDataUrl,
       conditionAtHandover: custodyData.condition,
-      notes: custodyData.notes,
-    };
+      ...(custodyData.notes ? { notes: custodyData.notes } : {}),
+    });
 
-    const updated: ITAsset = {
-      ...targetAssetForHandover,
-      status: 'in_use',
-      assignedUser: custodyData.assignedTo,
-      assignedEmail: custodyData.employeeEmail,
-      department: custodyData.department,
-      location: targetAssetForHandover.location || custodyData.department,
-      custodyHistory: [newRecord, ...targetAssetForHandover.custodyHistory],
-      version: baseVersion + 1,
-      updatedAt: now,
-      updatedByDevice: deviceId,
-    };
+    const updated: ITAsset = normalizeAssetForSync(
+      {
+        ...targetAssetForHandover,
+        status: 'in_use',
+        assignedUser: custodyData.assignedTo,
+        assignedEmail: custodyData.employeeEmail,
+        department: custodyData.department,
+        location: targetAssetForHandover.location || custodyData.department,
+        custodyHistory: [newRecord, ...targetAssetForHandover.custodyHistory],
+        version: baseVersion + 1,
+        updatedAt: now,
+        updatedByDevice: deviceId,
+      },
+      deviceId,
+      now
+    );
 
     setAssets((prev) =>
       prev.map((a) => (a.id === targetAssetForHandover.id ? updated : a))
@@ -652,21 +794,25 @@ function MainAppContent() {
   const handleAddMaintenance = (assetId: string, logData: Omit<MaintenanceLog, 'id'>) => {
     playBeep('success');
     const now = Date.now();
-    const newLog: MaintenanceLog = {
+    const newLog: MaintenanceLog = stripUndefinedDeep({
       id: generateStableId('ast').replace(/^ast-/, 'mnt-'),
       ...logData,
-    };
+    });
 
     const target = assetsRef.current.find((a) => a.id === assetId);
     if (!target) return;
     const baseVersion = target.version || 1;
-    const updated: ITAsset = {
-      ...target,
-      maintenanceHistory: [newLog, ...target.maintenanceHistory],
-      version: baseVersion + 1,
-      updatedAt: now,
-      updatedByDevice: deviceId,
-    };
+    const updated: ITAsset = normalizeAssetForSync(
+      {
+        ...target,
+        maintenanceHistory: [newLog, ...target.maintenanceHistory],
+        version: baseVersion + 1,
+        updatedAt: now,
+        updatedByDevice: deviceId,
+      },
+      deviceId,
+      now
+    );
 
     setAssets((prev) => prev.map((a) => (a.id === assetId ? updated : a)));
     if (selectedAsset && selectedAsset.id === assetId) {
@@ -742,19 +888,19 @@ function MainAppContent() {
   const handleResetData = () => {
     const now = Date.now();
     if (authUser) {
-      // Tombstone active synced records so clearing resets synced view safely
       const assetTombstones = assetsRef.current.map((a) => {
         if (a.deleted) return a;
         const baseVersion = a.version || 1;
         const tomb: ITAsset = {
           ...a,
+          ownerUid: authUser.uid,
           deleted: true,
           deletedAt: now,
           version: baseVersion + 1,
           updatedAt: now,
           updatedByDevice: deviceId,
         };
-        enqueuePendingOp('asset', tomb.id, 'delete', tomb, baseVersion);
+        enqueuePendingOp('asset', tomb.id, 'delete', tomb, baseVersion, undefined, now, authUser.uid);
         return tomb;
       });
       const licTombstones = licensesRef.current.map((l) => {
@@ -762,26 +908,28 @@ function MainAppContent() {
         const baseVersion = l.version || 1;
         const tomb: SoftwareLicense = {
           ...l,
+          ownerUid: authUser.uid,
           deleted: true,
           deletedAt: now,
           version: baseVersion + 1,
           updatedAt: now,
           updatedByDevice: deviceId,
         };
-        enqueuePendingOp('license', tomb.id, 'delete', tomb, baseVersion);
+        enqueuePendingOp('license', tomb.id, 'delete', tomb, baseVersion, undefined, now, authUser.uid);
         return tomb;
       });
       setAssets(assetTombstones);
       setLicenses(licTombstones);
-      setPendingCount(loadOutbox().length);
+      setPendingCount(loadOutbox(undefined, authUser.uid).length);
       if (authUser.emailVerified && isOnline) {
-        void runOutboxFlush(authUser.uid);
+        void runOutboxFlush(authUser.uid, true);
       }
     } else {
       setAssets([]);
       setLicenses([]);
-      localStorage.removeItem(STORAGE_KEY_ASSETS);
-      localStorage.removeItem(STORAGE_KEY_LICENSES);
+      saveLocalUnownedWorkspace([], []);
+      saveOutbox([], undefined, LOCAL_WORKSPACE_SCOPE);
+      setPendingCount(0);
     }
     setActiveTier('pro');
     localStorage.removeItem(STORAGE_KEY_TIER);
@@ -844,6 +992,7 @@ function MainAppContent() {
     conflictCount,
     lastSyncedAt,
     errorMessage: syncErrorMessage,
+    nextRetryAt,
   };
 
   return (

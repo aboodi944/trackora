@@ -84,3 +84,43 @@ export function registerAndroidBackHandler(onBack: () => boolean): () => void {
     listenerPromise.then((handle) => handle.remove()).catch(() => {});
   };
 }
+
+export function registerAppResumeHandler(onResume: () => void): () => void {
+  const handleVisibility = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      onResume();
+    }
+  };
+  const handleOnline = () => {
+    onResume();
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', handleOnline);
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibility);
+  }
+
+  let removed = false;
+  const capPromise = Capacitor.isNativePlatform()
+    ? CapApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) onResume();
+      })
+    : null;
+
+  return () => {
+    removed = true;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', handleOnline);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', handleVisibility);
+    }
+    if (capPromise) {
+      capPromise.then((handle) => {
+        if (removed) handle.remove().catch(() => {});
+      }).catch(() => {});
+    }
+  };
+}

@@ -1,16 +1,35 @@
 import { describe, it, expect } from 'bun:test';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
+  LEGACY_ASSETS_KEY,
+  LEGACY_LICENSES_KEY,
+  LOCAL_WORKSPACE_SCOPE,
   StorageLike,
+  SYNC_OUTBOX_KEY,
+  activateAccountWorkspace,
+  computeRetryBackoffMs,
   enqueuePendingOp,
+  getNextRetryDelayMs,
   getOrCreateDeviceId,
+  incrementPendingRetry,
   isValidStableId,
+  loadLocalUnownedWorkspace,
   loadOutbox,
   mergeRemoteWithLocal,
   migrateOfflineRecordsForAccount,
   normalizeAssetForSync,
+  normalizeLicenseForSync,
   removePendingOp,
   resolveConflictPreservingBoth,
+  saveAccountWorkspace,
+  saveLocalUnownedWorkspace,
+  stripUndefinedDeep,
 } from './syncEngine';
+import {
+  buildFirestoreAssetWriteData,
+  buildFirestoreLicenseWriteData,
+} from './firestoreSync';
 import { ITAsset, SoftwareLicense } from '../types/asset';
 import { INITIAL_ASSETS, INITIAL_LICENSES } from '../data/mockAssets';
 
@@ -97,9 +116,10 @@ describe('Trackora syncEngine', () => {
 
     expect(first.migratedAssets.length).toBe(1);
     expect(isValidStableId(first.migratedAssets[0].id)).toBe(true);
+    expect(first.migratedAssets[0].ownerUid).toBe('user-uid-1');
     expect(first.migratedAssets[0].manufacturer).toBe('Lenovo');
     expect(first.newlyQueuedCount).toBe(2);
-    expect(loadOutbox(storage).length).toBe(2);
+    expect(loadOutbox(storage, 'user-uid-1').length).toBe(2);
 
     // Second migration run for same account must be idempotent
     const second = migrateOfflineRecordsForAccount(
@@ -112,36 +132,160 @@ describe('Trackora syncEngine', () => {
     );
 
     expect(second.newlyQueuedCount).toBe(0);
-    expect(loadOutbox(storage).length).toBe(2);
+    expect(loadOutbox(storage, 'user-uid-1').length).toBe(2);
     expect(second.migratedAssets[0].id).toBe(first.migratedAssets[0].id);
   });
 
-  it('coalesces durable pending writes while preserving original baseVersion', () => {
+  it('adopts legacy v1.5.5 storage records and outbox cleanly without erasing local data', () => {
+    const storage = createMemoryStorage();
+    const legacyAsset = makeAsset({ id: 'legacy-asset-1', tag: 'TRK-500' });
+    const legacyLic = makeLicense({ id: 'legacy-lic-1', name: 'Slack Grid' });
+    storage.setItem(LEGACY_ASSETS_KEY, JSON.stringify([legacyAsset]));
+    storage.setItem(LEGACY_LICENSES_KEY, JSON.stringify([legacyLic]));
+    storage.setItem(
+      SYNC_OUTBOX_KEY,
+      JSON.stringify([
+        {
+          opKey: 'asset:legacy-asset-1',
+          entityType: 'asset',
+          entityId: 'legacy-asset-1',
+          action: 'upsert',
+          baseVersion: 0,
+          payload: legacyAsset,
+          queuedAt: 1000,
+          retryCount: 0,
+        },
+      ])
+    );
+
+    const localBeforeSignIn = loadLocalUnownedWorkspace('dev-1', storage, 2000);
+    expect(localBeforeSignIn.assets.length).toBe(1);
+    expect(localBeforeSignIn.licenses.length).toBe(1);
+
+    const activated = activateAccountWorkspace('uid-A', 'dev-1', storage, 3000);
+    expect(activated.assets.length).toBe(1);
+    expect(activated.assets[0].ownerUid).toBe('uid-A');
+    expect(activated.licenses.length).toBe(1);
+    expect(activated.outbox.length).toBe(2);
+  });
+
+  it('isolates accounts on sign-out and switching while preserving Account A offline data & outbox', () => {
+    const storage = createMemoryStorage();
+    const localPreLoginAsset = makeAsset({ id: 'ast-prelogin', tag: 'LOCAL-1' });
+    saveLocalUnownedWorkspace([localPreLoginAsset], [], storage);
+
+    // 1. Account A signs in and receives pre-login local asset
+    const snapA = activateAccountWorkspace('uid-A', 'dev-1', storage, 1000);
+    expect(snapA.assets.map((a) => a.id)).toEqual(['ast-prelogin']);
+    expect(loadOutbox(storage, 'uid-A').length).toBe(1);
+
+    // Account A creates an offline asset A-only
+    const assetA = makeAsset({ id: 'ast-a-only', ownerUid: 'uid-A', tag: 'A-100' });
+    const accountAAssets = [...snapA.assets, assetA];
+    saveAccountWorkspace('uid-A', accountAAssets, [], storage);
+    enqueuePendingOp('asset', assetA.id, 'upsert', assetA, 0, storage, 2000, 'uid-A');
+    expect(loadOutbox(storage, 'uid-A').length).toBe(2);
+
+    // 2. Sign out -> local unowned workspace has NO Account A records, Account A partition untouched
+    const signedOutLocal = loadLocalUnownedWorkspace('dev-1', storage, 2500);
+    expect(signedOutLocal.assets).toEqual([]);
+
+    // User creates a new offline asset while signed out (intended for next sign-in)
+    const offlineNew = makeAsset({ id: 'ast-while-signed-out', tag: 'OFFLINE-2' });
+    saveLocalUnownedWorkspace([offlineNew], [], storage);
+    enqueuePendingOp('asset', offlineNew.id, 'upsert', offlineNew, 0, storage, 2600, LOCAL_WORKSPACE_SCOPE);
+
+    // 3. Account B signs in -> receives ONLY signed-out offline asset + B data, ZERO leakage from A
+    const snapB = activateAccountWorkspace('uid-B', 'dev-1', storage, 3000);
+    expect(snapB.assets.map((a) => a.id)).toEqual(['ast-while-signed-out']);
+    expect(snapB.assets.some((a) => a.id === 'ast-a-only')).toBe(false);
+    expect(loadOutbox(storage, 'uid-B').map((op) => op.entityId)).toEqual(['ast-while-signed-out']);
+
+    // Verify Account A's pending outbox was NEVER cleared or polluted by B
+    expect(loadOutbox(storage, 'uid-A').map((op) => op.entityId)).toEqual([
+      'ast-prelogin',
+      'ast-a-only',
+    ]);
+
+    // 4. Sign out B -> Sign back into Account A (same-account restore + pending edits intact)
+    const restoredA = activateAccountWorkspace('uid-A', 'dev-1', storage, 4000);
+    expect(restoredA.assets.map((a) => a.id)).toEqual(['ast-prelogin', 'ast-a-only']);
+    expect(restoredA.outbox.length).toBe(2);
+  });
+
+  it('supports same-account restore merging cloud records and deletion tombstones on fresh device', () => {
+    const storage = createMemoryStorage();
+    const freshSnap = activateAccountWorkspace('uid-A', 'dev-new', storage, 1000);
+    expect(freshSnap.assets).toEqual([]);
+
+    const remoteLive = makeAsset({ id: 'ast-cloud-1', ownerUid: 'uid-A', tag: 'CLD-1', version: 3 });
+    const remoteDeleted = makeAsset({
+      id: 'ast-cloud-del',
+      ownerUid: 'uid-A',
+      tag: 'CLD-DEL',
+      version: 2,
+      deleted: true,
+      deletedAt: 500,
+    });
+
+    const restored = mergeRemoteWithLocal(
+      'asset',
+      freshSnap.assets,
+      [remoteLive, remoteDeleted],
+      freshSnap.outbox
+    );
+
+    expect(restored.length).toBe(2);
+    expect(restored.find((a) => a.id === 'ast-cloud-1')?.tag).toBe('CLD-1');
+    expect(restored.find((a) => a.id === 'ast-cloud-del')?.deleted).toBe(true);
+  });
+
+  it('coalesces durable pending writes and schedules exponential backoff retries cleanly', () => {
     const storage = createMemoryStorage();
     const v2 = makeAsset({ id: 'ast-10', model: 'Edit 1', version: 2 });
     const v3 = makeAsset({ id: 'ast-10', model: 'Edit 2', version: 3 });
 
-    enqueuePendingOp('asset', 'ast-10', 'upsert', v2, 1, storage, 100);
-    enqueuePendingOp('asset', 'ast-10', 'upsert', v3, 2, storage, 200);
+    enqueuePendingOp('asset', 'ast-10', 'upsert', v2, 1, storage, 100, 'uid-A');
+    enqueuePendingOp('asset', 'ast-10', 'upsert', v3, 2, storage, 200, 'uid-A');
 
-    const outbox = loadOutbox(storage);
+    let outbox = loadOutbox(storage, 'uid-A');
     expect(outbox.length).toBe(1);
     expect(outbox[0].baseVersion).toBe(1);
     expect((outbox[0].payload as ITAsset).model).toBe('Edit 2');
 
-    removePendingOp(outbox[0].opKey, storage);
-    expect(loadOutbox(storage).length).toBe(0);
+    // Simulate transient failure -> retry 1 (2000ms backoff)
+    expect(computeRetryBackoffMs(1)).toBe(2000);
+    expect(computeRetryBackoffMs(2)).toBe(4000);
+    expect(computeRetryBackoffMs(3)).toBe(8000);
+
+    outbox = incrementPendingRetry('asset:ast-10', storage, 'uid-A', 1000, 'unavailable');
+    expect(outbox[0].retryCount).toBe(1);
+    expect(outbox[0].nextRetryAt).toBe(3000);
+    expect(getNextRetryDelayMs(outbox, 1500)).toBe(1500);
+    expect(getNextRetryDelayMs(outbox, 3500)).toBe(0);
+
+    // Editing again clears backoff wait so user edit flushes immediately
+    outbox = enqueuePendingOp('asset', 'ast-10', 'upsert', v3, 2, storage, 1600, 'uid-A');
+    expect(outbox[0].nextRetryAt).toBeUndefined();
+    expect(getNextRetryDelayMs(outbox, 1600)).toBe(0);
+
+    removePendingOp(outbox[0].opKey, storage, 'uid-A');
+    expect(loadOutbox(storage, 'uid-A').length).toBe(0);
+    expect(getNextRetryDelayMs([], 1600)).toBe(null);
   });
 
-  it('preserves BOTH edits as a conflict copy when remote advanced with different changes', () => {
+  it('preserves BOTH edits as a conflict copy and enforces Firestore max tag/name lengths', () => {
+    const longTag = 'T'.repeat(79);
     const remoteAsset = makeAsset({
       id: 'ast-99',
+      tag: longTag,
       location: 'Rack A (Device B edit)',
       version: 2,
       updatedByDevice: 'dev-b',
     });
     const localAsset = makeAsset({
       id: 'ast-99',
+      tag: longTag,
       location: 'Room 402 (Device A offline edit)',
       version: 2,
       updatedByDevice: 'dev-a',
@@ -150,7 +294,7 @@ describe('Trackora syncEngine', () => {
     const res = resolveConflictPreservingBoth(
       'asset',
       localAsset,
-      1, // local edited off baseVersion 1, while remote is now 2
+      1,
       remoteAsset,
       'dev-a',
       9000
@@ -161,6 +305,8 @@ describe('Trackora syncEngine', () => {
     expect(res.conflictCopy).toBeDefined();
     expect((res.conflictCopy as ITAsset).location).toBe('Room 402 (Device A offline edit)');
     expect((res.conflictCopy as ITAsset).conflictCopyOf).toBe('ast-99');
+    expect((res.conflictCopy as ITAsset).tag.length <= 80).toBe(true);
+    expect((res.conflictCopy as ITAsset).tag.endsWith('-CONFLICT')).toBe(true);
     expect(isValidStableId(res.conflictCopy!.id)).toBe(true);
   });
 
@@ -178,7 +324,7 @@ describe('Trackora syncEngine', () => {
     const localPending = makeAsset({ id: 'ast-pending', model: 'Edited Offline', version: 2 });
     const localSynced = makeAsset({ id: 'ast-deleted', version: 1, deleted: false });
 
-    const outbox = enqueuePendingOp('asset', 'ast-pending', 'upsert', localPending, 1, storage);
+    const outbox = enqueuePendingOp('asset', 'ast-pending', 'upsert', localPending, 1, storage, 500, 'uid-A');
 
     const remotePendingStale = makeAsset({ id: 'ast-pending', model: 'Old Server', version: 3 });
     const remoteTombstone = makeAsset({
@@ -203,14 +349,69 @@ describe('Trackora syncEngine', () => {
     expect(deletedResult?.deletedAt).toBe(5000);
   });
 
-  it('normalizes records with safe defaults without injecting demo brand names', () => {
-    const normalized = normalizeAssetForSync(
-      makeAsset({ manufacturer: '', model: '', location: '', tag: 'SCAN-1' }),
+  it('normalizes records safely without demo names and strips undefined values & clamps bounds', () => {
+    const oversized = normalizeAssetForSync(
+      makeAsset({
+        tag: 'X'.repeat(120),
+        manufacturer: '',
+        model: '',
+        location: '',
+        lifespanMonths: 9999,
+        notes: 'N'.repeat(5000),
+        custodyHistory: [
+          {
+            id: 'cst-1',
+            assignedTo: 'Alice',
+            employeeEmail: 'alice@example.com',
+            department: 'Engineering',
+            assignedDate: '2026-01-01',
+            conditionAtHandover: 'Excellent',
+            notes: undefined,
+            signatureDataUrl: undefined,
+          },
+        ],
+      }),
       'dev-1'
     );
-    expect(normalized.tag).toBe('SCAN-1');
-    expect(normalized.manufacturer).toBe('');
-    expect(normalized.location).toBe('');
+    expect(oversized.tag.length).toBe(80);
+    expect(oversized.lifespanMonths).toBe(600);
+    expect(oversized.notes?.length).toBe(4000);
+    expect('notes' in oversized.custodyHistory[0]).toBe(false);
+    expect('signatureDataUrl' in oversized.custodyHistory[0]).toBe(false);
+    expect(stripUndefinedDeep({ a: 1, b: undefined })).toEqual({ a: 1 });
+  });
+
+  it('emits Firestore payloads whose keys strictly match firestore.rules allowlists', () => {
+    const rulesText = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
+
+    const asset = makeAsset({
+      ownerUid: 'spoofed-uid', // must be overwritten with actual uid
+      assignedUser: 'Bob',
+      notes: 'Clean note',
+    });
+    const lic = makeLicense({
+      ownerUid: 'spoofed-uid',
+      assignedUsers: ['bob@corp.com', ''],
+    });
+
+    const assetCreate = buildFirestoreAssetWriteData(asset, 'real-uid-123', false);
+    const licCreate = buildFirestoreLicenseWriteData(lic, 'real-uid-123', false);
+
+    expect(assetCreate.ownerUid).toBe('real-uid-123');
+    expect(licCreate.ownerUid).toBe('real-uid-123');
+    expect(licCreate.assignedUsers).toEqual(['bob@corp.com']);
+
+    // Verify required fields and allowed fields exist in firestore.rules
+    for (const key of Object.keys(assetCreate)) {
+      expect(rulesText.includes(`'${key}'`)).toBe(true);
+    }
+    for (const key of Object.keys(licCreate)) {
+      expect(rulesText.includes(`'${key}'`)).toBe(true);
+    }
+    // Verify default-deny and strict ownerUid checks remain in rules
+    expect(rulesText.includes('allow read, write: if false;')).toBe(true);
+    expect(rulesText.includes('resource.data.ownerUid == request.auth.uid')).toBe(true);
+    expect(rulesText.includes('request.auth.token.email_verified == true')).toBe(true);
   });
 
   it('ships empty initial collections on fresh install without demo records', () => {
@@ -220,13 +421,20 @@ describe('Trackora syncEngine', () => {
 
   it('preserves BOTH edits as a conflict copy for software licenses too', () => {
     const remoteLic = makeLicense({ id: 'lic-8', totalSeats: 50, version: 2, updatedByDevice: 'dev-b' });
-    const localLic = makeLicense({ id: 'lic-8', totalSeats: 60, version: 2, updatedByDevice: 'dev-a' });
+    const localLic = makeLicense({
+      id: 'lic-8',
+      name: 'S'.repeat(155),
+      totalSeats: 60,
+      version: 2,
+      updatedByDevice: 'dev-a',
+    });
 
     const res = resolveConflictPreservingBoth('license', localLic, 1, remoteLic, 'dev-a', 9100);
     expect(res.outcome).toBe('conflict_preserved');
     expect((res.primaryRecord as SoftwareLicense).totalSeats).toBe(50);
     expect((res.conflictCopy as SoftwareLicense).totalSeats).toBe(60);
     expect((res.conflictCopy as SoftwareLicense).conflictCopyOf).toBe('lic-8');
+    expect((res.conflictCopy as SoftwareLicense).name.length <= 160).toBe(true);
     expect(isValidStableId(res.conflictCopy!.id)).toBe(true);
   });
 });

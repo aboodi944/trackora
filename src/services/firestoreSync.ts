@@ -1,12 +1,13 @@
 import {
   collection,
   doc,
+  getDocs,
+  getDocsFromServer,
   limit,
   onSnapshot,
   query,
   runTransaction,
   serverTimestamp,
-  setDoc,
   where,
   deleteField,
 } from 'firebase/firestore';
@@ -15,8 +16,9 @@ import { auth, db } from './firebaseAuth';
 import { ITAsset, SoftwareLicense } from '../types/asset';
 import {
   PendingSyncOp,
-  SYNC_CONFLICT_COUNT_KEY,
-  SYNC_LAST_SYNCED_KEY,
+  getConflictCountStorageKey,
+  getLastSyncedStorageKey,
+  getNextRetryDelayMs,
   incrementPendingRetry,
   isValidStableId,
   loadOutbox,
@@ -25,6 +27,7 @@ import {
   normalizeLicenseForSync,
   removePendingOp,
   resolveConflictPreservingBoth,
+  stripUndefinedDeep,
 } from './syncEngine';
 
 export enum OperationType {
@@ -79,11 +82,30 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-function buildFirestoreAssetWriteData(
-  asset: ITAsset,
+export function isPermissionOrRuleError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return msg.includes('permission') || msg.includes('insufficient') || msg.includes('permission-denied');
+}
+
+export function isTransientNetworkError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    msg.includes('unavailable') ||
+    msg.includes('offline') ||
+    msg.includes('network') ||
+    msg.includes('deadline') ||
+    msg.includes('failed to get document') ||
+    msg.includes('aborted')
+  );
+}
+
+export function buildFirestoreAssetWriteData(
+  rawAsset: ITAsset,
   uid: string,
   isUpdate: boolean
 ): Record<string, unknown> {
+  const asset = normalizeAssetForSync({ ...rawAsset, ownerUid: uid }, rawAsset.updatedByDevice || 'dev-unknown');
+
   const optionalString = (val?: string) =>
     val && val.trim().length > 0 ? val.trim() : isUpdate ? deleteField() : undefined;
 
@@ -102,11 +124,11 @@ function buildFirestoreAssetWriteData(
     residualValue: asset.residualValue,
     lifespanMonths: asset.lifespanMonths,
     warrantyExpires: asset.warrantyExpires,
-    maintenanceHistory: (asset.maintenanceHistory || []).slice(0, 100),
-    custodyHistory: (asset.custodyHistory || []).slice(0, 100),
+    maintenanceHistory: stripUndefinedDeep((asset.maintenanceHistory || []).slice(0, 100)),
+    custodyHistory: stripUndefinedDeep((asset.custodyHistory || []).slice(0, 100)),
     version: asset.version || 1,
     updatedAt: asset.updatedAt || Date.now(),
-    updatedByDevice: asset.updatedByDevice || 'dev-unknown',
+    updatedByDevice: isValidStableId(asset.updatedByDevice) ? asset.updatedByDevice : 'dev-unknown',
     deleted: Boolean(asset.deleted),
     serverUpdatedAt: serverTimestamp(),
   };
@@ -151,11 +173,16 @@ function buildFirestoreAssetWriteData(
   return base;
 }
 
-function buildFirestoreLicenseWriteData(
-  license: SoftwareLicense,
+export function buildFirestoreLicenseWriteData(
+  rawLicense: SoftwareLicense,
   uid: string,
   isUpdate: boolean
 ): Record<string, unknown> {
+  const license = normalizeLicenseForSync(
+    { ...rawLicense, ownerUid: uid },
+    rawLicense.updatedByDevice || 'dev-unknown'
+  );
+
   const base: Record<string, unknown> = {
     id: license.id,
     ownerUid: uid,
@@ -170,7 +197,7 @@ function buildFirestoreLicenseWriteData(
     assignedUsers: (license.assignedUsers || []).slice(0, 100),
     version: license.version || 1,
     updatedAt: license.updatedAt || Date.now(),
-    updatedByDevice: license.updatedByDevice || 'dev-unknown',
+    updatedByDevice: isValidStableId(license.updatedByDevice) ? license.updatedByDevice : 'dev-unknown',
     deleted: Boolean(license.deleted),
     serverUpdatedAt: serverTimestamp(),
   };
@@ -206,10 +233,10 @@ export async function syncUserProfileDoc(user: User, deviceId: string): Promise<
       const now = Date.now();
       const base = {
         uid: user.uid,
-        email: user.email || '',
+        email: (user.email || '').slice(0, 320),
         ...(user.displayName ? { displayName: user.displayName.slice(0, 160) } : {}),
         ...(user.photoURL ? { photoURL: user.photoURL.slice(0, 1024) } : {}),
-        lastDeviceId: deviceId,
+        lastDeviceId: isValidStableId(deviceId) ? deviceId : 'dev-unknown',
         updatedAt: now,
         serverUpdatedAt: serverTimestamp(),
       };
@@ -224,37 +251,97 @@ export async function syncUserProfileDoc(user: User, deviceId: string): Promise<
   }
 }
 
+export async function fetchRemoteCollectionsForAccount(
+  uid: string,
+  deviceId: string
+): Promise<{ assets: ITAsset[]; licenses: SoftwareLicense[]; fromServer: boolean }> {
+  const assetsPath = `users/${uid}/assets`;
+  const licensesPath = `users/${uid}/licenses`;
+
+  const assetsQuery = query(collection(db, assetsPath), where('ownerUid', '==', uid), limit(500));
+  const licensesQuery = query(collection(db, licensesPath), where('ownerUid', '==', uid), limit(500));
+
+  let fromServer = true;
+  let assetSnap;
+  let licenseSnap;
+
+  try {
+    [assetSnap, licenseSnap] = await Promise.all([
+      getDocsFromServer(assetsQuery),
+      getDocsFromServer(licensesQuery),
+    ]);
+  } catch (serverErr) {
+    if (isPermissionOrRuleError(serverErr)) {
+      handleFirestoreError(serverErr, OperationType.LIST, assetsPath);
+    }
+    fromServer = false;
+    try {
+      [assetSnap, licenseSnap] = await Promise.all([getDocs(assetsQuery), getDocs(licensesQuery)]);
+    } catch (fallbackErr) {
+      handleFirestoreError(fallbackErr, OperationType.LIST, assetsPath);
+    }
+  }
+
+  const assets = assetSnap.docs.map((d) =>
+    normalizeAssetForSync({ ...(d.data() as ITAsset), id: d.id, ownerUid: uid }, deviceId)
+  );
+  const licenses = licenseSnap.docs.map((d) =>
+    normalizeLicenseForSync({ ...(d.data() as SoftwareLicense), id: d.id, ownerUid: uid }, deviceId)
+  );
+
+  return { assets, licenses, fromServer };
+}
+
 export async function flushPendingOutbox(
   uid: string,
   deviceId: string,
-  onConflictRecord?: (entityType: 'asset' | 'license', record: ITAsset | SoftwareLicense) => void
-): Promise<{ flushedCount: number; conflictCount: number; remainingCount: number }> {
-  const ops = loadOutbox();
+  options: {
+    forceRetry?: boolean;
+    onConflictRecord?: (entityType: 'asset' | 'license', record: ITAsset | SoftwareLicense) => void;
+    onPrimaryReconciled?: (entityType: 'asset' | 'license', record: ITAsset | SoftwareLicense) => void;
+  } = {}
+): Promise<{
+  flushedCount: number;
+  conflictCount: number;
+  remainingCount: number;
+  nextRetryInMs: number | null;
+  lastError: string | null;
+}> {
+  const ops = loadOutbox(undefined, uid);
   if (ops.length === 0) {
-    return { flushedCount: 0, conflictCount: 0, remainingCount: 0 };
+    return { flushedCount: 0, conflictCount: 0, remainingCount: 0, nextRetryInMs: null, lastError: null };
   }
 
   let flushedCount = 0;
   let conflictCount = 0;
+  let lastError: string | null = null;
+  const now = Date.now();
 
   for (const op of ops) {
+    if (!options.forceRetry && op.nextRetryAt && op.nextRetryAt > now) {
+      continue;
+    }
+
     const subCol = op.entityType === 'asset' ? 'assets' : 'licenses';
     const docPath = `users/${uid}/${subCol}/${op.entityId}`;
     const docRef = doc(db, 'users', uid, subCol, op.entityId);
 
     try {
+      let reconciledPrimary: ITAsset | SoftwareLicense | null = null;
+      let createdConflictCopy: ITAsset | SoftwareLicense | null = null;
+
       await runTransaction(db, async (tx) => {
         const snap = await tx.get(docRef);
         const remote = snap.exists()
-          ? (op.entityType === 'asset'
-              ? normalizeAssetForSync(snap.data() as ITAsset, deviceId)
-              : normalizeLicenseForSync(snap.data() as SoftwareLicense, deviceId))
+          ? op.entityType === 'asset'
+            ? normalizeAssetForSync({ ...(snap.data() as ITAsset), id: snap.id, ownerUid: uid }, deviceId)
+            : normalizeLicenseForSync({ ...(snap.data() as SoftwareLicense), id: snap.id, ownerUid: uid }, deviceId)
           : null;
 
         const localNormalized =
           op.entityType === 'asset'
-            ? normalizeAssetForSync(op.payload as ITAsset, deviceId)
-            : normalizeLicenseForSync(op.payload as SoftwareLicense, deviceId);
+            ? normalizeAssetForSync({ ...(op.payload as ITAsset), ownerUid: uid }, deviceId)
+            : normalizeLicenseForSync({ ...(op.payload as SoftwareLicense), ownerUid: uid }, deviceId);
 
         const resolution = resolveConflictPreservingBoth(
           op.entityType,
@@ -264,48 +351,79 @@ export async function flushPendingOutbox(
           deviceId
         );
 
+        reconciledPrimary = { ...resolution.primaryRecord, ownerUid: uid };
+
+        // Read conflict doc BEFORE any writes if needed (Firestore tx invariant)
+        const conflictRef =
+          resolution.outcome === 'conflict_preserved' && resolution.conflictCopy
+            ? doc(db, 'users', uid, subCol, resolution.conflictCopy.id)
+            : null;
+        const conflictSnap = conflictRef ? await tx.get(conflictRef) : null;
+
         if (resolution.outcome === 'clean') {
           const writeData =
             op.entityType === 'asset'
-              ? buildFirestoreAssetWriteData(resolution.primaryRecord as ITAsset, uid, snap.exists())
-              : buildFirestoreLicenseWriteData(resolution.primaryRecord as SoftwareLicense, uid, snap.exists());
+              ? buildFirestoreAssetWriteData(reconciledPrimary as ITAsset, uid, snap.exists())
+              : buildFirestoreLicenseWriteData(reconciledPrimary as SoftwareLicense, uid, snap.exists());
           if (snap.exists()) {
             tx.update(docRef, writeData);
           } else {
             tx.set(docRef, writeData);
           }
-        } else if (resolution.outcome === 'conflict_preserved' && resolution.conflictCopy) {
-          const conflictId = resolution.conflictCopy.id;
-          const conflictRef = doc(db, 'users', uid, subCol, conflictId);
+        } else if (
+          resolution.outcome === 'conflict_preserved' &&
+          resolution.conflictCopy &&
+          conflictRef &&
+          conflictSnap
+        ) {
+          createdConflictCopy = { ...resolution.conflictCopy, ownerUid: uid };
           const conflictWrite =
             op.entityType === 'asset'
-              ? buildFirestoreAssetWriteData(resolution.conflictCopy as ITAsset, uid, false)
-              : buildFirestoreLicenseWriteData(resolution.conflictCopy as SoftwareLicense, uid, false);
-          tx.set(conflictRef, conflictWrite);
-          conflictCount += 1;
-          if (onConflictRecord) {
-            onConflictRecord(op.entityType, resolution.conflictCopy);
+              ? buildFirestoreAssetWriteData(createdConflictCopy as ITAsset, uid, conflictSnap.exists())
+              : buildFirestoreLicenseWriteData(createdConflictCopy as SoftwareLicense, uid, conflictSnap.exists());
+          if (conflictSnap.exists()) {
+            tx.update(conflictRef, conflictWrite);
+          } else {
+            tx.set(conflictRef, conflictWrite);
           }
         }
       });
 
-      removePendingOp(op.opKey);
+      if (reconciledPrimary && options.onPrimaryReconciled) {
+        options.onPrimaryReconciled(op.entityType, reconciledPrimary);
+      }
+      if (createdConflictCopy) {
+        conflictCount += 1;
+        if (options.onConflictRecord) {
+          options.onConflictRecord(op.entityType, createdConflictCopy);
+        }
+      }
+
+      removePendingOp(op.opKey, undefined, uid);
       flushedCount += 1;
     } catch (err) {
-      incrementPendingRetry(op.opKey);
       const message = err instanceof Error ? err.message : String(err);
-      if (message.toLowerCase().includes('permission') || message.toLowerCase().includes('insufficient')) {
+      lastError = message;
+      incrementPendingRetry(op.opKey, undefined, uid, Date.now(), message);
+
+      if (isPermissionOrRuleError(err)) {
         handleFirestoreError(err, OperationType.WRITE, docPath);
       }
-      // Transient network/offline error: stop flush loop and retain durable outbox
-      break;
+
+      // Transient network/offline error: pause remaining queue and schedule automatic retry
+      if (isTransientNetworkError(err) || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        break;
+      }
     }
   }
 
-  const remaining = loadOutbox();
+  const remaining = loadOutbox(undefined, uid);
+  const syncedKey = getLastSyncedStorageKey(uid);
+  const conflictKey = getConflictCountStorageKey(uid);
+
   if (remaining.length === 0) {
     try {
-      localStorage.setItem(SYNC_LAST_SYNCED_KEY, String(Date.now()));
+      localStorage.setItem(syncedKey, String(Date.now()));
     } catch {
       // Ignore
     }
@@ -313,8 +431,8 @@ export async function flushPendingOutbox(
 
   if (conflictCount > 0) {
     try {
-      const prev = parseInt(localStorage.getItem(SYNC_CONFLICT_COUNT_KEY) || '0', 10) || 0;
-      localStorage.setItem(SYNC_CONFLICT_COUNT_KEY, String(prev + conflictCount));
+      const prev = parseInt(localStorage.getItem(conflictKey) || '0', 10) || 0;
+      localStorage.setItem(conflictKey, String(prev + conflictCount));
     } catch {
       // Ignore
     }
@@ -324,6 +442,8 @@ export async function flushPendingOutbox(
     flushedCount,
     conflictCount,
     remainingCount: remaining.length,
+    nextRetryInMs: getNextRetryDelayMs(remaining, Date.now()),
+    lastError,
   };
 }
 
@@ -341,28 +461,21 @@ export function subscribeAccountCollections(
   const assetsPath = `users/${uid}/assets`;
   const licensesPath = `users/${uid}/licenses`;
 
-  const assetsQuery = query(
-    collection(db, assetsPath),
-    where('ownerUid', '==', uid),
-    limit(500)
-  );
-  const licensesQuery = query(
-    collection(db, licensesPath),
-    where('ownerUid', '==', uid),
-    limit(500)
-  );
+  const assetsQuery = query(collection(db, assetsPath), where('ownerUid', '==', uid), limit(500));
+  const licensesQuery = query(collection(db, licensesPath), where('ownerUid', '==', uid), limit(500));
+  const syncedKey = getLastSyncedStorageKey(uid);
 
   const unsubAssets = onSnapshot(
     assetsQuery,
     (snapshot) => {
       const remoteAssets = snapshot.docs.map((d) =>
-        normalizeAssetForSync({ ...(d.data() as ITAsset), id: d.id }, deviceId)
+        normalizeAssetForSync({ ...(d.data() as ITAsset), id: d.id, ownerUid: uid }, deviceId)
       );
-      const pending = loadOutbox();
+      const pending = loadOutbox(undefined, uid);
       const merged = mergeRemoteWithLocal('asset', callbacks.getLocalAssets(), remoteAssets, pending);
       callbacks.onAssetsMerged(merged);
       try {
-        localStorage.setItem(SYNC_LAST_SYNCED_KEY, String(Date.now()));
+        localStorage.setItem(syncedKey, String(Date.now()));
       } catch {
         // Ignore
       }
@@ -380,13 +493,13 @@ export function subscribeAccountCollections(
     licensesQuery,
     (snapshot) => {
       const remoteLicenses = snapshot.docs.map((d) =>
-        normalizeLicenseForSync({ ...(d.data() as SoftwareLicense), id: d.id }, deviceId)
+        normalizeLicenseForSync({ ...(d.data() as SoftwareLicense), id: d.id, ownerUid: uid }, deviceId)
       );
-      const pending = loadOutbox();
+      const pending = loadOutbox(undefined, uid);
       const merged = mergeRemoteWithLocal('license', callbacks.getLocalLicenses(), remoteLicenses, pending);
       callbacks.onLicensesMerged(merged);
       try {
-        localStorage.setItem(SYNC_LAST_SYNCED_KEY, String(Date.now()));
+        localStorage.setItem(syncedKey, String(Date.now()));
       } catch {
         // Ignore
       }
@@ -399,9 +512,6 @@ export function subscribeAccountCollections(
       }
     }
   );
-
-  // Touch setDoc import reference if needed or expose single-write helper cleanly
-  void setDoc;
 
   return () => {
     unsubAssets();

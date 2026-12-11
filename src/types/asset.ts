@@ -47,6 +47,7 @@ export interface CustodyRecord {
 }
 
 export interface SyncMetadata {
+  ownerUid?: string;
   version?: number;
   updatedAt?: number;
   updatedByDevice?: string;
@@ -62,6 +63,7 @@ export type SyncPhase =
   | 'syncing'
   | 'synced'
   | 'offline'
+  | 'retrying'
   | 'conflict'
   | 'error';
 
@@ -71,6 +73,7 @@ export interface SyncStatusInfo {
   conflictCount: number;
   lastSyncedAt: number | null;
   errorMessage: string | null;
+  nextRetryAt?: number | null;
 }
 
 export interface ITAsset extends SyncMetadata {

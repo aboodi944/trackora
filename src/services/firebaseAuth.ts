@@ -45,10 +45,12 @@ DRIVE_SCOPES.forEach((scope) => driveProvider.addScope(scope));
 const basicGoogleProvider = new GoogleAuthProvider();
 basicGoogleProvider.addScope('email');
 basicGoogleProvider.addScope('profile');
+basicGoogleProvider.setCustomParameters({ prompt: 'select_account' });
 
 // In-memory token caching per Google Workspace integration security policy
 let cachedAccessToken: string | null = null;
 let isSigningIn = false;
+let pendingSignInPromise: Promise<{ user: User; accessToken: string | null }> | null = null;
 
 export async function testFirestoreConnection(): Promise<boolean> {
   try {
@@ -70,31 +72,43 @@ export function subscribeAuthState(callback: (user: User | null) => void): () =>
 }
 
 export async function signInWithGoogleSync(): Promise<{ user: User; accessToken: string | null }> {
-  try {
-    isSigningIn = true;
-    if (isNativeAndroid()) {
-      const serverClientId = firebaseConfig.oAuthClientId;
-      if (!serverClientId) {
-        throw new Error('Missing OAuth Web Client ID in Firebase configuration.');
-      }
-      const nativeResult = await NativeGoogleAuth.signIn({
-        serverClientId,
-        filterByAuthorizedAccounts: false,
-      });
-      const credential = GoogleAuthProvider.credential(nativeResult.idToken);
-      const userCred = await signInWithCredential(auth, credential);
-      return { user: userCred.user, accessToken: null };
-    }
-
-    const result = await signInWithPopup(auth, basicGoogleProvider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (credential?.accessToken) {
-      cachedAccessToken = credential.accessToken;
-    }
-    return { user: result.user, accessToken: credential?.accessToken || null };
-  } finally {
-    isSigningIn = false;
+  if (pendingSignInPromise) {
+    return pendingSignInPromise;
   }
+
+  pendingSignInPromise = (async () => {
+    try {
+      isSigningIn = true;
+      if (isNativeAndroid()) {
+        const serverClientId = (firebaseConfig.oAuthClientId || '').trim();
+        if (!serverClientId || !serverClientId.endsWith('.apps.googleusercontent.com')) {
+          throw new Error('Missing or invalid OAuth Web Client ID in Firebase configuration.');
+        }
+        const nativeResult = await NativeGoogleAuth.signIn({
+          serverClientId,
+          filterByAuthorizedAccounts: false,
+        });
+        if (!nativeResult?.idToken) {
+          throw new Error('Google Credential Manager returned an empty ID token.');
+        }
+        const credential = GoogleAuthProvider.credential(nativeResult.idToken);
+        const userCred = await signInWithCredential(auth, credential);
+        return { user: userCred.user, accessToken: null };
+      }
+
+      const result = await signInWithPopup(auth, basicGoogleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (credential?.accessToken) {
+        cachedAccessToken = credential.accessToken;
+      }
+      return { user: result.user, accessToken: credential?.accessToken || null };
+    } finally {
+      isSigningIn = false;
+      pendingSignInPromise = null;
+    }
+  })();
+
+  return pendingSignInPromise;
 }
 
 export const initAuth = (

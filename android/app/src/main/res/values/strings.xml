@@ -4,4 +4,5 @@
     <string name="title_activity_main">Trackora</string>
     <string name="package_name">com.trackora.itassets</string>
     <string name="custom_url_scheme">com.trackora.itassets</string>
+    <string name="default_web_client_id" translatable="false">841935609801-0hk9081p6errhgaus3qdpi1vnut11e2e.apps.googleusercontent.com</string>
 </resources>
