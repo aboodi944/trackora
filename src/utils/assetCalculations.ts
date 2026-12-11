@@ -6,9 +6,12 @@ import { ITAsset, AssetStatus, AssetCategory } from '../types/asset';
 export function calculateDepreciation(asset: ITAsset) {
   const purchase = new Date(asset.purchaseDate);
   const now = new Date();
-  
+  const validPurchase = !Number.isNaN(purchase.getTime());
+
   // Calculate elapsed months
-  const monthsDiff = (now.getFullYear() - purchase.getFullYear()) * 12 + (now.getMonth() - purchase.getMonth());
+  const monthsDiff = validPurchase
+    ? (now.getFullYear() - purchase.getFullYear()) * 12 + (now.getMonth() - purchase.getMonth())
+    : 0;
   const elapsedMonths = Math.max(0, monthsDiff);
   
   const depreciableBase = Math.max(0, asset.purchaseCost - asset.residualValue);
@@ -17,7 +20,7 @@ export function calculateDepreciation(asset: ITAsset) {
   const accumulatedDepreciation = Math.min(depreciableBase, monthlyDepreciation * elapsedMonths);
   const currentBookValue = Math.max(asset.residualValue, asset.purchaseCost - accumulatedDepreciation);
   
-  const percentDepreciated = depreciableBase > 0 ? Math.min(100, Math.round((accumulatedDepreciation / depreciableBase) * 100)) : 100;
+  const percentDepreciated = depreciableBase > 0 ? Math.min(100, Math.round((accumulatedDepreciation / depreciableBase) * 100)) : 0;
   
   return {
     elapsedMonths,
@@ -34,7 +37,7 @@ export function formatCurrency(amount: number): string {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(Number.isFinite(amount) ? amount : 0);
 }
 
 export function getStatusDetails(status: AssetStatus) {
@@ -97,7 +100,13 @@ export function getCategoryLabel(cat: AssetCategory): string {
 }
 
 export function getDaysUntilWarranty(warrantyDate: string): { days: number; isExpired: boolean; isNear: boolean } {
+  if (!warrantyDate || !warrantyDate.trim()) {
+    return { days: 0, isExpired: false, isNear: false };
+  }
   const target = new Date(warrantyDate);
+  if (Number.isNaN(target.getTime())) {
+    return { days: 0, isExpired: false, isNear: false };
+  }
   const now = new Date();
   const diffTime = target.getTime() - now.getTime();
   const days = Math.ceil(diffTime / (1000 * 60 * 60 * 24));

@@ -46,22 +46,49 @@ export interface CustodyRecord {
   notes?: string;
 }
 
-export interface ITAsset {
+export interface SyncMetadata {
+  version?: number;
+  updatedAt?: number;
+  updatedByDevice?: string;
+  deleted?: boolean;
+  deletedAt?: number | null;
+  conflictCopyOf?: string;
+  conflictDetectedAt?: number;
+}
+
+export type SyncPhase =
+  | 'signed_out'
+  | 'idle'
+  | 'syncing'
+  | 'synced'
+  | 'offline'
+  | 'conflict'
+  | 'error';
+
+export interface SyncStatusInfo {
+  phase: SyncPhase;
+  pendingCount: number;
+  conflictCount: number;
+  lastSyncedAt: number | null;
+  errorMessage: string | null;
+}
+
+export interface ITAsset extends SyncMetadata {
   id: string;
-  tag: string; // e.g. "AST-10492"
+  tag: string;
   serialNumber: string;
   model: string;
   manufacturer: string;
   category: AssetCategory;
   status: AssetStatus;
-  location: string; // e.g. "HQ - Floor 3", "Server Room Rack 4B", "Remote"
+  location: string;
   assignedUser?: string;
   assignedEmail?: string;
   department?: Department;
   purchaseDate: string; // YYYY-MM-DD
   purchaseCost: number;
   residualValue: number; // salvage value
-  lifespanMonths: number; // e.g. 36 months for laptops, 60 for servers
+  lifespanMonths: number;
   warrantyExpires: string; // YYYY-MM-DD
   processor?: string;
   ram?: string;
@@ -75,7 +102,7 @@ export interface ITAsset {
   custodyHistory: CustodyRecord[];
 }
 
-export interface SoftwareLicense {
+export interface SoftwareLicense extends SyncMetadata {
   id: string;
   name: string;
   vendor: string;

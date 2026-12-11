@@ -506,7 +506,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                   id="scanner-manual-tag"
                   dir="auto"
                   autoComplete="off"
-                  placeholder="e.g. AST-12345"
+                  placeholder="TAG / SN"
                   value={manualInput}
                   onChange={(e) => setManualInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleProcessTag(manualInput)}

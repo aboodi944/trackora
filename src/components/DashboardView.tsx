@@ -1,11 +1,22 @@
 import React from 'react';
-import { 
-  Laptop, Server, Wifi, ShieldAlert, DollarSign, 
-  ArrowUpRight, Clock, Plus, ScanBarcode, ClipboardCheck,
-  ChevronRight, AlertTriangle, CheckCircle2, TrendingDown, Layers, Sparkles, Cloud
+import {
+  Laptop,
+  Plus,
+  ScanBarcode,
+  ClipboardCheck,
+  ChevronRight,
+  AlertTriangle,
+  Layers,
+  Sparkles,
+  Cloud,
 } from 'lucide-react';
 import { ITAsset, SoftwareLicense, PricingTier } from '../types/asset';
-import { calculateDepreciation, formatCurrency, getDaysUntilWarranty, getStatusDetails } from '../utils/assetCalculations';
+import {
+  calculateDepreciation,
+  formatCurrency,
+  getDaysUntilWarranty,
+  getStatusDetails,
+} from '../utils/assetCalculations';
 import { DashboardWidget } from './DashboardWidget';
 import { useLanguage } from '../i18n/LanguageContext';
 
@@ -25,7 +36,6 @@ interface DashboardViewProps {
 export const DashboardView: React.FC<DashboardViewProps> = ({
   assets,
   licenses,
-  activeTier,
   onOpenScanner,
   onOpenAudit,
   onOpenAddModal,
@@ -47,20 +57,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const availableCount = assets.filter((a) => a.status === 'available').length;
   const maintenanceCount = assets.filter((a) => a.status === 'maintenance').length;
 
-  // Alerts
+  // Alerts (only for assets with a valid warranty date)
   const expiringWarranties = assets.filter((a) => {
+    if (!a.warrantyExpires || Number.isNaN(new Date(a.warrantyExpires).getTime())) {
+      return false;
+    }
     const w = getDaysUntilWarranty(a.warrantyExpires);
     return w.isNear || w.isExpired;
   });
 
   return (
-    <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-4 text-xs font-sans pb-24 md:pb-6">
+    <div
+      className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-4 text-xs font-sans pb-24 md:pb-6"
+      dir={isRtl ? 'rtl' : 'ltr'}
+    >
       {/* Material 3 High-Level Financial Asset Valuation Card */}
       <div className="bg-[#171a22] p-4 sm:p-5 rounded-[28px] border border-white/[0.08] shadow-xl relative overflow-hidden">
         <div className="absolute top-0 right-0 w-44 h-44 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="flex items-center justify-between mb-3.5">
-          <div>
+        <div className="flex items-center justify-between mb-3.5 gap-2">
+          <div className="text-start">
             <span className="text-[11px] text-slate-400 font-medium block">
               {t('fleetValuationTitle')}
             </span>
@@ -69,7 +85,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="text-right">
+          <div className="text-end shrink-0">
             <span className="text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-full font-bold">
               {assets.length} {t('activeAssets')}
             </span>
@@ -118,8 +134,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </span>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <button
+            type="button"
             onClick={onOpenScanner}
-            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-blue-500/40 text-left transition-all active:scale-95 group shadow-sm"
+            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-blue-500/40 text-start transition-all active:scale-95 group shadow-sm"
           >
             <div className="w-9 h-9 rounded-[14px] bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
               <ScanBarcode className="w-5 h-5" />
@@ -133,8 +150,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={onOpenAudit}
-            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-emerald-500/40 text-left transition-all active:scale-95 group shadow-sm"
+            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-emerald-500/40 text-start transition-all active:scale-95 group shadow-sm"
           >
             <div className="w-9 h-9 rounded-[14px] bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
               <ClipboardCheck className="w-5 h-5" />
@@ -148,8 +166,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={onOpenAddModal}
-            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-slate-600 text-left transition-all active:scale-95 group shadow-sm"
+            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-slate-600 text-start transition-all active:scale-95 group shadow-sm"
           >
             <div className="w-9 h-9 rounded-[14px] bg-white/[0.07] text-slate-200 border border-white/10 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
               <Plus className="w-5 h-5" />
@@ -163,8 +182,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={onOpenMonetization}
-            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-amber-500/40 text-left transition-all active:scale-95 group shadow-sm"
+            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-amber-500/40 text-start transition-all active:scale-95 group shadow-sm"
           >
             <div className="w-9 h-9 rounded-[14px] bg-amber-600/20 text-amber-400 border border-amber-500/30 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
               <Sparkles className="w-5 h-5" />
@@ -178,12 +198,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
 
-        {/* Cloud Sync Integration */}
+        {/* Cloud Sync / Backup Shortcut */}
         {onOpenDrive && (
           <div className="mt-2.5">
             <button
+              type="button"
               onClick={onOpenDrive}
-              className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-sky-950/40 to-[#171a22] hover:from-sky-900/40 hover:to-[#1e222d] border border-sky-500/25 hover:border-sky-400/50 flex items-center justify-between text-left transition-all active:scale-[0.98] shadow-sm group"
+              className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-sky-950/40 to-[#171a22] hover:from-sky-900/40 hover:to-[#1e222d] border border-sky-500/25 hover:border-sky-400/50 flex items-center justify-between text-start transition-all active:scale-[0.98] shadow-sm group"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-2xl bg-sky-500/20 text-sky-400 border border-sky-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -198,13 +219,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </span>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-sky-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+              <ChevronRight className={`w-4 h-4 text-sky-400 shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
             </button>
           </div>
         )}
       </div>
 
-      {/* Actionable Alerts (Expiring Warranties or Repairs) */}
+      {/* Actionable Alerts (Expiring Warranties) */}
       {expiringWarranties.length > 0 && (
         <div className="bg-[#1f1a14] border border-amber-500/30 rounded-[24px] p-4 space-y-2.5">
           <div className="flex items-center justify-between">
@@ -249,12 +270,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="w-10 h-10 rounded-2xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
             <Layers className="w-5 h-5" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 text-start">
             <div className="font-bold text-slate-100 text-xs">
               {t('softwareLicensesTitle')}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-              {t('softwareLicensesSubtitle')}
+              {licenses.length} {t('tabLicenses')}
             </div>
           </div>
         </div>
@@ -264,59 +285,89 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Featured Fleet Items */}
+      {/* Featured Fleet Items or Empty State */}
       <div>
         <div className="flex items-center justify-between mb-2 px-1">
           <span className="text-[11px] uppercase font-bold tracking-wider text-slate-400">
             {t('featuredFleetTitle')}
           </span>
-          <span className="text-[11px] text-slate-500">
-            {t('tapForDossier')}
-          </span>
+          {assets.length > 0 && (
+            <span className="text-[11px] text-slate-500">
+              {t('tapForDossier')}
+            </span>
+          )}
         </div>
 
-        <div className="space-y-2">
-          {assets.slice(0, 4).map((asset) => {
-            const statusInfo = getStatusDetails(asset.status);
-            const dep = calculateDepreciation(asset);
-            return (
-              <div
-                key={asset.id}
-                onClick={() => onSelectAsset(asset)}
-                className="bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-white/15 p-3 sm:p-3.5 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 active:scale-[0.99] shadow-sm"
+        {assets.length > 0 ? (
+          <div className="space-y-2">
+            {assets.slice(0, 4).map((asset) => {
+              const statusInfo = getStatusDetails(asset.status);
+              const dep = calculateDepreciation(asset);
+              return (
+                <div
+                  key={asset.id}
+                  onClick={() => onSelectAsset(asset)}
+                  className="bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-white/15 p-3 sm:p-3.5 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 active:scale-[0.99] shadow-sm"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-2xl bg-[#101217] border border-white/[0.08] flex items-center justify-center text-slate-300 shrink-0">
+                      <Laptop className="w-4 h-4 text-blue-400" />
+                    </div>
+                    <div className="min-w-0 text-start">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-xs font-bold text-blue-400">{asset.tag}</span>
+                        <span className={`text-[9px] px-2 py-0.5 rounded-full font-semibold border ${statusInfo.bg}`}>
+                          {statusInfo.label}
+                        </span>
+                      </div>
+                      <div className="text-slate-100 font-semibold truncate text-xs mt-1">
+                        {asset.manufacturer} {asset.model}
+                      </div>
+                      <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                        {asset.assignedUser || asset.location || '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="text-end shrink-0">
+                    <div className="font-mono font-bold text-xs text-slate-100">
+                      {formatCurrency(dep.currentBookValue)}
+                    </div>
+                    <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                      {t('bookValue')}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="text-center py-8 bg-[#171a22] rounded-[24px] border border-dashed border-white/10 p-5 space-y-2.5">
+            <Laptop className="w-7 h-7 text-slate-400 mx-auto" />
+            <div className="text-slate-100 font-semibold text-xs">
+              {t('noAssetsTitle')}
+            </div>
+            <p className="text-[11px] text-slate-400 max-w-xs mx-auto leading-relaxed">
+              {t('noAssetsSubtitle')}
+            </p>
+            <div className="pt-1 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenAddModal}
+                className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-2xl bg-[#101217] border border-white/[0.08] flex items-center justify-center text-slate-300 shrink-0">
-                    <Laptop className="w-4 h-4 text-blue-400" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-mono text-xs font-bold text-blue-400">{asset.tag}</span>
-                      <span className={`text-[9px] px-2 py-0.5 rounded-full font-semibold border ${statusInfo.bg}`}>
-                        {statusInfo.label}
-                      </span>
-                    </div>
-                    <div className="text-slate-100 font-semibold truncate text-xs mt-1">
-                      {asset.manufacturer} {asset.model}
-                    </div>
-                    <div className="text-[10px] text-slate-400 truncate mt-0.5">
-                      {asset.assignedUser ? `${asset.assignedUser}` : asset.location}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="text-right shrink-0">
-                  <div className="font-mono font-bold text-xs text-slate-100">
-                    {formatCurrency(dep.currentBookValue)}
-                  </div>
-                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                    {t('bookValue')}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                {t('addAsset')}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenScanner}
+                className="px-4 py-2 rounded-full trackora-option-btn text-xs font-semibold"
+              >
+                {t('scanBarcode')}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

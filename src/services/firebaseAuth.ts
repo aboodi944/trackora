@@ -1,33 +1,101 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { 
-  getAuth, 
-  signInWithPopup, 
-  GoogleAuthProvider, 
-  onAuthStateChanged, 
-  User, 
-  signOut 
+import {
+  getAuth,
+  signInWithPopup,
+  signInWithCredential,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  User,
+  signOut,
 } from 'firebase/auth';
+import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { registerPlugin } from '@capacitor/core';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { isNativeAndroid } from '../utils/nativeAndroid';
 
 // Reuse existing Firebase app instance if already initialized
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
-const provider = new GoogleAuthProvider();
+interface NativeGoogleAuthPlugin {
+  signIn(options: {
+    serverClientId: string;
+    filterByAuthorizedAccounts?: boolean;
+  }): Promise<{
+    idToken: string;
+    email?: string;
+    displayName?: string;
+    photoUrl?: string;
+  }>;
+  signOut(): Promise<{ cleared: boolean }>;
+}
 
-// Google Drive Scopes
-const SCOPES = [
+const NativeGoogleAuth = registerPlugin<NativeGoogleAuthPlugin>('GoogleAuth');
+
+const driveProvider = new GoogleAuthProvider();
+const DRIVE_SCOPES = [
   'https://www.googleapis.com/auth/drive.file',
   'https://www.googleapis.com/auth/drive.appdata',
   'https://www.googleapis.com/auth/drive.metadata.readonly',
   'https://www.googleapis.com/auth/drive',
 ];
+DRIVE_SCOPES.forEach((scope) => driveProvider.addScope(scope));
 
-SCOPES.forEach((scope) => provider.addScope(scope));
+const basicGoogleProvider = new GoogleAuthProvider();
+basicGoogleProvider.addScope('email');
+basicGoogleProvider.addScope('profile');
 
 // In-memory token caching per Google Workspace integration security policy
 let cachedAccessToken: string | null = null;
 let isSigningIn = false;
+
+export async function testFirestoreConnection(): Promise<boolean> {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+    return true;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+      return false;
+    }
+    return true;
+  }
+}
+
+void testFirestoreConnection();
+
+export function subscribeAuthState(callback: (user: User | null) => void): () => void {
+  return onAuthStateChanged(auth, callback);
+}
+
+export async function signInWithGoogleSync(): Promise<{ user: User; accessToken: string | null }> {
+  try {
+    isSigningIn = true;
+    if (isNativeAndroid()) {
+      const serverClientId = firebaseConfig.oAuthClientId;
+      if (!serverClientId) {
+        throw new Error('Missing OAuth Web Client ID in Firebase configuration.');
+      }
+      const nativeResult = await NativeGoogleAuth.signIn({
+        serverClientId,
+        filterByAuthorizedAccounts: false,
+      });
+      const credential = GoogleAuthProvider.credential(nativeResult.idToken);
+      const userCred = await signInWithCredential(auth, credential);
+      return { user: userCred.user, accessToken: null };
+    }
+
+    const result = await signInWithPopup(auth, basicGoogleProvider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (credential?.accessToken) {
+      cachedAccessToken = credential.accessToken;
+    }
+    return { user: result.user, accessToken: credential?.accessToken || null };
+  } finally {
+    isSigningIn = false;
+  }
+}
 
 export const initAuth = (
   onAuthSuccess?: (user: User, token: string) => void,
@@ -51,7 +119,7 @@ export const initAuth = (
 export const googleSignIn = async (): Promise<{ user: User; accessToken: string } | null> => {
   try {
     isSigningIn = true;
-    const result = await signInWithPopup(auth, provider);
+    const result = await signInWithPopup(auth, driveProvider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Failed to obtain Google Workspace access token from Firebase credential');
@@ -72,6 +140,13 @@ export const getAccessToken = async (): Promise<string | null> => {
 };
 
 export const logoutGoogle = async () => {
-  await signOut(auth);
   cachedAccessToken = null;
+  if (isNativeAndroid()) {
+    try {
+      await NativeGoogleAuth.signOut();
+    } catch {
+      // Ignore Credential Manager clear errors on sign-out
+    }
+  }
+  await signOut(auth);
 };

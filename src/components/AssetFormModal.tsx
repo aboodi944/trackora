@@ -77,7 +77,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   initialAsset,
   initialTag,
 }) => {
-  const { t } = useLanguage();
+  const { t, isRtl } = useLanguage();
 
   const [tag, setTag] = useState('');
   const [serialNumber, setSerialNumber] = useState('');
@@ -85,10 +85,10 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   const [model, setModel] = useState('');
   const [category, setCategory] = useState<AssetCategory>('laptop');
   const [status, setStatus] = useState<AssetStatus>('available');
-  const [location, setLocation] = useState('HQ - Storage Cage B (Shelf 01)');
+  const [location, setLocation] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(getTodayIso);
-  const [purchaseCost, setPurchaseCost] = useState('2400');
-  const [residualValue, setResidualValue] = useState('400');
+  const [purchaseCost, setPurchaseCost] = useState('');
+  const [residualValue, setResidualValue] = useState('');
   const [lifespanMonths, setLifespanMonths] = useState('36');
   const [warrantyExpires, setWarrantyExpires] = useState('');
   const [processor, setProcessor] = useState('');
@@ -133,8 +133,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       setStatus(initialAsset.status);
       setLocation(initialAsset.location);
       setPurchaseDate(initialAsset.purchaseDate);
-      setPurchaseCost(initialAsset.purchaseCost.toString());
-      setResidualValue(initialAsset.residualValue.toString());
+      setPurchaseCost(initialAsset.purchaseCost ? initialAsset.purchaseCost.toString() : '');
+      setResidualValue(initialAsset.residualValue ? initialAsset.residualValue.toString() : '');
       setLifespanMonths(initialAsset.lifespanMonths.toString());
       setWarrantyExpires(initialAsset.warrantyExpires);
       setProcessor(initialAsset.processor || '');
@@ -146,22 +146,21 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       setNotes(initialAsset.notes || '');
     } else {
       const today = getTodayIso();
-      const randomTag = initialTag || `AST-${Math.floor(10000 + Math.random() * 90000)}`;
-      setTag(randomTag);
-      setSerialNumber(`SN-${Math.random().toString(36).substring(2, 10).toUpperCase()}`);
+      setTag(initialTag || '');
+      setSerialNumber('');
       setModel('');
-      setManufacturer('Apple');
+      setManufacturer('');
       setCategory('laptop');
       setStatus('available');
-      setLocation('HQ - Storage Cage B (Shelf 01)');
+      setLocation('');
       setPurchaseDate(today);
-      setPurchaseCost('2400');
-      setResidualValue('400');
+      setPurchaseCost('');
+      setResidualValue('');
       setLifespanMonths('36');
-      setWarrantyExpires(addYearsToIsoDate(today, 3));
+      setWarrantyExpires('');
       setProcessor('');
-      setRam('16 GB');
-      setStorage('512 GB SSD');
+      setRam('');
+      setStorage('');
       setOperatingSystem('');
       setAssignedUser('');
       setDepartment('');
@@ -172,6 +171,12 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   if (!isOpen) return null;
 
   const sanitizeDecimal = (val: string) => val.replace(/[^0-9.]/g, '');
+
+  const handleGenerateTag = () => {
+    const suffix = Math.floor(10000 + Math.random() * 90000);
+    setTag(`TAG-${suffix}`);
+    if (formError) setFormError(null);
+  };
 
   const handleWarrantyYearsPreset = (years: number) => {
     const base = isValidIsoDate(purchaseDate.trim()) ? purchaseDate.trim() : getTodayIso();
@@ -196,7 +201,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
     }
 
     if (!trimmedManufacturer) {
-      setFormError('Please enter a Manufacturer (for example: Apple, Dell, Samsung).');
+      setFormError('Please enter a Manufacturer.');
       manufacturerInputRef.current?.focus();
       manufacturerInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
@@ -210,13 +215,13 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
     }
 
     if (trimmedPurchaseDate && !isValidIsoDate(trimmedPurchaseDate)) {
-      setFormError('Purchase Date must use YYYY-MM-DD format (e.g. 2026-03-15).');
+      setFormError('Purchase Date must use YYYY-MM-DD format.');
       scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
     if (trimmedWarranty && !isValidIsoDate(trimmedWarranty)) {
-      setFormError('Warranty Expires date must use YYYY-MM-DD format (e.g. 2029-03-15) or tap a preset.');
+      setFormError('Warranty Expires date must use YYYY-MM-DD format or tap a preset.');
       warrantyInputRef.current?.focus();
       warrantyInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
@@ -236,7 +241,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       purchaseCost: parseFloat(purchaseCost) || 0,
       residualValue: parseFloat(residualValue) || 0,
       lifespanMonths: parseInt(lifespanMonths, 10) || 36,
-      warrantyExpires: trimmedWarranty || safePurchaseDate,
+      warrantyExpires: trimmedWarranty,
       processor: processor.trim(),
       ram: ram.trim(),
       storage: storage.trim(),
@@ -251,6 +256,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col trackora-asset-modal pt-safe"
+      dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"
       aria-labelledby="asset-form-title"
@@ -261,19 +267,19 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
           <div className="w-10 h-10 rounded-xl bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-blue-500 shrink-0">
             <Tag className="w-5 h-5" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 text-start">
             <h2 id="asset-form-title" className="font-bold text-base truncate trackora-field-label">
               {initialAsset ? 'Edit Hardware Profile' : t('addAsset')}
             </h2>
             <p className="text-xs truncate trackora-field-muted">
-              Asset Tagging &amp; Financial Ledger Onboarding
+              Asset Tagging &amp; Financial Ledger
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close asset form"
+          aria-label={t('close')}
           className="w-11 h-11 rounded-xl flex items-center justify-center trackora-option-btn shrink-0"
         >
           <X className="w-5 h-5" />
@@ -286,7 +292,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
           ref={scrollContainerRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5"
         >
-          <div className="w-full max-w-lg mx-auto space-y-5 pb-4">
+          <div className="w-full max-w-lg mx-auto space-y-5 pb-4 text-start">
             {formError && (
               <div
                 role="alert"
@@ -306,9 +312,20 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
 
               <div className="space-y-4">
                 <div>
-                  <label htmlFor="asset-tag" className="block text-xs font-semibold trackora-field-label mb-1.5">
-                    Asset Barcode Tag *
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label htmlFor="asset-tag" className="text-xs font-semibold trackora-field-label">
+                      Asset Barcode Tag *
+                    </label>
+                    {!initialAsset && (
+                      <button
+                        type="button"
+                        onClick={handleGenerateTag}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold trackora-option-btn"
+                      >
+                        {t('autoTag')}
+                      </button>
+                    )}
+                  </div>
                   <input
                     id="asset-tag"
                     ref={tagInputRef}
@@ -318,7 +335,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       setTag(e.target.value);
                       if (formError) setFormError(null);
                     }}
-                    placeholder="e.g. AST-10492"
+                    placeholder="Asset tag"
                     autoComplete="off"
                     autoCorrect="off"
                     spellCheck={false}
@@ -336,7 +353,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                     type="text"
                     value={serialNumber}
                     onChange={(e) => setSerialNumber(e.target.value)}
-                    placeholder="e.g. SN-9F3K201A"
+                    placeholder="Serial number"
                     autoComplete="off"
                     autoCorrect="off"
                     spellCheck={false}
@@ -357,7 +374,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       setManufacturer(e.target.value);
                       if (formError) setFormError(null);
                     }}
-                    placeholder="e.g. Apple, Dell, Samsung, Lenovo"
+                    placeholder="Manufacturer name"
                     autoComplete="off"
                     autoCapitalize="words"
                     spellCheck={false}
@@ -379,7 +396,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       setModel(e.target.value);
                       if (formError) setFormError(null);
                     }}
-                    placeholder="e.g. MacBook Pro 16 M3 / Galaxy Tab S9"
+                    placeholder="Model name"
                     autoComplete="off"
                     autoCapitalize="words"
                     spellCheck={false}
@@ -397,7 +414,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                     type="text"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="e.g. HQ - Storage Cage B (Shelf 01)"
+                    placeholder="Office, room, or rack"
                     autoComplete="off"
                     className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] trackora-field"
                   />
@@ -405,7 +422,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               </div>
             </section>
 
-            {/* Section 2: Inline Category Selection (Replaces native select popup) */}
+            {/* Section 2: Inline Category Selection */}
             <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -433,7 +450,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setCategory(opt.value)}
-                      className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-left trackora-option-btn"
+                      className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-start trackora-option-btn"
                     >
                       <div className="min-w-0">
                         <div className="text-sm font-semibold leading-tight">{opt.label}</div>
@@ -454,7 +471,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               </div>
             </section>
 
-            {/* Section 3: Inline Status Selection (Replaces native select popup) */}
+            {/* Section 3: Inline Status Selection */}
             <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -482,7 +499,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setStatus(opt.value)}
-                      className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-left trackora-option-btn"
+                      className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-start trackora-option-btn"
                     >
                       <div className="min-w-0">
                         <div className="text-sm font-semibold leading-tight">{opt.label}</div>
@@ -523,7 +540,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                     inputMode="decimal"
                     value={purchaseCost}
                     onChange={(e) => setPurchaseCost(sanitizeDecimal(e.target.value))}
-                    placeholder="2400"
+                    placeholder="0"
                     autoComplete="off"
                     className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] font-mono trackora-field"
                   />
@@ -539,7 +556,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                     inputMode="decimal"
                     value={residualValue}
                     onChange={(e) => setResidualValue(sanitizeDecimal(e.target.value))}
-                    placeholder="400"
+                    placeholder="0"
                     autoComplete="off"
                     className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] font-mono trackora-field"
                   />
@@ -574,7 +591,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   </div>
                 </div>
 
-                {/* Inline Purchase Date (no native date dialog) */}
+                {/* Inline Purchase Date */}
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label htmlFor="asset-purchase-date" className="text-xs font-semibold trackora-field-label flex items-center gap-1.5">
@@ -608,7 +625,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   />
                 </div>
 
-                {/* Inline Warranty Expiration (replaces native date dialog) */}
+                {/* Inline Warranty Expiration */}
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label htmlFor="asset-warranty-expires" className="text-xs font-semibold trackora-field-label flex items-center gap-1.5">
@@ -686,7 +703,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   <input
                     id="asset-cpu"
                     type="text"
-                    placeholder="e.g. M3 Max or Intel i7"
+                    placeholder="Processor model"
                     value={processor}
                     onChange={(e) => setProcessor(e.target.value)}
                     autoComplete="off"
@@ -701,7 +718,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   <input
                     id="asset-ram"
                     type="text"
-                    placeholder="e.g. 32 GB"
+                    placeholder="Memory capacity"
                     value={ram}
                     onChange={(e) => setRam(e.target.value)}
                     autoComplete="off"
@@ -716,7 +733,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   <input
                     id="asset-storage"
                     type="text"
-                    placeholder="e.g. 1 TB SSD"
+                    placeholder="Storage capacity"
                     value={storage}
                     onChange={(e) => setStorage(e.target.value)}
                     autoComplete="off"
@@ -731,7 +748,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   <input
                     id="asset-os"
                     type="text"
-                    placeholder="e.g. macOS Sonoma / Windows 11 / Android 15"
+                    placeholder="OS version"
                     value={operatingSystem}
                     onChange={(e) => setOperatingSystem(e.target.value)}
                     autoComplete="off"
@@ -751,7 +768,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Enrolled in Jamf Pro MDM, FileVault encryption key backed up..."
+                placeholder="Additional deployment or security notes"
                 className="w-full rounded-xl px-3.5 py-2.5 text-[15px] trackora-field resize-y min-h-[88px]"
               />
             </section>
@@ -766,14 +783,14 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               onClick={onClose}
               className="px-4 min-h-[48px] rounded-xl text-sm font-semibold trackora-option-btn shrink-0"
             >
-              Cancel
+              {t('cancel')}
             </button>
             <button
               type="submit"
               className="flex-1 min-h-[48px] px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 active:scale-[0.99] transition-all"
             >
               <Save className="w-4 h-4 shrink-0" />
-              <span>{initialAsset ? 'Update Asset Record' : 'Register Hardware in Fleet'}</span>
+              <span>{initialAsset ? t('save') : t('registerHardware')}</span>
             </button>
           </div>
         </footer>

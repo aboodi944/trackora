@@ -343,3 +343,111 @@ select {
   color: var(--trackora-form-danger-text);
 }
 
+/* Shared high-contrast modal & detail tokens (Dark default + Light override) */
+:root {
+  --trackora-modal-bg: #141720;
+  --trackora-modal-surface: #171b26;
+  --trackora-modal-card: #0f131c;
+  --trackora-modal-card-alt: #181d29;
+  --trackora-modal-border: rgba(255, 255, 255, 0.1);
+  --trackora-modal-text: #f1f5f9;
+  --trackora-modal-muted: #94a3b8;
+  --trackora-modal-subtle: #64748b;
+  --trackora-sig-bg: #0f131c;
+  --trackora-sig-ink: #38bdf8;
+  --trackora-sig-border: rgba(148, 163, 184, 0.35);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --trackora-modal-bg: #f5f8fc;
+    --trackora-modal-surface: #ffffff;
+    --trackora-modal-card: #ffffff;
+    --trackora-modal-card-alt: #edf2f8;
+    --trackora-modal-border: #cbd5e1;
+    --trackora-modal-text: #0f172a;
+    --trackora-modal-muted: #475569;
+    --trackora-modal-subtle: #64748b;
+    --trackora-sig-bg: #ffffff;
+    --trackora-sig-ink: #0f172a;
+    --trackora-sig-border: #94a3b8;
+  }
+}
+
+.trackora-modal-shell {
+  background-color: var(--trackora-modal-bg);
+  border-color: var(--trackora-modal-border);
+  color: var(--trackora-modal-text);
+}
+
+.trackora-modal-bar {
+  background-color: var(--trackora-modal-surface);
+  border-color: var(--trackora-modal-border);
+  color: var(--trackora-modal-text);
+}
+
+.trackora-modal-card {
+  background-color: var(--trackora-modal-card);
+  border: 1px solid var(--trackora-modal-border);
+  color: var(--trackora-modal-text);
+}
+
+.trackora-modal-card-alt {
+  background-color: var(--trackora-modal-card-alt);
+  border: 1px solid var(--trackora-modal-border);
+  color: var(--trackora-modal-text);
+}
+
+.trackora-modal-title {
+  color: var(--trackora-modal-text);
+}
+
+.trackora-modal-muted {
+  color: var(--trackora-modal-muted);
+}
+
+.trackora-signature-pad {
+  background-color: var(--trackora-sig-bg);
+  border: 2px dashed var(--trackora-sig-border);
+}
+
+.trackora-signature-preview {
+  background-color: #ffffff;
+  border: 1px solid var(--trackora-modal-border);
+}
+
+/* Web / PWA Print Sheet Isolation */
+#trackora-print-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 10mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #trackora-print-sheet,
+  #trackora-print-sheet * {
+    visibility: visible !important;
+  }
+
+  #trackora-print-sheet {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 6mm;
+    align-items: flex-start;
+    justify-content: flex-start;
+    position: fixed;
+    inset: 0;
+    padding: 6mm;
+    background: #ffffff !important;
+    color: #000000 !important;
+    z-index: 99999;
+  }
+}
+
+

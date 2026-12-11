@@ -30,7 +30,9 @@ export async function initNativeAndroidShell(): Promise<void> {
 
   const appearance = window.matchMedia('(prefers-color-scheme: light)');
   const updateStatusBar = () => {
-    void StatusBar.setStyle({ style: appearance.matches ? Style.Light : Style.Dark }).catch(() => {});
+    const isLight = appearance.matches;
+    void StatusBar.setStyle({ style: isLight ? Style.Light : Style.Dark }).catch(() => {});
+    void StatusBar.setBackgroundColor({ color: isLight ? '#FFFFFF' : '#131720' }).catch(() => {});
   };
   appearance.addEventListener('change', updateStatusBar);
   updateStatusBar();

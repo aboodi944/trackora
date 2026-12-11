@@ -1,0 +1,327 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Trackora account profile and last sync metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "lastDeviceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt", "serverCreatedAt", "serverUpdatedAt"]
+    },
+    "AssetRecord": {
+      "title": "AssetRecord",
+      "description": "Account-isolated hardware asset record with revision and deletion tombstone metadata.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tag": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "serialNumber": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "manufacturer": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["laptop", "desktop", "server", "network", "monitor", "mobile", "peripheral"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_use", "available", "maintenance", "reserved", "retired", "missing"]
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "assignedUser": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "assignedEmail": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "purchaseDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "purchaseCost": {
+          "type": "number"
+        },
+        "residualValue": {
+          "type": "number"
+        },
+        "lifespanMonths": {
+          "type": "number"
+        },
+        "warrantyExpires": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "processor": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ram": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "storage": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "operatingSystem": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "macAddress": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ipAddress": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "lastAuditedDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "maintenanceHistory": {
+          "type": "array"
+        },
+        "custodyHistory": {
+          "type": "array"
+        },
+        "version": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "updatedByDevice": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "deletedAt": {
+          "type": "number"
+        },
+        "conflictCopyOf": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "conflictDetectedAt": {
+          "type": "number"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "tag",
+        "serialNumber",
+        "model",
+        "manufacturer",
+        "category",
+        "status",
+        "location",
+        "purchaseDate",
+        "purchaseCost",
+        "residualValue",
+        "lifespanMonths",
+        "warrantyExpires",
+        "maintenanceHistory",
+        "custodyHistory",
+        "version",
+        "updatedAt",
+        "updatedByDevice",
+        "deleted",
+        "serverCreatedAt",
+        "serverUpdatedAt"
+      ]
+    },
+    "LicenseRecord": {
+      "title": "LicenseRecord",
+      "description": "Account-isolated software license contract with revision and deletion tombstone metadata.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "vendor": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Productivity", "Security", "DevOps", "Design", "Infrastructure"]
+        },
+        "totalSeats": {
+          "type": "number"
+        },
+        "usedSeats": {
+          "type": "number"
+        },
+        "annualCost": {
+          "type": "number"
+        },
+        "renewalDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "licenseKey": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "assignedUsers": {
+          "type": "array"
+        },
+        "version": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        },
+        "updatedByDevice": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "deletedAt": {
+          "type": "number"
+        },
+        "conflictCopyOf": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "conflictDetectedAt": {
+          "type": "number"
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "serverUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "vendor",
+        "category",
+        "totalSeats",
+        "usedSeats",
+        "annualCost",
+        "renewalDate",
+        "licenseKey",
+        "assignedUsers",
+        "version",
+        "updatedAt",
+        "updatedByDevice",
+        "deleted",
+        "serverCreatedAt",
+        "serverUpdatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile isolated to the authenticated user."
+    },
+    "/users/{userId}/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/AssetRecord" },
+      "description": "Account-isolated hardware asset inventory and deletion tombstones."
+    },
+    "/users/{userId}/licenses/{licenseId}": {
+      "schema": { "$ref": "#/entities/LicenseRecord" },
+      "description": "Account-isolated software license contracts and deletion tombstones."
+    }
+  }
+}

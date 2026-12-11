@@ -1,9 +1,18 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  Search, Filter, Laptop, Server, Wifi, Monitor, 
-  Smartphone, Plus, ChevronRight, Check, X, QrCode
+import {
+  Search,
+  Laptop,
+  Server,
+  Wifi,
+  Monitor,
+  Smartphone,
+  Plus,
+  ChevronRight,
+  X,
+  QrCode,
+  AlertTriangle,
 } from 'lucide-react';
-import { ITAsset, AssetCategory, AssetStatus } from '../types/asset';
+import { ITAsset, AssetCategory } from '../types/asset';
 import { calculateDepreciation, formatCurrency, getStatusDetails } from '../utils/assetCalculations';
 import { useLanguage } from '../i18n/LanguageContext';
 
@@ -43,13 +52,16 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
   ];
 
   const filteredAssets = useMemo(() => {
+    const q = searchQuery.toLowerCase();
     return assets.filter((asset) => {
       const matchesSearch =
-        asset.tag.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        asset.model.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        asset.serialNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (asset.assignedUser && asset.assignedUser.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        asset.location.toLowerCase().includes(searchQuery.toLowerCase());
+        !q ||
+        asset.tag.toLowerCase().includes(q) ||
+        asset.model.toLowerCase().includes(q) ||
+        asset.manufacturer.toLowerCase().includes(q) ||
+        asset.serialNumber.toLowerCase().includes(q) ||
+        (asset.assignedUser && asset.assignedUser.toLowerCase().includes(q)) ||
+        asset.location.toLowerCase().includes(q);
 
       const matchesCat = selectedCategory === 'all' || asset.category === selectedCategory;
       const matchesStatus = selectedStatus === 'all' || asset.status === selectedStatus;
@@ -70,13 +82,18 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3.5 text-xs font-sans pb-24 md:pb-6">
-      {/* Material 3 Search Bar with Pill Geometry */}
+    <div
+      className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3.5 text-xs font-sans pb-24 md:pb-6"
+      dir={isRtl ? 'rtl' : 'ltr'}
+    >
+      {/* Search Bar */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className={`w-4 h-4 absolute top-1/2 -translate-y-1/2 text-slate-400 ${
-            isRtl ? 'right-3.5' : 'left-3.5'
-          }`} />
+          <Search
+            className={`w-4 h-4 absolute top-1/2 -translate-y-1/2 text-slate-400 ${
+              isRtl ? 'right-3.5' : 'left-3.5'
+            }`}
+          />
           <input
             type="text"
             placeholder={t('searchPlaceholder')}
@@ -88,7 +105,9 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
+              aria-label={t('close')}
               className={`absolute top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 ${
                 isRtl ? 'left-3' : 'right-3'
               }`}
@@ -98,20 +117,22 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
           )}
         </div>
 
-        {/* M3 Round Icon Action for Optical Barcode Scan */}
         <button
+          type="button"
           onClick={onOpenScanner}
           className="w-11 h-11 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-md shadow-blue-500/25 active:scale-95 transition-all shrink-0"
           title={t('scanBarcode')}
+          aria-label={t('scanBarcode')}
         >
           <QrCode className="w-5 h-5" />
         </button>
       </div>
 
-      {/* Material 3 Filter Chips (Horizontal Scroll) */}
+      {/* Category Filter Chips */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar select-none">
         {categories.map((c) => (
           <button
+            type="button"
             key={c.key}
             onClick={() => setSelectedCategory(c.key)}
             className={`px-3.5 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all ${
@@ -129,6 +150,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-[11px]">
         {statuses.map((s) => (
           <button
+            type="button"
             key={s.key}
             onClick={() => setSelectedStatus(s.key)}
             className={`px-3 py-1 rounded-full font-medium whitespace-nowrap transition-colors ${
@@ -149,6 +171,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
         </span>
 
         <button
+          type="button"
           onClick={onOpenAddModal}
           className="text-blue-400 hover:text-blue-300 font-semibold text-[11px] flex items-center gap-1"
         >
@@ -157,7 +180,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
         </button>
       </div>
 
-      {/* Material 3 Interactive Hardware List Rows */}
+      {/* Interactive Hardware List Rows */}
       <div className="space-y-2">
         {filteredAssets.map((asset) => {
           const statusInfo = getStatusDetails(asset.status);
@@ -172,7 +195,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
                 <div className="w-10 h-10 rounded-2xl bg-[#101217] border border-white/[0.08] flex items-center justify-center shrink-0">
                   {getCategoryIcon(asset.category)}
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 text-start">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-xs font-bold text-blue-400">
                       {asset.tag}
@@ -180,22 +203,32 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
                     <span className={`text-[9px] px-2 py-0.5 rounded-full font-semibold border ${statusInfo.bg}`}>
                       {statusInfo.label}
                     </span>
+                    {asset.conflictCopyOf && (
+                      <span className="text-[9px] px-2 py-0.5 rounded-full font-semibold border bg-amber-500/15 text-amber-400 border-amber-500/30 inline-flex items-center gap-1">
+                        <AlertTriangle className="w-2.5 h-2.5" />
+                        <span>{t('conflictCopyBadge')}</span>
+                      </span>
+                    )}
                   </div>
                   <h3 className="text-slate-100 font-semibold truncate text-xs mt-1">
                     {asset.manufacturer} {asset.model}
                   </h3>
                   <div className="flex items-center gap-2 text-[10px] text-slate-400 truncate mt-0.5">
                     <span className="truncate">
-                      {asset.assignedUser ? `${asset.assignedUser}` : asset.location}
+                      {asset.assignedUser || asset.location || '—'}
                     </span>
-                    <span>·</span>
-                    <span className="font-mono truncate">SN: {asset.serialNumber}</span>
+                    {asset.serialNumber && (
+                      <>
+                        <span>·</span>
+                        <span className="font-mono truncate">SN: {asset.serialNumber}</span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <div className="text-right">
+                <div className="text-end">
                   <div className="font-mono font-bold text-xs text-slate-100">
                     {formatCurrency(dep.currentBookValue)}
                   </div>
@@ -210,17 +243,32 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
         })}
 
         {filteredAssets.length === 0 && (
-          <div className="text-center py-12 bg-[#171a22]/50 rounded-[28px] border border-dashed border-white/10 p-6 space-y-2">
-            <Laptop className="w-8 h-8 text-slate-500 mx-auto" />
-            <div className="text-slate-200 font-semibold text-xs">
-              {t('searchPlaceholder')}
+          <div className="text-center py-12 bg-[#171a22]/50 rounded-[28px] border border-dashed border-white/10 p-6 space-y-2.5">
+            <Laptop className="w-8 h-8 text-slate-400 mx-auto" />
+            <div className="text-slate-100 font-semibold text-xs">
+              {assets.length === 0 ? t('noAssetsTitle') : t('noAssetsFilterMatch')}
             </div>
-            <button
-              onClick={onOpenAddModal}
-              className="mt-2 px-5 py-2.5 bg-blue-600 text-white rounded-full text-xs font-semibold shadow-md shadow-blue-500/20"
-            >
-              {t('addAsset')}
-            </button>
+            {assets.length === 0 && (
+              <p className="text-[11px] text-slate-400 max-w-xs mx-auto leading-relaxed">
+                {t('noAssetsSubtitle')}
+              </p>
+            )}
+            <div className="pt-1 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenAddModal}
+                className="px-5 py-2.5 bg-blue-600 text-white rounded-full text-xs font-semibold shadow-md shadow-blue-500/20"
+              >
+                {t('addAsset')}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenScanner}
+                className="px-5 py-2.5 trackora-option-btn rounded-full text-xs font-semibold"
+              >
+                {t('scanBarcode')}
+              </button>
+            </div>
           </div>
         )}
       </div>

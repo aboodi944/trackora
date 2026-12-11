@@ -1,0 +1,387 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt', 'serverCreatedAt', 'serverUpdatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'lastDeviceId',
+          'updatedAt',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() <= 320
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 160))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024))
+        && (!('lastDeviceId' in data) || isValidId(data.lastDeviceId))
+        && data.updatedAt is number
+        && data.updatedAt >= 0
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    function isValidAssetCategory(cat) {
+      return cat in ['laptop', 'desktop', 'server', 'network', 'monitor', 'mobile', 'peripheral'];
+    }
+
+    function isValidAssetStatus(st) {
+      return st in ['in_use', 'available', 'maintenance', 'reserved', 'retired', 'missing'];
+    }
+
+    function isValidAssetRecord(data, userId, assetId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'tag',
+          'serialNumber',
+          'model',
+          'manufacturer',
+          'category',
+          'status',
+          'location',
+          'purchaseDate',
+          'purchaseCost',
+          'residualValue',
+          'lifespanMonths',
+          'warrantyExpires',
+          'maintenanceHistory',
+          'custodyHistory',
+          'version',
+          'updatedAt',
+          'updatedByDevice',
+          'deleted',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'tag',
+          'serialNumber',
+          'model',
+          'manufacturer',
+          'category',
+          'status',
+          'location',
+          'assignedUser',
+          'assignedEmail',
+          'department',
+          'purchaseDate',
+          'purchaseCost',
+          'residualValue',
+          'lifespanMonths',
+          'warrantyExpires',
+          'processor',
+          'ram',
+          'storage',
+          'operatingSystem',
+          'macAddress',
+          'ipAddress',
+          'notes',
+          'lastAuditedDate',
+          'maintenanceHistory',
+          'custodyHistory',
+          'version',
+          'updatedAt',
+          'updatedByDevice',
+          'deleted',
+          'deletedAt',
+          'conflictCopyOf',
+          'conflictDetectedAt',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == assetId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == userId
+        && data.tag is string && data.tag.size() <= 80
+        && data.serialNumber is string && data.serialNumber.size() <= 128
+        && data.model is string && data.model.size() <= 160
+        && data.manufacturer is string && data.manufacturer.size() <= 120
+        && data.category is string && isValidAssetCategory(data.category)
+        && data.status is string && isValidAssetStatus(data.status)
+        && data.location is string && data.location.size() <= 200
+        && (!('assignedUser' in data) || (data.assignedUser is string && data.assignedUser.size() <= 160))
+        && (!('assignedEmail' in data) || (data.assignedEmail is string && data.assignedEmail.size() <= 320))
+        && (!('department' in data) || (data.department is string && data.department.size() <= 80))
+        && data.purchaseDate is string && data.purchaseDate.size() <= 32
+        && data.purchaseCost is number && data.purchaseCost >= 0
+        && data.residualValue is number && data.residualValue >= 0
+        && data.lifespanMonths is number && data.lifespanMonths >= 1 && data.lifespanMonths <= 600
+        && data.warrantyExpires is string && data.warrantyExpires.size() <= 32
+        && (!('processor' in data) || (data.processor is string && data.processor.size() <= 120))
+        && (!('ram' in data) || (data.ram is string && data.ram.size() <= 64))
+        && (!('storage' in data) || (data.storage is string && data.storage.size() <= 64))
+        && (!('operatingSystem' in data) || (data.operatingSystem is string && data.operatingSystem.size() <= 120))
+        && (!('macAddress' in data) || (data.macAddress is string && data.macAddress.size() <= 64))
+        && (!('ipAddress' in data) || (data.ipAddress is string && data.ipAddress.size() <= 64))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 4000))
+        && (!('lastAuditedDate' in data) || (data.lastAuditedDate is string && data.lastAuditedDate.size() <= 32))
+        && data.maintenanceHistory is list && data.maintenanceHistory.size() <= 100
+        && (data.maintenanceHistory.size() == 0 || data.maintenanceHistory[0] is map)
+        && data.custodyHistory is list && data.custodyHistory.size() <= 100
+        && (data.custodyHistory.size() == 0 || data.custodyHistory[0] is map)
+        && data.version is number && data.version >= 1
+        && data.updatedAt is number && data.updatedAt >= 0
+        && isValidId(data.updatedByDevice)
+        && data.deleted is bool
+        && (!('deletedAt' in data) || (data.deletedAt is number && data.deletedAt >= 0))
+        && (!('conflictCopyOf' in data) || isValidId(data.conflictCopyOf))
+        && (!('conflictDetectedAt' in data) || (data.conflictDetectedAt is number && data.conflictDetectedAt >= 0))
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    function isValidLicenseCategory(cat) {
+      return cat in ['Productivity', 'Security', 'DevOps', 'Design', 'Infrastructure'];
+    }
+
+    function isValidLicenseRecord(data, userId, licenseId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'name',
+          'vendor',
+          'category',
+          'totalSeats',
+          'usedSeats',
+          'annualCost',
+          'renewalDate',
+          'licenseKey',
+          'assignedUsers',
+          'version',
+          'updatedAt',
+          'updatedByDevice',
+          'deleted',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'name',
+          'vendor',
+          'category',
+          'totalSeats',
+          'usedSeats',
+          'annualCost',
+          'renewalDate',
+          'licenseKey',
+          'assignedUsers',
+          'version',
+          'updatedAt',
+          'updatedByDevice',
+          'deleted',
+          'deletedAt',
+          'conflictCopyOf',
+          'conflictDetectedAt',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == licenseId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == userId
+        && data.name is string && data.name.size() <= 160
+        && data.vendor is string && data.vendor.size() <= 160
+        && data.category is string && isValidLicenseCategory(data.category)
+        && data.totalSeats is number && data.totalSeats >= 0
+        && data.usedSeats is number && data.usedSeats >= 0
+        && data.annualCost is number && data.annualCost >= 0
+        && data.renewalDate is string && data.renewalDate.size() <= 32
+        && data.licenseKey is string && data.licenseKey.size() <= 200
+        && data.assignedUsers is list && data.assignedUsers.size() <= 100
+        && (data.assignedUsers.size() == 0 || data.assignedUsers[0] is string)
+        && data.version is number && data.version >= 1
+        && data.updatedAt is number && data.updatedAt >= 0
+        && isValidId(data.updatedByDevice)
+        && data.deleted is bool
+        && (!('deletedAt' in data) || (data.deletedAt is number && data.deletedAt >= 0))
+        && (!('conflictCopyOf' in data) || isValidId(data.conflictCopyOf))
+        && (!('conflictDetectedAt' in data) || (data.conflictDetectedAt is number && data.conflictDetectedAt >= 0))
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().serverCreatedAt == request.time
+        && incoming().serverUpdatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().serverCreatedAt == existing().serverCreatedAt
+        && incoming().serverUpdatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email',
+          'displayName',
+          'photoURL',
+          'lastDeviceId',
+          'updatedAt',
+          'serverUpdatedAt'
+        ]);
+      allow delete: if false;
+
+      match /assets/{assetId} {
+        allow get: if isOwner(userId) && isValidId(assetId);
+        allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(assetId)
+          && isValidAssetRecord(incoming(), userId, assetId)
+          && incoming().serverCreatedAt == request.time
+          && incoming().serverUpdatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(assetId)
+          && isValidAssetRecord(incoming(), userId, assetId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().serverCreatedAt == existing().serverCreatedAt
+          && incoming().serverUpdatedAt == request.time
+          && (
+            (
+              incoming().deleted == true
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'deleted',
+                'deletedAt',
+                'version',
+                'updatedAt',
+                'updatedByDevice',
+                'serverUpdatedAt'
+              ])
+            )
+            ||
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'tag',
+                'serialNumber',
+                'model',
+                'manufacturer',
+                'category',
+                'status',
+                'location',
+                'assignedUser',
+                'assignedEmail',
+                'department',
+                'purchaseDate',
+                'purchaseCost',
+                'residualValue',
+                'lifespanMonths',
+                'warrantyExpires',
+                'processor',
+                'ram',
+                'storage',
+                'operatingSystem',
+                'macAddress',
+                'ipAddress',
+                'notes',
+                'lastAuditedDate',
+                'maintenanceHistory',
+                'custodyHistory',
+                'version',
+                'updatedAt',
+                'updatedByDevice',
+                'deleted',
+                'deletedAt',
+                'conflictCopyOf',
+                'conflictDetectedAt',
+                'serverUpdatedAt'
+              ])
+            )
+          );
+        allow delete: if isOwner(userId) && isValidId(assetId);
+      }
+
+      match /licenses/{licenseId} {
+        allow get: if isOwner(userId) && isValidId(licenseId);
+        allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(licenseId)
+          && isValidLicenseRecord(incoming(), userId, licenseId)
+          && incoming().serverCreatedAt == request.time
+          && incoming().serverUpdatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(licenseId)
+          && isValidLicenseRecord(incoming(), userId, licenseId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().serverCreatedAt == existing().serverCreatedAt
+          && incoming().serverUpdatedAt == request.time
+          && (
+            (
+              incoming().deleted == true
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'deleted',
+                'deletedAt',
+                'version',
+                'updatedAt',
+                'updatedByDevice',
+                'serverUpdatedAt'
+              ])
+            )
+            ||
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name',
+                'vendor',
+                'category',
+                'totalSeats',
+                'usedSeats',
+                'annualCost',
+                'renewalDate',
+                'licenseKey',
+                'assignedUsers',
+                'version',
+                'updatedAt',
+                'updatedByDevice',
+                'deleted',
+                'deletedAt',
+                'conflictCopyOf',
+                'conflictDetectedAt',
+                'serverCreatedAt',
+                'serverUpdatedAt'
+              ])
+            )
+          );
+        allow delete: if isOwner(userId) && isValidId(licenseId);
+      }
+    }
+  }
+}

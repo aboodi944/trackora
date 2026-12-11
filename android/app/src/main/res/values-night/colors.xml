@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#131720</color>
+    <color name="colorPrimaryDark">#101217</color>
+    <color name="colorAccent">#3B82F6</color>
+    <color name="windowBackground">#101217</color>
+    <color name="floatingSurface">#1E2430</color>
+    <color name="floatingText">#F8FAFC</color>
+    <color name="floatingTextSecondary">#CBD5E1</color>
+</resources>

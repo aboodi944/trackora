@@ -199,8 +199,8 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
               )}
             </>
           ) : (
-            <div className="text-center text-slate-500 text-xs">
-              No hardware assets recorded yet.
+            <div className="text-center text-slate-400 text-xs">
+              {t('noAssetsTitle')}
             </div>
           )}
         </div>
