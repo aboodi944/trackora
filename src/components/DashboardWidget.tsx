@@ -1,10 +1,17 @@
 import React, { useState } from 'react';
-import { 
-  PieChart, Pie, Cell, ResponsiveContainer, Tooltip, 
-  BarChart, Bar, XAxis, YAxis 
+import {
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
 } from 'recharts';
 import { ITAsset, AssetStatus } from '../types/asset';
-import { PieChart as PieIcon, BarChart3, ShieldCheck, Activity } from 'lucide-react';
+import { PieChart as PieIcon, BarChart3, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 
 interface DashboardWidgetProps {
@@ -20,12 +27,12 @@ interface StatusItem {
 }
 
 const STATUS_KEYS: Record<AssetStatus, { translationKey: string; color: string }> = {
-  in_use: { translationKey: 'statusInUse', color: '#10b981' },
-  available: { translationKey: 'statusAvailable', color: '#3b82f6' },
-  maintenance: { translationKey: 'statusMaintenance', color: '#f59e0b' },
-  reserved: { translationKey: 'statusReserved', color: '#a855f7' },
-  missing: { translationKey: 'statusMissing', color: '#f43f5e' },
-  retired: { translationKey: 'statusRetired', color: '#64748b' },
+  in_use: { translationKey: 'statusInUse', color: '#137333' },
+  available: { translationKey: 'statusAvailable', color: '#0B57D0' },
+  maintenance: { translationKey: 'statusMaintenance', color: '#D97706' },
+  reserved: { translationKey: 'statusReserved', color: '#7E22CE' },
+  missing: { translationKey: 'statusMissing', color: '#DC2626' },
+  retired: { translationKey: 'statusRetired', color: '#64748B' },
 };
 
 export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
@@ -34,18 +41,20 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
 
   const total = assets.length;
 
-  // Aggregate status distribution
-  const statusCounts = assets.reduce<Record<AssetStatus, number>>((acc, asset) => {
-    acc[asset.status] = (acc[asset.status] || 0) + 1;
-    return acc;
-  }, {
-    in_use: 0,
-    available: 0,
-    maintenance: 0,
-    reserved: 0,
-    missing: 0,
-    retired: 0,
-  });
+  const statusCounts = assets.reduce<Record<AssetStatus, number>>(
+    (acc, asset) => {
+      acc[asset.status] = (acc[asset.status] || 0) + 1;
+      return acc;
+    },
+    {
+      in_use: 0,
+      available: 0,
+      maintenance: 0,
+      reserved: 0,
+      missing: 0,
+      retired: 0,
+    }
+  );
 
   const chartData: StatusItem[] = (Object.keys(STATUS_KEYS) as AssetStatus[])
     .map((statusKey) => {
@@ -63,7 +72,6 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
   const inUseCount = statusCounts.in_use || 0;
   const utilizationRate = total > 0 ? Math.round((inUseCount / total) * 100) : 0;
 
-  // Custom Recharts Dark Tooltip
   interface CustomTooltipProps {
     active?: boolean;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,15 +82,15 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload as StatusItem;
       return (
-        <div className="bg-[#141720] border border-white/15 p-2.5 rounded-2xl shadow-2xl backdrop-blur-xl text-xs select-none">
-          <div className="flex items-center gap-2 mb-1">
+        <div className="trackora-card px-3 py-2 rounded-2xl shadow-md text-xs select-none">
+          <div className="flex items-center gap-2 mb-0.5">
             <span
               className="w-2.5 h-2.5 rounded-full inline-block"
               style={{ backgroundColor: data.color }}
             />
-            <span className="font-semibold text-slate-100">{data.name}</span>
+            <span className="font-semibold text-[var(--m3-on-surface)]">{data.name}</span>
           </div>
-          <div className="text-slate-300 font-mono text-[11px] flex items-center justify-between gap-4">
+          <div className="text-[var(--m3-on-surface-variant)] tabular-nums text-xs flex items-center justify-between gap-4">
             <span>{data.value}</span>
             <span>{data.percentage}%</span>
           </div>
@@ -93,52 +101,53 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
   };
 
   return (
-    <div className="bg-[#171a22] border border-white/[0.08] rounded-[28px] p-4 sm:p-5 space-y-3.5 shadow-xl relative overflow-hidden">
-      {/* Header with Title and Mode Switcher */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
-            <Activity className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="font-bold text-slate-100 text-xs sm:text-sm tracking-tight">
-              {t('widgetTitle')}
-            </h3>
-            <p className="text-[10px] text-slate-400 mt-0.5">
-              {t('widgetSubtitle')}
-            </p>
-          </div>
+    <div className="space-y-4">
+      {/* Header & Chart Switcher */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h4 className="font-semibold text-[var(--m3-on-surface)] text-sm truncate">
+            {t('widgetTitle')}
+          </h4>
+          <p className="text-xs text-[var(--m3-on-surface-variant)] truncate">
+            {t('widgetSubtitle')}
+          </p>
         </div>
 
-        {/* Material 3 Segmented Button */}
-        <div className="flex items-center bg-[#101217] p-1 rounded-full border border-white/[0.08]">
+        <div className="flex items-center bg-[var(--m3-surface-container)] p-1 rounded-full border border-[var(--m3-outline-variant)] shrink-0">
           <button
+            type="button"
             onClick={() => setChartType('donut')}
-            className={`p-1.5 rounded-full transition-all ${
-              chartType === 'donut' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+            className={`min-h-[36px] min-w-[36px] px-2.5 rounded-full flex items-center justify-center transition-colors ${
+              chartType === 'donut'
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                : 'text-[var(--m3-on-surface-variant)]'
             }`}
             title={t('donutView')}
             aria-label={t('donutView')}
+            aria-pressed={chartType === 'donut'}
           >
-            <PieIcon className="w-3.5 h-3.5" />
+            <PieIcon className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={() => setChartType('bar')}
-            className={`p-1.5 rounded-full transition-all ${
-              chartType === 'bar' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+            className={`min-h-[36px] min-w-[36px] px-2.5 rounded-full flex items-center justify-center transition-colors ${
+              chartType === 'bar'
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
+                : 'text-[var(--m3-on-surface-variant)]'
             }`}
             title={t('barView')}
             aria-label={t('barView')}
+            aria-pressed={chartType === 'bar'}
           >
-            <BarChart3 className="w-3.5 h-3.5" />
+            <BarChart3 className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
 
       {/* Main Chart Graphic Area */}
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-        {/* Recharts Canvas */}
-        <div className="sm:col-span-7 h-48 relative flex items-center justify-center">
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+        <div className="sm:col-span-6 h-44 relative flex items-center justify-center">
           {chartData.length > 0 ? (
             <>
               <ResponsiveContainer width="100%" height="100%">
@@ -151,8 +160,8 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
                       nameKey="name"
                       cx="50%"
                       cy="50%"
-                      innerRadius={52}
-                      outerRadius={76}
+                      innerRadius={48}
+                      outerRadius={70}
                       paddingAngle={3}
                       stroke="none"
                     >
@@ -165,7 +174,7 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
                   <BarChart
                     data={chartData}
                     layout="vertical"
-                    margin={{ top: 8, right: 10, left: isRtl ? 10 : -20, bottom: 0 }}
+                    margin={{ top: 4, right: 12, left: isRtl ? 12 : -10, bottom: 0 }}
                   >
                     <XAxis type="number" hide />
                     <YAxis
@@ -173,8 +182,8 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
                       type="category"
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: '#94a3b8', fontSize: 10 }}
-                      width={70}
+                      tick={{ fill: 'currentColor', fontSize: 11 }}
+                      width={76}
                     />
                     <Tooltip content={<CustomTooltip />} />
                     <Bar dataKey="value" radius={[0, 6, 6, 0]}>
@@ -186,45 +195,44 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
                 )}
               </ResponsiveContainer>
 
-              {/* Donut Center Key Metric (only in donut mode) */}
               {chartType === 'donut' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none">
-                  <span className="text-xl font-extrabold text-slate-100 font-mono tracking-tight leading-none">
+                  <span className="text-xl font-bold text-[var(--m3-on-surface)] tabular-nums leading-none">
                     {utilizationRate}%
                   </span>
-                  <span className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold mt-0.5">
+                  <span className="text-[11px] text-[var(--m3-on-surface-variant)] font-medium mt-1">
                     {t('deployed')}
                   </span>
                 </div>
               )}
             </>
           ) : (
-            <div className="text-center text-slate-400 text-xs">
+            <div className="text-center text-[var(--m3-on-surface-variant)] text-xs">
               {t('noAssetsTitle')}
             </div>
           )}
         </div>
 
-        {/* Legend & Breakdown List */}
-        <div className="sm:col-span-5 space-y-1.5">
+        {/* Legend List */}
+        <div className="sm:col-span-6 space-y-2">
           {chartData.map((item) => (
             <div
               key={item.statusKey}
-              className="flex items-center justify-between p-2 rounded-2xl bg-[#101217]/90 border border-white/[0.05] text-[11px]"
+              className="flex items-center justify-between px-3 py-2 rounded-2xl bg-[var(--m3-surface-container)] text-xs"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: item.color }}
                 />
-                <span className="text-slate-300 font-medium truncate">
+                <span className="text-[var(--m3-on-surface)] font-medium truncate">
                   {item.name}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0 font-mono">
-                <span className="text-slate-100 font-bold">{item.value}</span>
-                <span className="text-slate-500 text-[10px]">
+              <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                <span className="text-[var(--m3-on-surface)] font-semibold">{item.value}</span>
+                <span className="text-[var(--m3-on-surface-variant)] text-[11px]">
                   ({item.percentage}%)
                 </span>
               </div>
@@ -233,13 +241,13 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
         </div>
       </div>
 
-      {/* Quick Summary Subtext */}
-      <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-white/[0.06]">
-        <span className="flex items-center gap-1.5 text-slate-300 font-medium">
-          <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
+      {/* Footer Note */}
+      <div className="flex items-center justify-between text-xs text-[var(--m3-on-surface-variant)] pt-2 border-t border-[var(--m3-outline-variant)]">
+        <span className="flex items-center gap-1.5 font-medium">
+          <ShieldCheck className="w-4 h-4 text-[var(--m3-primary)]" aria-hidden="true" />
           <span>{t('fleetHealthNominal')}</span>
         </span>
-        <span className="font-mono text-slate-400">
+        <span className="tabular-nums">
           {inUseCount} / {total} {t('inActiveCustody')}
         </span>
       </div>

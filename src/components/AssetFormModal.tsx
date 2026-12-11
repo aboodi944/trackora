@@ -262,27 +262,24 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       aria-labelledby="asset-form-title"
     >
       {/* Sticky Top Header */}
-      <header className="h-16 px-4 sm:px-6 border-b trackora-asset-modal-bar flex items-center justify-between shrink-0">
+      <header className="h-14 px-4 sm:px-6 border-b trackora-asset-modal-bar flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-blue-500 shrink-0">
-            <Tag className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center shrink-0">
+            <Tag className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0 text-start">
-            <h2 id="asset-form-title" className="font-bold text-base truncate trackora-field-label">
-              {initialAsset ? 'Edit Hardware Profile' : t('addAsset')}
+            <h2 id="asset-form-title" className="font-semibold text-base truncate trackora-field-label">
+              {initialAsset ? t('edit') : t('addAsset')}
             </h2>
-            <p className="text-xs truncate trackora-field-muted">
-              Asset Tagging &amp; Financial Ledger
-            </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label={t('close')}
-          className="w-11 h-11 rounded-xl flex items-center justify-center trackora-option-btn shrink-0"
+          className="trackora-header-button shrink-0"
         >
-          <X className="w-5 h-5" />
+          <X className="w-5 h-5" aria-hidden="true" />
         </button>
       </header>
 
@@ -304,10 +301,10 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
             )}
 
             {/* Section 1: Identity */}
-            <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-4">
+            <section className="trackora-asset-modal-card rounded-3xl p-4 space-y-4">
               <div className="flex items-center gap-2">
-                <Tag className="w-4 h-4 text-blue-500 shrink-0" />
-                <h3 className="text-sm font-bold trackora-field-label">Hardware Identity</h3>
+                <Tag className="w-4 h-4 text-[var(--m3-primary)] shrink-0" aria-hidden="true" />
+                <h3 className="text-sm font-semibold trackora-field-label">Hardware Identity</h3>
               </div>
 
               <div className="space-y-4">
@@ -423,11 +420,11 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
             </section>
 
             {/* Section 2: Inline Category Selection */}
-            <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-3">
+            <section className="trackora-asset-modal-card rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-blue-500 shrink-0" />
-                  <h3 id="asset-category-label" className="text-sm font-bold trackora-field-label">
+                  <Layers className="w-4 h-4 text-[var(--m3-primary)] shrink-0" aria-hidden="true" />
+                  <h3 id="asset-category-label" className="text-sm font-semibold trackora-field-label">
                     Category
                   </h3>
                 </div>
@@ -450,7 +447,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setCategory(opt.value)}
-                      className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-start trackora-option-btn"
+                      className="w-full min-h-[48px] rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-start trackora-option-btn"
                     >
                       <div className="min-w-0">
                         <div className="text-sm font-semibold leading-tight">{opt.label}</div>
@@ -459,11 +456,11 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       <span
                         className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
                           selected
-                            ? 'bg-blue-600 border-blue-600 text-white'
-                            : 'border-slate-500/40 text-transparent'
+                            ? 'bg-[#0B57D0] border-[#0B57D0] text-white'
+                            : 'border-[var(--m3-outline)] text-transparent'
                         }`}
                       >
-                        <Check className="w-3.5 h-3.5" />
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
                     </button>
                   );
@@ -472,11 +469,11 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
             </section>
 
             {/* Section 3: Inline Status Selection */}
-            <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-3">
+            <section className="trackora-asset-modal-card rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-                  <h3 id="asset-status-label" className="text-sm font-bold trackora-field-label">
+                  <ShieldCheck className="w-4 h-4 text-[var(--m3-tone-success-text)] shrink-0" aria-hidden="true" />
+                  <h3 id="asset-status-label" className="text-sm font-semibold trackora-field-label">
                     Initial Status
                   </h3>
                 </div>
@@ -499,7 +496,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setStatus(opt.value)}
-                      className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-start trackora-option-btn"
+                      className="w-full min-h-[48px] rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-start trackora-option-btn"
                     >
                       <div className="min-w-0">
                         <div className="text-sm font-semibold leading-tight">{opt.label}</div>
@@ -508,11 +505,11 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       <span
                         className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
                           selected
-                            ? 'bg-blue-600 border-blue-600 text-white'
-                            : 'border-slate-500/40 text-transparent'
+                            ? 'bg-[#0B57D0] border-[#0B57D0] text-white'
+                            : 'border-[var(--m3-outline)] text-transparent'
                         }`}
                       >
-                        <Check className="w-3.5 h-3.5" />
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
                     </button>
                   );
@@ -521,10 +518,10 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
             </section>
 
             {/* Section 4: Financials, Lifespan & Warranty */}
-            <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-4">
+            <section className="trackora-asset-modal-card rounded-3xl p-4 space-y-4">
               <div className="flex items-center gap-2">
-                <DollarSign className="w-4 h-4 text-emerald-500 shrink-0" />
-                <h3 className="text-sm font-bold trackora-field-label">
+                <DollarSign className="w-4 h-4 text-[var(--m3-tone-success-text)] shrink-0" aria-hidden="true" />
+                <h3 className="text-sm font-semibold trackora-field-label">
                   Capital Expenditure &amp; Depreciation
                 </h3>
               </div>
@@ -781,15 +778,15 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 min-h-[48px] rounded-xl text-sm font-semibold trackora-option-btn shrink-0"
+              className="px-5 min-h-[48px] rounded-full text-sm font-semibold trackora-btn-surface shrink-0"
             >
               {t('cancel')}
             </button>
             <button
               type="submit"
-              className="flex-1 min-h-[48px] px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 active:scale-[0.99] transition-all"
+              className="flex-1 min-h-[48px] px-5 rounded-full trackora-btn-primary font-semibold text-sm flex items-center justify-center gap-2"
             >
-              <Save className="w-4 h-4 shrink-0" />
+              <Save className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{initialAsset ? t('save') : t('registerHardware')}</span>
             </button>
           </div>

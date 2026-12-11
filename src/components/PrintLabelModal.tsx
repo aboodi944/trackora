@@ -236,11 +236,10 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
     <div
       key={key}
       dir="ltr"
-      className={`bg-white text-slate-950 rounded-lg p-3.5 shadow-xl border-2 border-slate-300 font-mono flex flex-col justify-between select-none ${
+      className={`bg-white text-slate-950 rounded-xl p-3.5 shadow-sm border border-slate-300 font-mono flex flex-col justify-between select-none ${
         labelSize === 'standard' ? 'w-80 h-48' : 'w-72 h-36'
       }`}
     >
-      {/* Sticker Top Header */}
       <div className="flex items-center justify-between border-b border-black/20 pb-1">
         <div className="flex items-center gap-1">
           <div className="w-2.5 h-2.5 bg-black rounded-xs" />
@@ -253,7 +252,6 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
         </span>
       </div>
 
-      {/* Middle Row: Tag Number + QR Code */}
       <div className="flex items-center justify-between gap-3 my-auto">
         <div className="flex-1 min-w-0">
           <div className="text-xl font-black tracking-tight text-black leading-none truncate">
@@ -269,7 +267,6 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
           )}
         </div>
 
-        {/* SVG QR Code */}
         <div className="w-16 h-16 shrink-0 bg-white p-0.5 border border-black flex items-center justify-center">
           <svg
             viewBox={`0 0 ${qrGrid.length} ${qrGrid.length}`}
@@ -293,7 +290,6 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
         </div>
       </div>
 
-      {/* Barcode representation */}
       <div className="flex flex-col items-center justify-center pt-1 border-t border-black/15">
         <div className="flex items-end h-6 gap-[1.5px] justify-center overflow-hidden w-full px-2">
           {barcodeBars.map((width, idx) => (
@@ -314,54 +310,44 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xl print:hidden"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[var(--m3-scrim)] pt-safe print:hidden"
         dir={isRtl ? 'rtl' : 'ltr'}
         role="dialog"
         aria-modal="true"
         aria-labelledby="print-label-title"
       >
-        <div className="w-full max-w-md trackora-modal-shell rounded-[32px] border flex flex-col overflow-hidden shadow-2xl">
-          {/* Header */}
-          <div className="h-16 px-5 trackora-modal-bar border-b flex items-center justify-between shrink-0">
+        <div className="w-full max-w-md trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[92dvh] overflow-hidden shadow-xl">
+          <div className="h-14 px-4 trackora-modal-bar border-b flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-500 shrink-0">
-                <Tag className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center shrink-0">
+                <Tag className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0 text-start">
-                <h3 id="print-label-title" className="font-bold trackora-modal-title text-sm truncate">
+                <h3 id="print-label-title" className="font-semibold trackora-modal-title text-sm truncate">
                   {t('printSticker')}
                 </h3>
-                <p className="text-[11px] trackora-modal-muted truncate">
-                  {t('printThermalReady')}
-                </p>
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label={t('close')}
-              className="w-9 h-9 rounded-full flex items-center justify-center trackora-option-btn shrink-0"
+              className="trackora-header-button shrink-0"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
 
-          {/* Content */}
-          <div className="p-4 sm:p-5 space-y-4 text-xs">
-            {/* Label Configuration */}
-            <div className="flex flex-wrap items-center justify-between gap-3 trackora-modal-card p-3 rounded-2xl">
+          <div className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto overscroll-contain">
+            <div className="flex flex-wrap items-center justify-between gap-3 trackora-modal-card p-3.5 rounded-3xl">
               <div>
-                <span className="text-[11px] trackora-modal-muted block">{t('stickerFormat')}</span>
-                <div className="flex items-center gap-1.5 mt-1">
+                <span className="text-xs trackora-modal-muted block mb-1.5">{t('stickerFormat')}</span>
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     aria-pressed={labelSize === 'standard'}
                     onClick={() => setLabelSize('standard')}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
-                      labelSize === 'standard'
-                        ? 'bg-blue-600 text-white'
-                        : 'trackora-option-btn'
-                    }`}
+                    className="min-h-[40px] px-3 rounded-full text-xs font-medium trackora-option-btn"
                   >
                     {t('formatStandard')}
                   </button>
@@ -369,11 +355,7 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
                     type="button"
                     aria-pressed={labelSize === 'compact'}
                     onClick={() => setLabelSize('compact')}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
-                      labelSize === 'compact'
-                        ? 'bg-blue-600 text-white'
-                        : 'trackora-option-btn'
-                    }`}
+                    className="min-h-[40px] px-3 rounded-full text-xs font-medium trackora-option-btn"
                   >
                     {t('formatCompact')}
                   </button>
@@ -381,19 +363,15 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
               </div>
 
               <div>
-                <span className="text-[11px] trackora-modal-muted block">{t('copiesLabel')}</span>
-                <div className="flex items-center gap-1 mt-1">
+                <span className="text-xs trackora-modal-muted block mb-1.5">{t('copiesLabel')}</span>
+                <div className="flex items-center gap-1.5">
                   {[1, 2, 5].map((num) => (
                     <button
                       type="button"
                       key={num}
                       aria-pressed={copies === num}
                       onClick={() => setCopies(num)}
-                      className={`w-8 h-8 rounded-lg text-xs font-semibold flex items-center justify-center transition-colors ${
-                        copies === num
-                          ? 'bg-blue-600 text-white'
-                          : 'trackora-option-btn'
-                      }`}
+                      className="min-w-[40px] min-h-[40px] rounded-full text-xs font-semibold flex items-center justify-center trackora-option-btn tabular-nums"
                     >
                       {num}
                     </button>
@@ -405,33 +383,29 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
             {printMessage && (
               <div
                 role={printMessage.type === 'error' ? 'alert' : 'status'}
-                className={`rounded-xl px-3 py-2 text-xs font-medium ${
-                  printMessage.type === 'error'
-                    ? 'trackora-form-error'
-                    : 'trackora-modal-card text-emerald-400'
+                className={`rounded-2xl px-3.5 py-2.5 text-xs font-medium ${
+                  printMessage.type === 'error' ? 'trackora-form-error' : 'trackora-tone-success'
                 }`}
               >
                 {printMessage.text}
               </div>
             )}
 
-            {/* Physical Asset Tag Preview (Always paper white + crisp black contrast) */}
             <div className="flex items-center justify-center py-2 overflow-x-auto">
               {renderStickerCard()}
             </div>
           </div>
 
-          {/* Footer */}
-          <div className="p-4 trackora-modal-bar border-t flex items-center justify-between gap-2 shrink-0">
-            <span className="text-[11px] trackora-modal-muted">
-              {copies} {copies === 1 ? t('stickerUnit') : t('stickersUnit')} · {t('queuedLabel')}
+          <div className="p-4 trackora-modal-bar border-t pb-safe flex items-center justify-between gap-2 shrink-0">
+            <span className="text-xs trackora-modal-muted tabular-nums">
+              {copies} {copies === 1 ? t('stickerUnit') : t('stickersUnit')}
             </span>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-2 rounded-xl trackora-option-btn text-xs font-semibold"
+                className="min-h-[48px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
               >
                 {t('cancel')}
               </button>
@@ -439,9 +413,9 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
                 type="button"
                 disabled={isPrinting}
                 onClick={() => void handlePrint()}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-blue-500/20 active:scale-95 transition-all disabled:opacity-60"
+                className="min-h-[48px] px-5 rounded-full trackora-btn-primary text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
               >
-                <Printer className="w-4 h-4" />
+                <Printer className="w-4 h-4" aria-hidden="true" />
                 <span>{isPrinting ? t('printingLabel') : t('printOrSavePdf')}</span>
               </button>
             </div>
@@ -449,7 +423,6 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
         </div>
       </div>
 
-      {/* Hidden printable sheet for Web/PWA print & Save as PDF */}
       <div id="trackora-print-sheet" aria-hidden="true">
         {Array.from({ length: copies }, (_, idx) => renderStickerCard(idx))}
       </div>

@@ -12,13 +12,13 @@ import { TopBar } from './components/TopBar';
 import { BottomNav, TabType } from './components/BottomNav';
 import { DashboardView } from './components/DashboardView';
 import { AssetsListView } from './components/AssetsListView';
-import { LicensesView } from './components/LicensesView';
+import { AuditsView } from './components/AuditsView';
+import { MoreView } from './components/MoreView';
 import { ScannerModal } from './components/ScannerModal';
 import { SignatureModal } from './components/SignatureModal';
 import { AssetDetailModal } from './components/AssetDetailModal';
 import { AssetFormModal } from './components/AssetFormModal';
 import { PrintLabelModal } from './components/PrintLabelModal';
-import { AuditModeModal } from './components/AuditModeModal';
 import { MonetizationModal } from './components/MonetizationModal';
 import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { OfflineIndicator, useOnlineStatus } from './components/OfflineIndicator';
@@ -136,7 +136,7 @@ function MainAppContent() {
   const visibleLicenses = useMemo(() => licenses.filter((l) => !l.deleted), [licenses]);
 
   // Current active navigation tab
-  const [currentTab, setCurrentTab] = useState<TabType>('dashboard');
+  const [currentTab, setCurrentTab] = useState<TabType>('home');
 
   // Modals state
   const [isScannerOpen, setIsScannerOpen] = useState(false);
@@ -153,7 +153,6 @@ function MainAppContent() {
   const [printAsset, setPrintAsset] = useState<ITAsset | null>(null);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
 
-  const [isAuditOpen, setIsAuditOpen] = useState(false);
   const [isMonetizationOpen, setIsMonetizationOpen] = useState(false);
   const [isDriveOpen, setIsDriveOpen] = useState(false);
 
@@ -450,14 +449,13 @@ function MainAppContent() {
     return registerAndroidBackHandler(() => {
       if (isDriveOpen) { setIsDriveOpen(false); return true; }
       if (isMonetizationOpen) { setIsMonetizationOpen(false); return true; }
-      if (isAuditOpen) { setIsAuditOpen(false); return true; }
       if (isPrintOpen) { setIsPrintOpen(false); return true; }
       if (isFormOpen) { setIsFormOpen(false); return true; }
       if (isDetailOpen) { setIsDetailOpen(false); return true; }
       if (isSignatureOpen) { setIsSignatureOpen(false); return true; }
       if (isScannerOpen) { setIsScannerOpen(false); return true; }
-      if (currentTab !== 'dashboard') {
-        setCurrentTab('dashboard');
+      if (currentTab !== 'home') {
+        setCurrentTab('home');
         return true;
       }
       return false;
@@ -465,7 +463,6 @@ function MainAppContent() {
   }, [
     isDriveOpen,
     isMonetizationOpen,
-    isAuditOpen,
     isPrintOpen,
     isFormOpen,
     isDetailOpen,
@@ -976,16 +973,6 @@ function MainAppContent() {
     setIsPrintOpen(true);
   };
 
-  const getTabTitle = () => {
-    switch (currentTab) {
-      case 'dashboard': return t('tabOverview');
-      case 'assets': return t('tabHardware');
-      case 'audit': return t('tabAudit');
-      case 'licenses': return t('tabLicenses');
-      case 'pricing': return t('tabPlans');
-    }
-  };
-
   const syncStatus: SyncStatusInfo = {
     phase: syncPhase,
     pendingCount,
@@ -996,20 +983,11 @@ function MainAppContent() {
   };
 
   return (
-    <AndroidFrame
-      activeTier={activeTier}
-      onOpenMonetization={() => setIsMonetizationOpen(true)}
-      onResetData={handleResetData}
-      onExportData={handleExportData}
-    >
+    <AndroidFrame>
       <FirstRunGuide />
 
-      {/* Top Android Material 3 App Bar */}
+      {/* Compact Material 3 App Bar */}
       <TopBar
-        title={getTabTitle()}
-        onOpenAddModal={() => handleOpenAddModal()}
-        onExportData={handleExportData}
-        onOpenDriveModal={openDriveBackup}
         authUser={authUser}
         syncStatus={syncStatus}
         isAuthLoading={isAuthLoading}
@@ -1019,18 +997,14 @@ function MainAppContent() {
       />
 
       <main key={currentTab} className="trackora-screen flex min-h-0 flex-1 flex-col" dir={isRtl ? 'rtl' : 'ltr'}>
-        {currentTab === 'dashboard' && (
+        {currentTab === 'home' && (
           <DashboardView
             assets={visibleAssets}
             licenses={visibleLicenses}
-            activeTier={activeTier}
             onOpenScanner={() => setIsScannerOpen(true)}
-            onOpenAudit={() => setIsAuditOpen(true)}
             onOpenAddModal={() => handleOpenAddModal()}
             onSelectAsset={handleSelectAsset}
-            onOpenLicenses={() => setCurrentTab('licenses')}
-            onOpenMonetization={() => setIsMonetizationOpen(true)}
-            onOpenDrive={openDriveBackup}
+            onViewAllAssets={() => setCurrentTab('assets')}
           />
         )}
 
@@ -1043,74 +1017,32 @@ function MainAppContent() {
           />
         )}
 
-        {currentTab === 'audit' && (
-          <div className="flex-1 flex flex-col p-4 pb-20 md:pb-6 overflow-y-auto">
-            <div className="bg-[#171a22] border border-white/[0.08] rounded-[32px] p-6 text-center space-y-4 my-auto shadow-xl">
-              <div className="w-16 h-16 rounded-3xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto shadow-md">
-                <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                </svg>
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-slate-100">
-                  {t('auditTitle')}
-                </h2>
-                <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
-                  {t('auditSubtitle')}
-                </p>
-              </div>
-              <button
-                onClick={() => setIsAuditOpen(true)}
-                className="px-6 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-lg shadow-emerald-500/25 active:scale-95 transition-all"
-              >
-                {t('launchAudit')}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {currentTab === 'licenses' && (
-          <LicensesView
-            licenses={visibleLicenses}
-            onAddLicense={handleAddLicense}
+        {currentTab === 'audits' && (
+          <AuditsView
+            assets={visibleAssets}
+            onCompleteAudit={handleCompleteAudit}
+            onUpdateAssetLocation={handleUpdateAssetLocation}
+            onOpenScanner={() => setIsScannerOpen(true)}
           />
         )}
 
-        {currentTab === 'pricing' && (
-          <div className="flex-1 flex flex-col p-4 pb-20 md:pb-6 overflow-y-auto">
-            <div className="bg-[#171a22] border border-white/[0.08] rounded-[32px] p-6 text-center space-y-4 my-auto shadow-xl">
-              <div className="w-16 h-16 rounded-3xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto shadow-md">
-                <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-slate-100">
-                  {t('tabPlans')}
-                </h2>
-                <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
-                  {t('saasRoiPitchTool')}
-                </p>
-              </div>
-              <button
-                onClick={() => setIsMonetizationOpen(true)}
-                className="px-6 py-3 rounded-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-semibold text-xs shadow-lg shadow-amber-500/25 active:scale-95 transition-all"
-              >
-                {t('tabPlans')}
-              </button>
-            </div>
-          </div>
+        {currentTab === 'more' && (
+          <MoreView
+            licenses={visibleLicenses}
+            activeTier={activeTier}
+            onAddLicense={handleAddLicense}
+            onOpenMonetization={() => setIsMonetizationOpen(true)}
+            onOpenDriveModal={openDriveBackup}
+            onExportData={handleExportData}
+            onResetData={handleResetData}
+          />
         )}
       </main>
 
-      {/* Bottom Material 3 Navigation Bar */}
+      {/* Four-Destination Material 3 Navigation Bar */}
       <BottomNav
         currentTab={currentTab}
-        onSelectTab={(tab) => {
-          playBeep('success');
-          setCurrentTab(tab);
-        }}
-        onOpenScanner={() => setIsScannerOpen(true)}
+        onSelectTab={setCurrentTab}
       />
 
       {/* Modals */}
@@ -1168,14 +1100,6 @@ function MainAppContent() {
           setPrintAsset(null);
         }}
         asset={printAsset}
-      />
-
-      <AuditModeModal
-        isOpen={isAuditOpen}
-        onClose={() => setIsAuditOpen(false)}
-        assets={visibleAssets}
-        onCompleteAudit={handleCompleteAudit}
-        onUpdateAssetLocation={handleUpdateAssetLocation}
       />
 
       <MonetizationModal

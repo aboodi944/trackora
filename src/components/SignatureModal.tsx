@@ -54,7 +54,6 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Setup clean white-paper signature pad so ink is always legible on both Light & Dark themes
   useEffect(() => {
     if (!isOpen) return;
     setHasSignature(false);
@@ -83,9 +82,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
 
   if (!isOpen || !asset) return null;
 
-  const getCoordinates = (
-    e: React.PointerEvent<HTMLCanvasElement>
-  ) => {
+  const getCoordinates = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
@@ -172,64 +169,61 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-xl"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[var(--m3-scrim)] pt-safe"
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"
       aria-labelledby="handover-modal-title"
     >
-      <div className="w-full max-w-lg trackora-modal-shell rounded-[32px] border flex flex-col max-h-[92vh] overflow-hidden shadow-2xl">
+      <div className="w-full max-w-lg trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[94dvh] overflow-hidden shadow-xl">
         {/* Header */}
-        <div className="h-16 px-5 trackora-modal-bar border-b flex items-center justify-between gap-2 shrink-0">
+        <div className="h-14 px-4 trackora-modal-bar border-b flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-500 shrink-0">
-              <ShieldCheck className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0 text-start">
-              <h3 id="handover-modal-title" className="font-bold trackora-modal-title text-sm truncate">
+              <h3 id="handover-modal-title" className="font-semibold trackora-modal-title text-sm truncate">
                 {t('custodyTitle')}
               </h3>
-              <p className="text-[11px] trackora-modal-muted truncate">
-                {t('custodySubtitle')}
-              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t('close')}
-            className="w-9 h-9 rounded-full flex items-center justify-center trackora-option-btn shrink-0"
+            className="trackora-header-button shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Scrollable Form Body */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs text-start">
+        {/* Scrollable Body */}
+        <div className="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-4 text-xs flex-1 min-h-0 text-start">
           {formError && (
-            <div role="alert" className="trackora-form-error rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div role="alert" className="trackora-form-error rounded-2xl px-4 py-3 flex items-center gap-2 text-xs font-medium">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{formError}</span>
             </div>
           )}
 
-          {/* Target Asset Summary */}
-          <div className="trackora-modal-card p-3.5 rounded-2xl flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-500 shrink-0">
-              <Laptop className="w-4 h-4" />
+          {/* Target Asset */}
+          <div className="trackora-modal-card p-3.5 rounded-3xl flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
+              <Laptop className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-xs font-bold text-blue-400">
+                <span className="font-mono text-xs font-bold text-[var(--m3-primary)] select-text">
                   {asset.tag}
                 </span>
                 {asset.serialNumber && (
-                  <span className="text-[10px] trackora-modal-muted font-mono">
+                  <span className="text-[11px] trackora-modal-muted font-mono select-text">
                     SN: {asset.serialNumber}
                   </span>
                 )}
               </div>
-              <div className="trackora-modal-title font-semibold truncate mt-0.5">
+              <div className="trackora-modal-title text-sm font-semibold truncate mt-0.5">
                 {asset.manufacturer} {asset.model}
               </div>
             </div>
@@ -238,7 +232,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
           {/* Recipient Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="handover-name" className="block text-[11px] font-semibold trackora-modal-title mb-1.5">
+              <label htmlFor="handover-name" className="block text-xs font-semibold trackora-modal-title mb-1.5">
                 {t('assigneeName')} *
               </label>
               <input
@@ -251,12 +245,12 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                   setEmployeeName(e.target.value);
                   if (formError) setFormError(null);
                 }}
-                className="w-full min-h-[44px] rounded-xl px-3.5 py-2 text-sm trackora-field"
+                className="w-full min-h-[48px] rounded-2xl px-3.5 py-2 text-sm trackora-field"
               />
             </div>
 
             <div>
-              <label htmlFor="handover-email" className="block text-[11px] font-semibold trackora-modal-title mb-1.5">
+              <label htmlFor="handover-email" className="block text-xs font-semibold trackora-modal-title mb-1.5">
                 {t('corporateEmail')}
               </label>
               <input
@@ -266,14 +260,14 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                 placeholder={t('emailPlaceholder')}
                 value={employeeEmail}
                 onChange={(e) => setEmployeeEmail(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl px-3.5 py-2 text-sm trackora-field"
+                className="w-full min-h-[48px] rounded-2xl px-3.5 py-2 text-sm trackora-field"
               />
             </div>
           </div>
 
-          {/* Inline Department Selector (Replaces native select popup on Samsung Android) */}
-          <div className="trackora-modal-card p-3.5 rounded-2xl space-y-2">
-            <span id="handover-dept-label" className="block text-[11px] font-semibold trackora-modal-title">
+          {/* Inline Department Selector */}
+          <div className="trackora-modal-card p-3.5 rounded-3xl space-y-2.5">
+            <span id="handover-dept-label" className="block text-xs font-semibold trackora-modal-title">
               {t('department')}
             </span>
             <div role="radiogroup" aria-labelledby="handover-dept-label" className="flex flex-wrap gap-1.5">
@@ -286,7 +280,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setDepartment(opt.value)}
-                    className="min-h-[38px] px-3 py-1.5 rounded-xl text-[11px] font-semibold trackora-option-btn"
+                    className="min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-medium trackora-option-btn"
                   >
                     {t(opt.key)}
                   </button>
@@ -296,8 +290,8 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
           </div>
 
           {/* Inline Condition Selector */}
-          <div className="trackora-modal-card p-3.5 rounded-2xl space-y-2">
-            <span id="handover-cond-label" className="block text-[11px] font-semibold trackora-modal-title">
+          <div className="trackora-modal-card p-3.5 rounded-3xl space-y-2.5">
+            <span id="handover-cond-label" className="block text-xs font-semibold trackora-modal-title">
               {t('condition')}
             </span>
             <div role="radiogroup" aria-labelledby="handover-cond-label" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -310,9 +304,9 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setCondition(opt.value)}
-                    className="min-h-[40px] px-2.5 py-2 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1 trackora-option-btn"
+                    className="min-h-[44px] px-2.5 py-2 rounded-2xl text-xs font-medium flex items-center justify-center gap-1 trackora-option-btn"
                   >
-                    {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                    {selected && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
                     <span>{t(opt.key)}</span>
                   </button>
                 );
@@ -322,7 +316,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
 
           {/* Handover Notes */}
           <div>
-            <label htmlFor="handover-notes" className="block text-[11px] font-semibold trackora-modal-title mb-1.5">
+            <label htmlFor="handover-notes" className="block text-xs font-semibold trackora-modal-title mb-1.5">
               {t('handoverNotes')}
             </label>
             <input
@@ -331,38 +325,34 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
               placeholder={t('handoverNotesPlaceholder')}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full min-h-[42px] rounded-xl px-3.5 py-2 text-xs trackora-field"
+              className="w-full min-h-[48px] rounded-2xl px-3.5 py-2 text-sm trackora-field"
             />
           </div>
 
           {/* Legal Handover Notice */}
-          <div className="trackora-modal-card p-3.5 rounded-2xl text-[11px] space-y-1">
-            <span className="font-bold trackora-modal-title block">
-              {t('custodyTitle')}
-            </span>
-            <p className="trackora-modal-muted leading-relaxed">
-              {t('custodyNotice')}
-            </p>
+          <div className="trackora-modal-card p-3.5 rounded-3xl text-xs space-y-1">
+            <span className="font-semibold trackora-modal-title block">{t('custodyTitle')}</span>
+            <p className="trackora-modal-muted leading-relaxed">{t('custodyNotice')}</p>
           </div>
 
-          {/* Touch Signature Pad (always crisp paper-white pad + dark ink for Light & Dark readability) */}
+          {/* Touch Signature Pad */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="flex items-center gap-1.5 text-[11px] font-semibold trackora-modal-title">
-                <PenTool className="w-3.5 h-3.5 text-blue-500" />
+              <label className="flex items-center gap-1.5 text-xs font-semibold trackora-modal-title">
+                <PenTool className="w-4 h-4 text-[var(--m3-primary)]" aria-hidden="true" />
                 <span>{t('signaturePrompt')}</span>
               </label>
               <button
                 type="button"
                 onClick={clearCanvas}
-                className="text-[11px] trackora-modal-muted hover:underline flex items-center gap-1"
+                className="min-h-[40px] px-2 text-xs trackora-modal-muted hover:text-[var(--m3-on-surface)] flex items-center gap-1"
               >
-                <RotateCcw className="w-3 h-3" />
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t('clearSignature')}</span>
               </button>
             </div>
 
-            <div className="relative border-2 border-dashed border-slate-400/60 rounded-3xl bg-white overflow-hidden h-36 shadow-inner">
+            <div className="relative rounded-3xl trackora-signature-pad overflow-hidden h-36">
               <canvas
                 ref={canvasRef}
                 onPointerDown={startDrawing}
@@ -373,7 +363,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                 className="w-full h-full cursor-crosshair touch-none"
               />
               {!hasSignature && (
-                <div className="absolute inset-0 pointer-events-none flex items-center justify-center text-slate-500 text-xs italic px-4 text-center">
+                <div className="absolute inset-0 pointer-events-none flex items-center justify-center text-slate-500 text-xs px-4 text-center">
                   {t('signaturePrompt')}
                 </div>
               )}
@@ -382,20 +372,20 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 trackora-modal-bar border-t flex items-center justify-end gap-2 shrink-0">
+        <div className="p-4 trackora-modal-bar border-t pb-safe flex items-center justify-end gap-2 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-full trackora-option-btn text-xs font-semibold transition-colors"
+            className="min-h-[48px] px-5 rounded-full trackora-btn-surface text-xs font-semibold"
           >
             {t('cancel')}
           </button>
           <button
             type="button"
             onClick={handleConfirm}
-            className="px-6 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-blue-500/25 active:scale-95 transition-all"
+            className="min-h-[48px] px-6 rounded-full trackora-btn-primary text-xs font-semibold flex items-center gap-1.5"
           >
-            <Check className="w-4 h-4" />
+            <Check className="w-4 h-4" aria-hidden="true" />
             <span>{t('confirmHandover')}</span>
           </button>
         </div>

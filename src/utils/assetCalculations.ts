@@ -45,43 +45,43 @@ export function getStatusDetails(status: AssetStatus) {
     case 'in_use':
       return {
         label: 'In Use',
-        bg: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-        text: 'text-emerald-400',
-        dot: 'bg-emerald-500',
+        bg: 'trackora-tone-success',
+        text: 'text-[var(--m3-tone-success-text)]',
+        dot: 'bg-emerald-600 dark:bg-emerald-400',
       };
     case 'available':
       return {
         label: 'Available (Stock)',
-        bg: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-        text: 'text-blue-400',
-        dot: 'bg-blue-500',
+        bg: 'trackora-tone-cobalt',
+        text: 'text-[var(--m3-tone-cobalt-text)]',
+        dot: 'bg-blue-600 dark:bg-blue-400',
       };
     case 'maintenance':
       return {
         label: 'Under Repair',
-        bg: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-        text: 'text-amber-400',
-        dot: 'bg-amber-500',
+        bg: 'trackora-tone-amber',
+        text: 'text-[var(--m3-tone-amber-text)]',
+        dot: 'bg-amber-600 dark:bg-amber-400',
       };
     case 'reserved':
       return {
         label: 'Reserved (Staging)',
-        bg: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-        text: 'text-purple-400',
-        dot: 'bg-purple-500',
+        bg: 'trackora-tone-purple',
+        text: 'text-[var(--m3-tone-purple-text)]',
+        dot: 'bg-purple-600 dark:bg-purple-400',
       };
     case 'missing':
       return {
         label: 'Missing / Lost',
-        bg: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-        text: 'text-rose-400',
-        dot: 'bg-rose-500',
+        bg: 'trackora-tone-danger',
+        text: 'text-[var(--m3-tone-danger-text)]',
+        dot: 'bg-rose-600 dark:bg-rose-400',
       };
     case 'retired':
       return {
         label: 'Disposed / Retired',
-        bg: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
-        text: 'text-slate-400',
+        bg: 'trackora-tone-neutral',
+        text: 'text-[var(--m3-tone-neutral-text)]',
         dot: 'bg-slate-500',
       };
   }

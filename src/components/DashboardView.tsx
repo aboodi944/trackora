@@ -1,16 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
-  Laptop,
-  Plus,
   ScanBarcode,
-  ClipboardCheck,
+  Plus,
+  AlertCircle,
   ChevronRight,
-  AlertTriangle,
-  Layers,
-  Sparkles,
-  Cloud,
+  ChevronDown,
+  Laptop,
+  Server,
+  Router,
+  Monitor,
+  Smartphone,
+  HardDrive,
+  BarChart3,
 } from 'lucide-react';
-import { ITAsset, SoftwareLicense, PricingTier } from '../types/asset';
+import { ITAsset, SoftwareLicense, AssetCategory } from '../types/asset';
 import {
   calculateDepreciation,
   formatCurrency,
@@ -19,355 +22,344 @@ import {
 } from '../utils/assetCalculations';
 import { DashboardWidget } from './DashboardWidget';
 import { useLanguage } from '../i18n/LanguageContext';
+import { triggerNativeHaptic } from '../utils/nativeAndroid';
 
 interface DashboardViewProps {
   assets: ITAsset[];
   licenses: SoftwareLicense[];
-  activeTier: PricingTier;
   onOpenScanner: () => void;
-  onOpenAudit: () => void;
   onOpenAddModal: () => void;
   onSelectAsset: (asset: ITAsset) => void;
-  onOpenLicenses: () => void;
-  onOpenMonetization: () => void;
-  onOpenDrive?: () => void;
+  onViewAllAssets: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   assets,
   licenses,
   onOpenScanner,
-  onOpenAudit,
   onOpenAddModal,
   onSelectAsset,
-  onOpenLicenses,
-  onOpenMonetization,
-  onOpenDrive,
+  onViewAllAssets,
 }) => {
   const { t, isRtl } = useLanguage();
+  const [metricsExpanded, setMetricsExpanded] = useState(false);
 
-  // Financial summaries
-  const totalOriginalCost = assets.reduce((sum, a) => sum + a.purchaseCost, 0);
-  const currentTotalBookValue = assets.reduce(
-    (sum, a) => sum + calculateDepreciation(a).currentBookValue,
-    0
-  );
+  const totalOriginalCost = assets.reduce((sum, a) => sum + (a.purchaseCost || 0), 0);
+  const totalBookValue = assets.reduce((sum, a) => sum + calculateDepreciation(a).currentBookValue, 0);
+  const totalDepreciated = Math.max(0, totalOriginalCost - totalBookValue);
 
   const inUseCount = assets.filter((a) => a.status === 'in_use').length;
   const availableCount = assets.filter((a) => a.status === 'available').length;
   const maintenanceCount = assets.filter((a) => a.status === 'maintenance').length;
+  const utilizationRate = assets.length > 0 ? Math.round((inUseCount / assets.length) * 100) : 0;
 
-  // Alerts (only for assets with a valid warranty date)
   const expiringWarranties = assets.filter((a) => {
-    if (!a.warrantyExpires || Number.isNaN(new Date(a.warrantyExpires).getTime())) {
-      return false;
-    }
-    const w = getDaysUntilWarranty(a.warrantyExpires);
-    return w.isNear || w.isExpired;
+    if (!a.warrantyExpires || !a.warrantyExpires.trim()) return false;
+    const { days, isNear, isExpired } = getDaysUntilWarranty(a.warrantyExpires);
+    return isNear || (isExpired && days > -365);
   });
+
+  const recentAssets = assets.slice(0, 4);
+
+  const renderCategoryIcon = (category: AssetCategory) => {
+    switch (category) {
+      case 'laptop':
+        return <Laptop className="w-5 h-5" aria-hidden="true" />;
+      case 'server':
+        return <Server className="w-5 h-5" aria-hidden="true" />;
+      case 'network':
+        return <Router className="w-5 h-5" aria-hidden="true" />;
+      case 'monitor':
+        return <Monitor className="w-5 h-5" aria-hidden="true" />;
+      case 'mobile':
+        return <Smartphone className="w-5 h-5" aria-hidden="true" />;
+      default:
+        return <HardDrive className="w-5 h-5" aria-hidden="true" />;
+    }
+  };
 
   return (
     <div
-      className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-4 text-xs font-sans pb-24 md:pb-6"
+      className="flex-1 overflow-y-auto px-4 py-4 pb-6 space-y-5"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      {/* Material 3 High-Level Financial Asset Valuation Card */}
-      <div className="bg-[#171a22] p-4 sm:p-5 rounded-[28px] border border-white/[0.08] shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-44 h-44 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="mx-auto max-w-4xl space-y-5">
+        {/* Hero Portfolio Card — Google Home / Wallet calm tonal surface */}
+        <section
+          aria-labelledby="home-fleet-summary-heading"
+          className="trackora-card rounded-[28px] p-5 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <span
+                id="home-fleet-summary-heading"
+                className="text-xs font-medium text-[var(--m3-on-surface-variant)] block"
+              >
+                {t('activeAssets')}
+              </span>
+              <div className="text-4xl font-bold tracking-tight text-[var(--m3-on-surface)] tabular-nums mt-1">
+                {assets.length}
+              </div>
+            </div>
 
-        <div className="flex items-center justify-between mb-3.5 gap-2">
-          <div className="text-start">
-            <span className="text-[11px] text-slate-400 font-medium block">
-              {t('fleetValuationTitle')}
-            </span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-slate-100 font-mono tracking-tight mt-1">
-              {formatCurrency(currentTotalBookValue)}
+            <div className="text-end shrink-0">
+              <span className="text-xs font-medium text-[var(--m3-on-surface-variant)] block">
+                {t('fleetValueLabel')}
+              </span>
+              <div className="text-xl font-semibold text-[var(--m3-primary)] tabular-nums mt-1">
+                {formatCurrency(totalBookValue)}
+              </div>
             </div>
           </div>
 
-          <div className="text-end shrink-0">
-            <span className="text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-full font-bold">
-              {assets.length} {t('activeAssets')}
-            </span>
-            <div className="text-[11px] text-slate-400 font-mono mt-1.5">
-              {t('origCost')}: {formatCurrency(totalOriginalCost)}
-            </div>
-          </div>
-        </div>
-
-        {/* 3 Material 3 Metric Sub-tiles */}
-        <div className="grid grid-cols-3 gap-2 pt-3 border-t border-white/[0.06]">
-          <div className="trackora-stat-tile p-2.5 rounded-2xl border border-white/[0.05]">
-            <span className="text-[10px] text-slate-400 block truncate">
-              {t('deployedInUse')}
-            </span>
-            <span className="text-base font-bold text-emerald-400 font-mono">
-              {inUseCount}
-            </span>
-          </div>
-          <div className="trackora-stat-tile p-2.5 rounded-2xl border border-white/[0.05]">
-            <span className="text-[10px] text-slate-400 block truncate">
-              {t('inStockReady')}
-            </span>
-            <span className="text-base font-bold text-blue-400 font-mono">
-              {availableCount}
-            </span>
-          </div>
-          <div className="trackora-stat-tile p-2.5 rounded-2xl border border-white/[0.05]">
-            <span className="text-[10px] text-slate-400 block truncate">
-              {t('repairBench')}
-            </span>
-            <span className="text-base font-bold text-amber-400 font-mono">
-              {maintenanceCount}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Visual Recharts Asset Status Distribution Widget */}
-      <DashboardWidget assets={assets} />
-
-      {/* Android Material 3 Quick Action Cards */}
-      <div>
-        <span className="text-[11px] uppercase font-bold tracking-wider text-slate-400 block mb-2 px-1">
-          {t('quickWorkflowsTitle')}
-        </span>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <button
-            type="button"
-            onClick={onOpenScanner}
-            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-blue-500/40 text-start transition-all active:scale-95 group shadow-sm"
-          >
-            <div className="w-9 h-9 rounded-[14px] bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
-              <ScanBarcode className="w-5 h-5" />
-            </div>
-            <span className="font-bold text-slate-100 text-xs block">
-              {t('scanBarcode')}
-            </span>
-            <span className="text-[10px] text-slate-400 truncate block mt-0.5">
-              {t('cameraInstantAudit')}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAudit}
-            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-emerald-500/40 text-start transition-all active:scale-95 group shadow-sm"
-          >
-            <div className="w-9 h-9 rounded-[14px] bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
-              <ClipboardCheck className="w-5 h-5" />
-            </div>
-            <span className="font-bold text-slate-100 text-xs block">
-              {t('tabAudit')}
-            </span>
-            <span className="text-[10px] text-slate-400 truncate block mt-0.5">
-              {t('verifyWarehouseRack')}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAddModal}
-            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-slate-600 text-start transition-all active:scale-95 group shadow-sm"
-          >
-            <div className="w-9 h-9 rounded-[14px] bg-white/[0.07] text-slate-200 border border-white/10 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
-              <Plus className="w-5 h-5" />
-            </div>
-            <span className="font-bold text-slate-100 text-xs block">
-              {t('addAsset')}
-            </span>
-            <span className="text-[10px] text-slate-400 truncate block mt-0.5">
-              {t('tagOnboardDevice')}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenMonetization}
-            className="p-3.5 rounded-2xl bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-amber-500/40 text-start transition-all active:scale-95 group shadow-sm"
-          >
-            <div className="w-9 h-9 rounded-[14px] bg-amber-600/20 text-amber-400 border border-amber-500/30 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <span className="font-bold text-amber-300 text-xs block">
-              {t('tabPlans')}
-            </span>
-            <span className="text-[10px] text-amber-400/80 truncate block mt-0.5">
-              {t('saasRoiPitchTool')}
-            </span>
-          </button>
-        </div>
-
-        {/* Cloud Sync / Backup Shortcut */}
-        {onOpenDrive && (
-          <div className="mt-2.5">
-            <button
-              type="button"
-              onClick={onOpenDrive}
-              className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-sky-950/40 to-[#171a22] hover:from-sky-900/40 hover:to-[#1e222d] border border-sky-500/25 hover:border-sky-400/50 flex items-center justify-between text-start transition-all active:scale-[0.98] shadow-sm group"
+          {/* Compact 3-up Status Summary */}
+          <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[var(--m3-outline-variant)]">
+            <div
+              className="rounded-2xl bg-[var(--m3-surface-container)] px-2.5 py-2.5 min-w-0"
+              aria-label={`${t('statusInUse')}: ${inUseCount}`}
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-sky-500/20 text-sky-400 border border-sky-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Cloud className="w-5 h-5" />
+              <div className="flex items-start gap-1.5 text-xs font-medium text-[var(--m3-on-surface-variant)]">
+                <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0 mt-1" aria-hidden="true" />
+                <span className="leading-tight break-words min-w-0">{t('statusInUseShort')}</span>
+              </div>
+              <div className="text-lg font-semibold text-[var(--m3-on-surface)] tabular-nums mt-0.5">
+                {inUseCount}
+              </div>
+            </div>
+
+            <div
+              className="rounded-2xl bg-[var(--m3-surface-container)] px-2.5 py-2.5 min-w-0"
+              aria-label={`${t('statusAvailable')}: ${availableCount}`}
+            >
+              <div className="flex items-start gap-1.5 text-xs font-medium text-[var(--m3-on-surface-variant)]">
+                <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0 mt-1" aria-hidden="true" />
+                <span className="leading-tight break-words min-w-0">{t('statusAvailableShort')}</span>
+              </div>
+              <div className="text-lg font-semibold text-[var(--m3-on-surface)] tabular-nums mt-0.5">
+                {availableCount}
+              </div>
+            </div>
+
+            <div
+              className="rounded-2xl bg-[var(--m3-surface-container)] px-2.5 py-2.5 min-w-0"
+              aria-label={`${t('statusMaintenance')}: ${maintenanceCount}`}
+            >
+              <div className="flex items-start gap-1.5 text-xs font-medium text-[var(--m3-on-surface-variant)]">
+                <span className="w-2 h-2 rounded-full bg-amber-600 dark:bg-amber-400 shrink-0 mt-1" aria-hidden="true" />
+                <span className="leading-tight break-words min-w-0">{t('statusMaintenanceShort')}</span>
+              </div>
+              <div className="text-lg font-semibold text-[var(--m3-on-surface)] tabular-nums mt-0.5">
+                {maintenanceCount}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Contextual Actions Row (Scan + Add) */}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              void triggerNativeHaptic('tap');
+              onOpenScanner();
+            }}
+            className="trackora-btn-primary rounded-full px-4 py-3 text-sm font-semibold flex items-center justify-center gap-2"
+          >
+            <ScanBarcode className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('scanBarcode')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              void triggerNativeHaptic('tap');
+              onOpenAddModal();
+            }}
+            className="trackora-btn-tonal rounded-full px-4 py-3 text-sm font-semibold flex items-center justify-center gap-2"
+          >
+            <Plus className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('addAsset')}</span>
+          </button>
+        </div>
+
+        {/* Warranty Attention Notice (Only shown when real assets need attention) */}
+        {expiringWarranties.length > 0 && (
+          <section
+            aria-label={t('warrantyAlertTitle')}
+            className="rounded-3xl trackora-tone-amber border border-[var(--m3-outline-variant)] p-4 space-y-2.5"
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                {t('warrantyAlertTitle')} ({expiringWarranties.length})
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              {expiringWarranties.slice(0, 3).map((asset) => {
+                const { days, isExpired } = getDaysUntilWarranty(asset.warrantyExpires);
+                return (
+                  <button
+                    key={asset.id}
+                    type="button"
+                    onClick={() => onSelectAsset(asset)}
+                    className="w-full min-h-[48px] px-3 py-2 rounded-2xl bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] flex items-center justify-between gap-2 text-start hover:bg-[var(--m3-surface-container-high)] transition-colors"
+                  >
+                    <span className="text-xs font-medium truncate">
+                      {asset.tag} · {asset.manufacturer} {asset.model}
+                    </span>
+                    <span className="text-xs font-semibold shrink-0 tabular-nums">
+                      {isExpired ? t('expired') : `${days} ${t('daysLeft')}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Recent Assets — Google Drive List Style */}
+        <section aria-labelledby="recent-assets-heading" className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2
+              id="recent-assets-heading"
+              className="text-sm font-semibold text-[var(--m3-on-surface)]"
+            >
+              {t('recentAssets')}
+            </h2>
+            {assets.length > 0 && (
+              <button
+                type="button"
+                onClick={onViewAllAssets}
+                className="min-h-[48px] px-2 text-xs font-semibold text-[var(--m3-primary)] hover:underline flex items-center gap-1"
+              >
+                <span>{t('viewAll')}</span>
+                <ChevronRight className={`w-4 h-4 ${isRtl ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {recentAssets.length === 0 ? (
+            <div className="trackora-card rounded-3xl p-6 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center mx-auto">
+                <Laptop className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div className="space-y-1 max-w-xs mx-auto">
+                <h3 className="text-base font-semibold text-[var(--m3-on-surface)]">
+                  {t('noAssetsTitle')}
+                </h3>
+                <p className="text-xs text-[var(--m3-on-surface-variant)] leading-relaxed">
+                  {t('noAssetsSubtitle')}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
+              {recentAssets.map((asset) => {
+                const dep = calculateDepreciation(asset);
+                const statusInfo = getStatusDetails(asset.status);
+                return (
+                  <button
+                    key={asset.id}
+                    type="button"
+                    onClick={() => onSelectAsset(asset)}
+                    className="w-full min-h-[68px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
+                  >
+                    <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
+                      {renderCategoryIcon(asset.category)}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold text-[var(--m3-on-surface)] truncate">
+                        {asset.manufacturer} {asset.model}
+                      </div>
+                      <div className="text-xs text-[var(--m3-on-surface-variant)] flex items-center gap-1.5 mt-0.5 truncate">
+                        <span className="font-mono font-medium text-[var(--m3-primary)]">{asset.tag}</span>
+                        <span>·</span>
+                        <span className="truncate">{asset.assignedUser || asset.location || t('unassigned')}</span>
+                        <span>·</span>
+                        <span className={`font-medium ${statusInfo.text}`}>{statusInfo.label}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums">
+                        {formatCurrency(dep.currentBookValue)}
+                      </span>
+                      <ChevronRight
+                        className={`w-4 h-4 text-[var(--m3-on-surface-subtle)] ${isRtl ? 'rotate-180' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Collapsible Advanced Metrics (Collapsed by default for a calm Home screen) */}
+        <section className="trackora-card rounded-3xl overflow-hidden">
+          <button
+            type="button"
+            aria-expanded={metricsExpanded}
+            aria-controls="home-advanced-metrics"
+            onClick={() => {
+              void triggerNativeHaptic('tap');
+              setMetricsExpanded((prev) => !prev);
+            }}
+            className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
+                <BarChart3 className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
+                  {metricsExpanded ? t('lessMetrics') : t('moreMetrics')}
                 </div>
-                <div className="min-w-0">
-                  <span className="font-bold text-slate-100 text-xs block truncate">
-                    {t('googleDriveSync')}
+                <div className="text-xs text-[var(--m3-on-surface-variant)] truncate tabular-nums">
+                  {t('utilizationRate')} {utilizationRate}% · {licenses.length} {t('tabLicenses')}
+                </div>
+              </div>
+            </div>
+
+            <ChevronDown
+              className={`w-5 h-5 text-[var(--m3-on-surface-variant)] shrink-0 transition-transform ${
+                metricsExpanded ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {metricsExpanded && (
+            <div
+              id="home-advanced-metrics"
+              className="p-4 pt-3 border-t border-[var(--m3-outline-variant)] space-y-4"
+            >
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-2xl bg-[var(--m3-surface-container)] p-3">
+                  <span className="text-[var(--m3-on-surface-variant)] block">
+                    {t('purchaseCost')}
                   </span>
-                  <span className="text-[10px] text-sky-300/80 block truncate">
-                    {t('googleDriveDesc')}
+                  <span className="text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums mt-0.5 block">
+                    {formatCurrency(totalOriginalCost)}
+                  </span>
+                </div>
+                <div className="rounded-2xl bg-[var(--m3-surface-container)] p-3">
+                  <span className="text-[var(--m3-on-surface-variant)] block">
+                    {t('depreciation')}
+                  </span>
+                  <span className="text-sm font-semibold text-[var(--m3-tone-danger-text)] tabular-nums mt-0.5 block">
+                    -{formatCurrency(totalDepreciated)}
                   </span>
                 </div>
               </div>
-              <ChevronRight className={`w-4 h-4 text-sky-400 shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
-            </button>
-          </div>
-        )}
-      </div>
 
-      {/* Actionable Alerts (Expiring Warranties) */}
-      {expiringWarranties.length > 0 && (
-        <div className="bg-[#1f1a14] border border-amber-500/30 rounded-[24px] p-4 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-amber-300 font-bold text-xs">
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>{t('warrantyAlertTitle')} ({expiringWarranties.length})</span>
+              <DashboardWidget assets={assets} />
             </div>
-          </div>
-
-          <div className="space-y-1.5">
-            {expiringWarranties.slice(0, 2).map((a) => {
-              const w = getDaysUntilWarranty(a.warrantyExpires);
-              return (
-                <div
-                  key={a.id}
-                  onClick={() => onSelectAsset(a)}
-                  className="bg-[#14120e] p-2.5 rounded-xl border border-amber-500/20 flex items-center justify-between gap-2 cursor-pointer hover:border-amber-400/40 transition-colors"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-xs font-bold text-blue-400">{a.tag}</span>
-                      <span className="text-slate-200 font-medium truncate">{a.model}</span>
-                    </div>
-                    <span className="text-[10px] text-slate-400 block mt-0.5">
-                      {a.warrantyExpires} ({w.isExpired ? t('expired') : `${w.days} ${t('daysLeft')}`})
-                    </span>
-                  </div>
-                  <ChevronRight className={`w-4 h-4 text-slate-500 shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Software Licenses Summary Card */}
-      <div
-        onClick={onOpenLicenses}
-        className="bg-[#171a22] border border-white/[0.08] hover:border-purple-500/40 p-4 rounded-[24px] transition-all cursor-pointer flex items-center justify-between gap-3 shadow-sm"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div className="min-w-0 text-start">
-            <div className="font-bold text-slate-100 text-xs">
-              {t('softwareLicensesTitle')}
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-              {licenses.length} {t('tabLicenses')}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-1 text-blue-400 font-semibold text-xs shrink-0">
-          <span>{t('manage')}</span>
-          <ChevronRight className={`w-4 h-4 ${isRtl ? 'rotate-180' : ''}`} />
-        </div>
-      </div>
-
-      {/* Featured Fleet Items or Empty State */}
-      <div>
-        <div className="flex items-center justify-between mb-2 px-1">
-          <span className="text-[11px] uppercase font-bold tracking-wider text-slate-400">
-            {t('featuredFleetTitle')}
-          </span>
-          {assets.length > 0 && (
-            <span className="text-[11px] text-slate-500">
-              {t('tapForDossier')}
-            </span>
           )}
-        </div>
-
-        {assets.length > 0 ? (
-          <div className="space-y-2">
-            {assets.slice(0, 4).map((asset) => {
-              const statusInfo = getStatusDetails(asset.status);
-              const dep = calculateDepreciation(asset);
-              return (
-                <div
-                  key={asset.id}
-                  onClick={() => onSelectAsset(asset)}
-                  className="bg-[#171a22] hover:bg-[#1e222d] border border-white/[0.07] hover:border-white/15 p-3 sm:p-3.5 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 active:scale-[0.99] shadow-sm"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-2xl bg-[#101217] border border-white/[0.08] flex items-center justify-center text-slate-300 shrink-0">
-                      <Laptop className="w-4 h-4 text-blue-400" />
-                    </div>
-                    <div className="min-w-0 text-start">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-mono text-xs font-bold text-blue-400">{asset.tag}</span>
-                        <span className={`text-[9px] px-2 py-0.5 rounded-full font-semibold border ${statusInfo.bg}`}>
-                          {statusInfo.label}
-                        </span>
-                      </div>
-                      <div className="text-slate-100 font-semibold truncate text-xs mt-1">
-                        {asset.manufacturer} {asset.model}
-                      </div>
-                      <div className="text-[10px] text-slate-400 truncate mt-0.5">
-                        {asset.assignedUser || asset.location || '—'}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="text-end shrink-0">
-                    <div className="font-mono font-bold text-xs text-slate-100">
-                      {formatCurrency(dep.currentBookValue)}
-                    </div>
-                    <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                      {t('bookValue')}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="text-center py-8 bg-[#171a22] rounded-[24px] border border-dashed border-white/10 p-5 space-y-2.5">
-            <Laptop className="w-7 h-7 text-slate-400 mx-auto" />
-            <div className="text-slate-100 font-semibold text-xs">
-              {t('noAssetsTitle')}
-            </div>
-            <p className="text-[11px] text-slate-400 max-w-xs mx-auto leading-relaxed">
-              {t('noAssetsSubtitle')}
-            </p>
-            <div className="pt-1 flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={onOpenAddModal}
-                className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold"
-              >
-                {t('addAsset')}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenScanner}
-                className="px-4 py-2 rounded-full trackora-option-btn text-xs font-semibold"
-              >
-                {t('scanBarcode')}
-              </button>
-            </div>
-          </div>
-        )}
+        </section>
       </div>
     </div>
   );

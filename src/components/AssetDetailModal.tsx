@@ -50,7 +50,6 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
   const { t, isRtl } = useLanguage();
   const [activeTab, setActiveTab] = useState<'overview' | 'specs' | 'custody' | 'maintenance'>('overview');
 
-  // Maintenance entry form state
   const [showMntForm, setShowMntForm] = useState(false);
   const [mntIssue, setMntIssue] = useState('');
   const [mntCost, setMntCost] = useState('0');
@@ -90,266 +89,232 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-xl"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[var(--m3-scrim)] pt-safe"
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"
       aria-labelledby="asset-detail-title"
     >
-      <div className="w-full max-w-2xl trackora-modal-shell rounded-[32px] border flex flex-col max-h-[94vh] overflow-hidden shadow-2xl">
-        {/* Header */}
-        <div className="p-4 sm:p-5 trackora-modal-bar border-b flex items-start justify-between gap-3 shrink-0">
+      <div className="w-full max-w-2xl trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[94dvh] overflow-hidden shadow-xl">
+        {/* Google Wallet Pass-Style Header */}
+        <div className="p-4 sm:p-5 trackora-modal-bar border-b flex items-start justify-between gap-2 shrink-0">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-12 h-12 rounded-2xl bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-blue-500 shrink-0 mt-0.5">
-              <Tag className="w-6 h-6" />
+            <div className="w-11 h-11 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center shrink-0 mt-0.5">
+              <Tag className="w-5 h-5" aria-hidden="true" />
             </div>
+
             <div className="min-w-0 text-start">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-xs font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/25">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-mono text-xs font-bold trackora-tone-cobalt px-2 py-0.5 rounded-lg select-text">
                   {asset.tag}
                 </span>
-                <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold border ${statusInfo.bg}`}>
+                <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${statusInfo.bg}`}>
                   {statusInfo.label}
                 </span>
                 {asset.conflictCopyOf && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold border bg-amber-500/15 text-amber-400 border-amber-500/30 inline-flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3" />
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full font-semibold trackora-tone-amber inline-flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" aria-hidden="true" />
                     <span>{t('conflictCopyBadge')}</span>
                   </span>
                 )}
-                {asset.serialNumber && (
-                  <span className="text-[11px] trackora-modal-muted font-mono">
-                    SN: {asset.serialNumber}
-                  </span>
-                )}
               </div>
-              <h2 id="asset-detail-title" className="text-base sm:text-lg font-bold trackora-modal-title truncate mt-1">
+
+              <h2
+                id="asset-detail-title"
+                className="text-lg font-bold trackora-modal-title truncate mt-1 select-text"
+              >
                 {asset.manufacturer} {asset.model}
               </h2>
+
               <div className="flex items-center gap-2 text-xs trackora-modal-muted mt-0.5 flex-wrap">
+                {asset.serialNumber && (
+                  <span className="font-mono select-text">SN: {asset.serialNumber}</span>
+                )}
                 {asset.location && (
-                  <>
-                    <span className="flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 opacity-75 shrink-0" />
-                      <span>{asset.location}</span>
-                    </span>
-                    <span>·</span>
-                  </>
+                  <span className="inline-flex items-center gap-1 select-text">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{asset.location}</span>
+                  </span>
                 )}
                 <span className="capitalize">{asset.category}</span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center shrink-0 -me-1">
             <button
               type="button"
               onClick={() => onPrintLabel(asset)}
-              className="w-9 h-9 rounded-xl trackora-option-btn flex items-center justify-center"
+              className="trackora-header-button"
               title={t('printSticker')}
               aria-label={t('printSticker')}
             >
-              <Printer className="w-4 h-4" />
+              <Printer className="w-5 h-5" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => onEdit(asset)}
-              className="w-9 h-9 rounded-xl trackora-option-btn flex items-center justify-center"
+              className="trackora-header-button"
               title={t('edit')}
               aria-label={t('edit')}
             >
-              <Edit3 className="w-4 h-4" />
+              <Edit3 className="w-5 h-5" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="w-9 h-9 rounded-xl trackora-option-btn flex items-center justify-center"
+              className="trackora-header-button"
               title={t('close')}
               aria-label={t('close')}
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* Tab Strip */}
+        {/* Section Tabs */}
         <div
           role="tablist"
-          className="flex items-center gap-1.5 px-4 py-2.5 trackora-modal-card border-b text-xs overflow-x-auto shrink-0"
+          className="flex items-center gap-1.5 px-4 py-2.5 bg-[var(--m3-surface)] border-b border-[var(--m3-outline-variant)] text-xs overflow-x-auto no-scrollbar shrink-0"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'overview'}
-            onClick={() => setActiveTab('overview')}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors whitespace-nowrap ${
-              activeTab === 'overview'
-                ? 'bg-blue-600 text-white'
-                : 'trackora-option-btn'
-            }`}
-          >
-            {t('overviewAndValuation')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'specs'}
-            onClick={() => setActiveTab('specs')}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors whitespace-nowrap ${
-              activeTab === 'specs'
-                ? 'bg-blue-600 text-white'
-                : 'trackora-option-btn'
-            }`}
-          >
-            {t('hardwareSpecs')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'custody'}
-            onClick={() => setActiveTab('custody')}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors whitespace-nowrap ${
-              activeTab === 'custody'
-                ? 'bg-blue-600 text-white'
-                : 'trackora-option-btn'
-            }`}
-          >
-            {t('custodyHandover')} ({asset.custodyHistory.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'maintenance'}
-            onClick={() => setActiveTab('maintenance')}
-            className={`px-3 py-1.5 rounded-lg font-semibold transition-colors whitespace-nowrap ${
-              activeTab === 'maintenance'
-                ? 'bg-blue-600 text-white'
-                : 'trackora-option-btn'
-            }`}
-          >
-            {t('repairsAndRma')} ({asset.maintenanceHistory.length})
-          </button>
+          {(
+            [
+              { id: 'overview', label: t('overviewAndValuation') },
+              { id: 'specs', label: t('hardwareSpecs') },
+              { id: 'custody', label: `${t('custodyHandover')} (${asset.custodyHistory.length})` },
+              { id: 'maintenance', label: `${t('repairsAndRma')} (${asset.maintenanceHistory.length})` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`min-h-[40px] px-3.5 py-1.5 rounded-full font-medium transition-colors whitespace-nowrap shrink-0 ${
+                activeTab === tab.id
+                  ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                  : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        {/* Tab Body */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs flex-1 text-start">
+        {/* Scrollable Content */}
+        <div className="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-4 text-xs flex-1 min-h-0 text-start">
           {activeTab === 'overview' && (
             <div className="space-y-4">
-              {/* Financial Depreciation Card */}
-              <div className="trackora-modal-card p-4 rounded-2xl space-y-3">
+              {/* Valuation Card */}
+              <div className="trackora-modal-card p-4 rounded-3xl space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="font-bold trackora-modal-title text-xs flex items-center gap-1.5">
-                    <DollarSign className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span className="font-semibold trackora-modal-title text-sm flex items-center gap-1.5">
+                    <DollarSign className="w-4 h-4 text-[var(--m3-primary)] shrink-0" aria-hidden="true" />
                     <span>{t('depreciationLedger')}</span>
                   </span>
-                  <span className="text-[11px] font-mono trackora-modal-muted">
+                  <span className="text-xs tabular-nums trackora-modal-muted">
                     {dep.elapsedMonths} / {asset.lifespanMonths} {t('monthsAmortized')}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center pt-1">
-                  <div className="trackora-modal-card-alt p-2.5 rounded-xl">
-                    <span className="text-[10px] trackora-modal-muted block">{t('purchaseCost')}</span>
-                    <span className="text-sm font-bold trackora-modal-title font-mono">
+                  <div className="trackora-modal-card-alt p-3 rounded-2xl">
+                    <span className="text-[11px] trackora-modal-muted block">{t('purchaseCost')}</span>
+                    <span className="text-sm font-semibold trackora-modal-title tabular-nums mt-0.5 block">
                       {formatCurrency(asset.purchaseCost)}
                     </span>
                   </div>
-                  <div className="trackora-modal-card-alt p-2.5 rounded-xl">
-                    <span className="text-[10px] trackora-modal-muted block">{t('depreciation')}</span>
-                    <span className="text-sm font-bold text-rose-400 font-mono">
+                  <div className="trackora-modal-card-alt p-3 rounded-2xl">
+                    <span className="text-[11px] trackora-modal-muted block">{t('depreciation')}</span>
+                    <span className="text-sm font-semibold text-[var(--m3-tone-danger-text)] tabular-nums mt-0.5 block">
                       -{formatCurrency(dep.accumulatedDepreciation)}
                     </span>
                   </div>
-                  <div className="trackora-modal-card-alt p-2.5 rounded-xl">
-                    <span className="text-[10px] trackora-modal-muted block">{t('currentBookValue')}</span>
-                    <span className="text-sm font-bold text-emerald-400 font-mono">
+                  <div className="trackora-modal-card-alt p-3 rounded-2xl">
+                    <span className="text-[11px] trackora-modal-muted block">{t('currentBookValue')}</span>
+                    <span className="text-sm font-semibold text-[var(--m3-tone-success-text)] tabular-nums mt-0.5 block">
                       {formatCurrency(dep.currentBookValue)}
                     </span>
                   </div>
                 </div>
 
-                {/* Progress bar */}
                 <div>
-                  <div className="flex justify-between text-[11px] trackora-modal-muted mb-1">
+                  <div className="flex justify-between text-xs trackora-modal-muted mb-1.5">
                     <span>{t('depreciationLifespan')}</span>
-                    <span className="font-mono">{dep.percentDepreciated}% {t('amortizedLabel')}</span>
+                    <span className="tabular-nums font-medium">
+                      {dep.percentDepreciated}% {t('amortizedLabel')}
+                    </span>
                   </div>
-                  <div className="w-full h-2 trackora-modal-card-alt rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-[var(--m3-surface-container-high)] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500"
+                      className="h-full bg-[#0B57D0] dark:bg-[#A8C7FA] rounded-full transition-all"
                       style={{ width: `${dep.percentDepreciated}%` }}
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Assignment & Warranty Grid */}
+              {/* Assignment & Warranty Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Assignment Info */}
-                <div className="trackora-modal-card p-3.5 rounded-2xl space-y-2">
-                  <span className="font-bold trackora-modal-title text-xs flex items-center gap-1.5">
-                    <User className="w-4 h-4 text-blue-500 shrink-0" />
+                <div className="trackora-modal-card p-4 rounded-3xl space-y-2">
+                  <span className="font-semibold trackora-modal-title text-sm flex items-center gap-1.5">
+                    <User className="w-4 h-4 text-[var(--m3-primary)] shrink-0" aria-hidden="true" />
                     <span>{t('currentCustody')}</span>
                   </span>
                   {asset.assignedUser ? (
-                    <div>
-                      <div className="text-sm font-semibold trackora-modal-title">
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-semibold trackora-modal-title select-text">
                         {asset.assignedUser}
                       </div>
                       {asset.assignedEmail && (
-                        <div className="text-[11px] trackora-modal-muted font-mono">
+                        <div className="text-xs trackora-modal-muted font-mono select-text break-all">
                           {asset.assignedEmail}
                         </div>
                       )}
-                      <div className="text-[11px] text-blue-400 font-medium mt-1">
+                      <div className="text-xs text-[var(--m3-primary)] font-medium pt-1">
                         {t('department')}: {asset.department || t('unassigned')}
                       </div>
                     </div>
                   ) : (
-                    <div className="trackora-modal-muted text-xs py-1">
-                      {t('inStorageStock')}
-                    </div>
+                    <div className="trackora-modal-muted text-xs py-1">{t('inStorageStock')}</div>
                   )}
                 </div>
 
-                {/* Warranty Info */}
-                <div className="trackora-modal-card p-3.5 rounded-2xl space-y-2">
-                  <span className="font-bold trackora-modal-title text-xs flex items-center gap-1.5">
-                    <Shield className="w-4 h-4 text-amber-500 shrink-0" />
+                <div className="trackora-modal-card p-4 rounded-3xl space-y-2">
+                  <span className="font-semibold trackora-modal-title text-sm flex items-center gap-1.5">
+                    <Shield className="w-4 h-4 text-[var(--m3-tone-amber-text)] shrink-0" aria-hidden="true" />
                     <span>{t('warrantyAndSupport')}</span>
                   </span>
                   {warranty ? (
                     <div>
-                      <div className="text-xs trackora-modal-title font-medium font-mono">
+                      <div className="text-xs trackora-modal-title font-medium tabular-nums select-text">
                         {t('expiresLabel')}: {asset.warrantyExpires}
                       </div>
-                      <div className="mt-1.5">
+                      <div className="mt-2">
                         {warranty.isExpired ? (
-                          <span className="inline-block text-[11px] font-semibold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/25">
+                          <span className="inline-block text-xs font-semibold trackora-tone-danger px-2.5 py-1 rounded-full">
                             {t('expired')} ({Math.abs(warranty.days)} {t('warrantyExpiredDaysAgo')})
                           </span>
                         ) : (
-                          <span className="inline-block text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
+                          <span className="inline-block text-xs font-semibold trackora-tone-success px-2.5 py-1 rounded-full">
                             {t('activeWarrantyRemaining')} ({warranty.days} {t('daysRemaining')})
                           </span>
                         )}
                       </div>
                     </div>
                   ) : (
-                    <div className="trackora-modal-muted text-xs py-1">
-                      {t('noWarrantyDate')}
-                    </div>
+                    <div className="trackora-modal-muted text-xs py-1">{t('noWarrantyDate')}</div>
                   )}
                 </div>
               </div>
 
-              {/* Notes */}
               {asset.notes && (
-                <div className="trackora-modal-card p-3.5 rounded-2xl">
-                  <span className="text-[10px] uppercase font-bold trackora-modal-muted block mb-1">
+                <div className="trackora-modal-card p-4 rounded-3xl space-y-1.5">
+                  <span className="text-xs font-semibold trackora-modal-muted block">
                     {t('technicianNotes')}
                   </span>
-                  <p className="text-xs trackora-modal-title whitespace-pre-wrap leading-relaxed">
+                  <p className="text-sm trackora-modal-title whitespace-pre-wrap leading-relaxed select-text">
                     {asset.notes}
                   </p>
                 </div>
@@ -358,96 +323,90 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
           )}
 
           {activeTab === 'specs' && (
-            <div className="trackora-modal-card p-4 rounded-2xl space-y-3">
-              <span className="font-bold trackora-modal-title text-xs flex items-center gap-1.5">
-                <Cpu className="w-4 h-4 text-blue-500 shrink-0" />
+            <div className="trackora-modal-card p-4 rounded-3xl space-y-3">
+              <span className="font-semibold trackora-modal-title text-sm flex items-center gap-1.5">
+                <Cpu className="w-4 h-4 text-[var(--m3-primary)] shrink-0" aria-hidden="true" />
                 <span>{t('technicalSpecs')}</span>
               </span>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="trackora-modal-card-alt p-2.5 rounded-xl">
-                  <span className="text-[10px] trackora-modal-muted block">{t('processorSoc')}</span>
-                  <span className="font-semibold trackora-modal-title">{asset.processor || '—'}</span>
-                </div>
-                <div className="trackora-modal-card-alt p-2.5 rounded-xl">
-                  <span className="text-[10px] trackora-modal-muted block">{t('memoryRam')}</span>
-                  <span className="font-semibold trackora-modal-title">{asset.ram || '—'}</span>
-                </div>
-                <div className="trackora-modal-card-alt p-2.5 rounded-xl">
-                  <span className="text-[10px] trackora-modal-muted block">{t('primaryStorage')}</span>
-                  <span className="font-semibold trackora-modal-title">{asset.storage || '—'}</span>
-                </div>
-                <div className="trackora-modal-card-alt p-2.5 rounded-xl">
-                  <span className="text-[10px] trackora-modal-muted block">{t('operatingSystem')}</span>
-                  <span className="font-semibold trackora-modal-title">{asset.operatingSystem || '—'}</span>
-                </div>
-                <div className="trackora-modal-card-alt p-2.5 rounded-xl">
-                  <span className="text-[10px] trackora-modal-muted block">{t('macAddress')}</span>
-                  <span className="font-mono trackora-modal-title">{asset.macAddress || '—'}</span>
-                </div>
-                <div className="trackora-modal-card-alt p-2.5 rounded-xl">
-                  <span className="text-[10px] trackora-modal-muted block">{t('networkIp')}</span>
-                  <span className="font-mono trackora-modal-title">{asset.ipAddress || 'DHCP'}</span>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                {[
+                  { label: t('processorSoc'), val: asset.processor || '—', mono: false },
+                  { label: t('memoryRam'), val: asset.ram || '—', mono: false },
+                  { label: t('primaryStorage'), val: asset.storage || '—', mono: false },
+                  { label: t('operatingSystem'), val: asset.operatingSystem || '—', mono: false },
+                  { label: t('macAddress'), val: asset.macAddress || '—', mono: true },
+                  { label: t('networkIp'), val: asset.ipAddress || 'DHCP', mono: true },
+                ].map((spec) => (
+                  <div key={spec.label} className="trackora-modal-card-alt p-3 rounded-2xl">
+                    <span className="text-[11px] trackora-modal-muted block">{spec.label}</span>
+                    <span
+                      className={`text-sm font-semibold trackora-modal-title select-text mt-0.5 block ${
+                        spec.mono ? 'font-mono' : ''
+                      }`}
+                    >
+                      {spec.val}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           )}
 
           {activeTab === 'custody' && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold trackora-modal-title text-xs">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="font-semibold trackora-modal-title text-sm">
                   {t('custodyHistoryTitle')}
                 </span>
-                <span className="text-[11px] trackora-modal-muted">
+                <span className="text-xs trackora-modal-muted tabular-nums">
                   {asset.custodyHistory.length} {t('signedTransfers')}
                 </span>
               </div>
 
               {asset.custodyHistory.length > 0 ? (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {asset.custodyHistory.map((rec) => (
-                    <div
-                      key={rec.id}
-                      className="trackora-modal-card p-3.5 rounded-2xl space-y-2.5"
-                    >
+                    <div key={rec.id} className="trackora-modal-card p-4 rounded-3xl space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="font-semibold trackora-modal-title text-xs">
+                          <div className="font-semibold trackora-modal-title text-sm select-text">
                             {rec.assignedTo} ({rec.department})
                           </div>
                           {rec.employeeEmail && (
-                            <div className="text-[11px] trackora-modal-muted font-mono truncate">
+                            <div className="text-xs trackora-modal-muted font-mono truncate select-text">
                               {rec.employeeEmail}
                             </div>
                           )}
                         </div>
-                        <span className="text-[10px] trackora-modal-card-alt px-2 py-0.5 rounded font-mono shrink-0">
+                        <span className="text-xs trackora-modal-card-alt px-2.5 py-1 rounded-full tabular-nums shrink-0">
                           {rec.assignedDate}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 text-[11px] trackora-modal-muted flex-wrap">
+                      <div className="flex items-center gap-2 text-xs trackora-modal-muted flex-wrap">
                         <span>{t('conditionAtHandover')}:</span>
-                        <span className="font-semibold text-blue-400">{rec.conditionAtHandover}</span>
+                        <span className="font-semibold text-[var(--m3-primary)]">
+                          {rec.conditionAtHandover}
+                        </span>
                       </div>
 
                       {rec.notes && (
-                        <p className="text-[11px] trackora-modal-muted leading-relaxed">
+                        <p className="text-xs trackora-modal-muted leading-relaxed select-text">
                           {rec.notes}
                         </p>
                       )}
 
                       {rec.signatureDataUrl && (
-                        <div className="trackora-modal-card-alt p-2.5 rounded-xl flex items-center justify-between gap-3">
-                          <span className="text-[10px] trackora-modal-muted flex items-center gap-1.5">
-                            <PenTool className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                        <div className="trackora-modal-card-alt p-3 rounded-2xl flex items-center justify-between gap-3">
+                          <span className="text-xs trackora-modal-muted flex items-center gap-1.5">
+                            <PenTool className="w-4 h-4 text-[var(--m3-primary)] shrink-0" aria-hidden="true" />
                             <span>{t('digitalSignatureCaptured')}</span>
                           </span>
                           <img
                             src={rec.signatureDataUrl}
                             alt={t('digitalSignatureCaptured')}
-                            className="h-9 max-w-[140px] object-contain trackora-signature-preview px-2 py-1 rounded-lg"
+                            className="h-10 max-w-[140px] object-contain trackora-signature-preview px-2 py-1 rounded-xl"
                           />
                         </div>
                       )}
@@ -455,7 +414,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-6 trackora-modal-muted trackora-modal-card rounded-2xl">
+                <div className="text-center py-8 trackora-modal-muted trackora-modal-card rounded-3xl">
                   {t('noCustodyHistory')}
                 </div>
               )}
@@ -465,101 +424,101 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
           {activeTab === 'maintenance' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold trackora-modal-title text-xs">
+                <span className="font-semibold trackora-modal-title text-sm">
                   {t('maintenanceTickets')}
                 </span>
                 <button
                   type="button"
-                  onClick={() => setShowMntForm(!showMntForm)}
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-semibold transition-colors flex items-center gap-1.5"
+                  onClick={() => setShowMntForm((prev) => !prev)}
+                  className="min-h-[44px] px-4 rounded-full trackora-btn-tonal text-xs font-semibold flex items-center gap-1.5"
                 >
-                  <Wrench className="w-3.5 h-3.5" />
+                  <Wrench className="w-4 h-4" aria-hidden="true" />
                   <span>{showMntForm ? t('cancel') : t('logRepairRma')}</span>
                 </button>
               </div>
 
-              {/* Repair Form */}
               {showMntForm && (
                 <form
                   onSubmit={handleCreateMaintenance}
-                  className="trackora-modal-card p-3.5 rounded-2xl border-blue-500/40 space-y-3"
+                  className="trackora-modal-card p-4 rounded-3xl space-y-3"
                 >
-                  <span className="text-xs font-bold trackora-modal-title block">
+                  <span className="text-sm font-semibold trackora-modal-title block">
                     {t('recordServiceIncident')}
                   </span>
                   <div>
-                    <label className="text-[11px] trackora-modal-muted block mb-1">
+                    <label htmlFor="mnt-issue" className="text-xs trackora-modal-muted block mb-1">
                       {t('issueDescription')} *
                     </label>
                     <input
+                      id="mnt-issue"
                       type="text"
                       placeholder={t('issuePlaceholder')}
                       value={mntIssue}
                       onChange={(e) => setMntIssue(e.target.value)}
                       required
-                      className="w-full trackora-field rounded-xl px-3 py-2 text-xs"
+                      className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-[11px] trackora-modal-muted block mb-1">
+                      <label htmlFor="mnt-cost" className="text-xs trackora-modal-muted block mb-1">
                         {t('repairCost')}
                       </label>
                       <input
+                        id="mnt-cost"
                         type="number"
                         value={mntCost}
                         onChange={(e) => setMntCost(e.target.value)}
-                        className="w-full trackora-field rounded-xl px-3 py-2 text-xs font-mono"
+                        className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm tabular-nums"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] trackora-modal-muted block mb-1">
+                      <label htmlFor="mnt-tech" className="text-xs trackora-modal-muted block mb-1">
                         {t('servicingTech')}
                       </label>
                       <input
+                        id="mnt-tech"
                         type="text"
                         placeholder={t('techPlaceholder')}
                         value={mntTech}
                         onChange={(e) => setMntTech(e.target.value)}
-                        className="w-full trackora-field rounded-xl px-3 py-2 text-xs"
+                        className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm"
                       />
                     </div>
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl transition-colors"
+                    className="w-full min-h-[48px] trackora-btn-primary text-sm font-semibold rounded-full"
                   >
                     {t('saveMaintenance')}
                   </button>
                 </form>
               )}
 
-              {/* Maintenance History List */}
               {asset.maintenanceHistory.length > 0 ? (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {asset.maintenanceHistory.map((m) => (
-                    <div
-                      key={m.id}
-                      className="trackora-modal-card p-3 rounded-2xl space-y-1.5"
-                    >
+                    <div key={m.id} className="trackora-modal-card p-4 rounded-3xl space-y-1.5">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="font-semibold trackora-modal-title text-xs">
+                        <span className="font-semibold trackora-modal-title text-sm select-text">
                           {m.issue}
                         </span>
-                        <span className="font-mono text-emerald-400 font-bold text-xs shrink-0">
+                        <span className="tabular-nums text-[var(--m3-tone-success-text)] font-bold text-sm shrink-0">
                           {formatCurrency(m.cost)}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] trackora-modal-muted">
-                        <span>{m.technician || '—'}</span>
-                        <span className="font-mono">{m.date}</span>
+                      <div className="flex items-center justify-between text-xs trackora-modal-muted">
+                        <span className="select-text">{m.technician || '—'}</span>
+                        <span className="tabular-nums">{m.date}</span>
                       </div>
-                      {m.notes && <p className="text-[11px] trackora-modal-muted italic">{m.notes}</p>}
+                      {m.notes && (
+                        <p className="text-xs trackora-modal-muted italic select-text">{m.notes}</p>
+                      )}
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-6 trackora-modal-muted trackora-modal-card rounded-2xl">
+                <div className="text-center py-8 trackora-modal-muted trackora-modal-card rounded-3xl">
                   {t('noMaintenanceHistory')}
                 </div>
               )}
@@ -568,17 +527,17 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
         </div>
 
         {/* Footer Quick Action Bar */}
-        <div className="p-4 trackora-modal-bar border-t flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="p-4 trackora-modal-bar border-t pb-safe flex flex-wrap items-center justify-between gap-2 shrink-0">
           {confirmingDelete ? (
             <div className="flex items-center gap-2 flex-wrap w-full justify-between">
-              <span className="text-xs font-medium text-rose-400">
+              <span className="text-xs font-medium text-[var(--m3-tone-danger-text)]">
                 {t('deleteAssetConfirm')}
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmingDelete(false)}
-                  className="px-3.5 py-2 rounded-full trackora-option-btn text-xs font-semibold"
+                  className="min-h-[48px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
                 >
                   {t('cancel')}
                 </button>
@@ -588,7 +547,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                     onDelete(asset.id);
                     onClose();
                   }}
-                  className="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold"
+                  className="min-h-[48px] px-5 rounded-full bg-rose-600 text-white text-xs font-semibold"
                 >
                   {t('confirmDelete')}
                 </button>
@@ -599,23 +558,21 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(true)}
-                className="w-10 h-10 rounded-full text-rose-400 hover:bg-rose-500/15 flex items-center justify-center transition-colors"
+                className="w-12 h-12 rounded-full text-[var(--m3-tone-danger-text)] hover:bg-[var(--m3-tone-danger-bg)] flex items-center justify-center transition-colors"
                 title={t('delete')}
                 aria-label={t('delete')}
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-5 h-5" aria-hidden="true" />
               </button>
 
               <div className="flex items-center gap-2">
                 {asset.status === 'available' ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      onCheckOut(asset);
-                    }}
-                    className="px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-blue-500/25 active:scale-95 transition-all"
+                    onClick={() => onCheckOut(asset)}
+                    className="min-h-[48px] px-6 rounded-full trackora-btn-primary text-sm font-semibold flex items-center gap-2"
                   >
-                    <User className="w-3.5 h-3.5" />
+                    <User className="w-4 h-4" aria-hidden="true" />
                     <span>{t('checkout')}</span>
                   </button>
                 ) : (
@@ -625,9 +582,9 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                       onCheckIn(asset);
                       onClose();
                     }}
-                    className="px-5 py-2.5 rounded-full trackora-option-btn text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                    className="min-h-[48px] px-6 rounded-full trackora-btn-tonal text-sm font-semibold flex items-center gap-2"
                   >
-                    <Check className="w-3.5 h-3.5" />
+                    <Check className="w-4 h-4" aria-hidden="true" />
                     <span>{t('returnToStock')}</span>
                   </button>
                 )}

@@ -1,344 +1,301 @@
 import React, { useState } from 'react';
-import { KeyRound, Plus, Calendar, AlertTriangle } from 'lucide-react';
+import { KeyRound, Plus, Users, Calendar } from 'lucide-react';
 import { SoftwareLicense } from '../types/asset';
 import { formatCurrency } from '../utils/assetCalculations';
 import { useLanguage } from '../i18n/LanguageContext';
-import { generateStableId } from '../services/syncEngine';
 
 interface LicensesViewProps {
   licenses: SoftwareLicense[];
   onAddLicense: (license: SoftwareLicense) => void;
 }
 
-const LICENSE_CATEGORIES: ('Productivity' | 'Security' | 'DevOps' | 'Design' | 'Infrastructure')[] = [
-  'Security',
+const LICENSE_CATEGORIES: SoftwareLicense['category'][] = [
   'Productivity',
+  'Security',
   'DevOps',
   'Design',
   'Infrastructure',
 ];
 
-export const LicensesView: React.FC<LicensesViewProps> = ({
-  licenses,
-  onAddLicense,
-}) => {
+export const LicensesView: React.FC<LicensesViewProps> = ({ licenses, onAddLicense }) => {
   const { t, isRtl } = useLanguage();
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
   const [name, setName] = useState('');
   const [vendor, setVendor] = useState('');
-  const [category, setCategory] = useState<'Productivity' | 'Security' | 'DevOps' | 'Design' | 'Infrastructure'>('Security');
-  const [totalSeats, setTotalSeats] = useState('');
-  const [usedSeats, setUsedSeats] = useState('');
-  const [annualCost, setAnnualCost] = useState('');
+  const [category, setCategory] = useState<SoftwareLicense['category']>('Productivity');
+  const [totalSeats, setTotalSeats] = useState('10');
+  const [usedSeats, setUsedSeats] = useState('0');
+  const [annualCost, setAnnualCost] = useState('0');
   const [renewalDate, setRenewalDate] = useState('');
-  const [licenseKey, setLicenseKey] = useState('');
 
-  const totalAnnualSpend = licenses.reduce((sum, l) => sum + l.annualCost, 0);
-  const totalAllocatedSeats = licenses.reduce((sum, l) => sum + l.usedSeats, 0);
-  const totalPurchasedSeats = licenses.reduce((sum, l) => sum + l.totalSeats, 0);
-  const unusedSeats = Math.max(0, totalPurchasedSeats - totalAllocatedSeats);
+  const totalAnnualSpend = licenses.reduce((sum, l) => sum + (l.annualCost || 0), 0);
+  const totalSeatsOwned = licenses.reduce((sum, l) => sum + (l.totalSeats || 0), 0);
+  const totalSeatsUsed = licenses.reduce((sum, l) => sum + (l.usedSeats || 0), 0);
 
-  const handleCreateLicense = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !vendor.trim()) return;
-
-    onAddLicense({
-      id: generateStableId('lic'),
+    if (!name.trim()) return;
+    const parsedTotal = Math.max(0, parseInt(totalSeats, 10) || 10);
+    const parsedUsed = Math.min(parsedTotal, Math.max(0, parseInt(usedSeats, 10) || 0));
+    const newLic: SoftwareLicense = {
+      id: `lic-${Date.now()}`,
       name: name.trim(),
-      vendor: vendor.trim(),
+      vendor: vendor.trim() || 'Independent Vendor',
       category,
-      totalSeats: Math.max(0, parseInt(totalSeats, 10) || 0),
-      usedSeats: Math.max(0, parseInt(usedSeats, 10) || 0),
+      totalSeats: parsedTotal,
+      usedSeats: parsedUsed,
       annualCost: Math.max(0, parseFloat(annualCost) || 0),
-      renewalDate: renewalDate.trim(),
-      licenseKey: licenseKey.trim(),
+      renewalDate:
+        renewalDate ||
+        new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      licenseKey: '',
       assignedUsers: [],
-    });
-
+    };
+    onAddLicense(newLic);
+    setIsAdding(false);
     setName('');
     setVendor('');
-    setTotalSeats('');
-    setUsedSeats('');
-    setAnnualCost('');
+    setCategory('Productivity');
+    setTotalSeats('10');
+    setUsedSeats('0');
+    setAnnualCost('0');
     setRenewalDate('');
-    setLicenseKey('');
-    setShowAddForm(false);
   };
 
   return (
-    <div
-      className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-4 text-xs font-sans pb-24 md:pb-6"
-      dir={isRtl ? 'rtl' : 'ltr'}
-    >
-      {/* Top Spend Summary */}
-      <div className="bg-[#171a22] p-4 sm:p-5 rounded-[28px] border border-white/[0.08] space-y-3 shadow-xl">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-start">
-            <span className="text-[11px] text-purple-300 font-medium block">
-              {t('softwareLicensesTitle')}
-            </span>
-            <div className="text-2xl font-extrabold text-slate-100 font-mono tracking-tight mt-0.5">
-              {formatCurrency(totalAnnualSpend)}/yr
+    <div className="space-y-4" dir={isRtl ? 'rtl' : 'ltr'}>
+      {/* Summary Header Card */}
+      <div className="trackora-card rounded-3xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center shrink-0">
+              <KeyRound className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-[var(--m3-on-surface)] truncate">
+                {t('tabLicenses')}
+              </h3>
+              <p className="text-xs text-[var(--m3-on-surface-variant)] tabular-nums">
+                {totalSeatsUsed} / {totalSeatsOwned} seats
+              </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowAddForm(!showAddForm)}
-            className="px-4 py-2 rounded-full bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-purple-500/25 active:scale-95 transition-all shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t('addContract')}</span>
-          </button>
-        </div>
 
-        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80">
-          <div className="bg-slate-950/70 p-2 rounded-xl border border-slate-800/60 text-center">
-            <span className="text-[10px] text-slate-400 block">Purchased</span>
-            <span className="text-sm font-bold text-slate-200 font-mono">
-              {totalPurchasedSeats}
-            </span>
-          </div>
-          <div className="bg-slate-950/70 p-2 rounded-xl border border-slate-800/60 text-center">
-            <span className="text-[10px] text-slate-400 block">Assigned</span>
-            <span className="text-sm font-bold text-emerald-400 font-mono">
-              {totalAllocatedSeats}
-            </span>
-          </div>
-          <div className="bg-slate-950/70 p-2 rounded-xl border border-slate-800/60 text-center">
-            <span className="text-[10px] text-slate-400 block">Available</span>
-            <span className="text-sm font-bold text-amber-400 font-mono">
-              {unusedSeats}
-            </span>
+          <div className="flex items-center gap-3 shrink-0 ms-auto">
+            <div className="text-end">
+              <span className="text-[11px] text-[var(--m3-on-surface-variant)] block">
+                {t('annualCostLabel')}
+              </span>
+              <span className="text-base font-bold text-[var(--m3-primary)] tabular-nums">
+                {formatCurrency(totalAnnualSpend)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsAdding((prev) => !prev)}
+              className="trackora-btn-primary rounded-full px-4 py-2 text-xs font-semibold flex items-center gap-1.5 shrink-0"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>{t('addContract')}</span>
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Add License Form */}
-      {showAddForm && (
+      {/* Add Software Contract Form */}
+      {isAdding && (
         <form
-          onSubmit={handleCreateLicense}
-          className="trackora-modal-card p-4 rounded-2xl border-purple-500/40 space-y-3 text-start"
+          onSubmit={handleSubmit}
+          className="trackora-card rounded-3xl p-4 space-y-3"
         >
-          <span className="font-bold trackora-modal-title text-xs block">
+          <span className="text-sm font-semibold text-[var(--m3-on-surface)] block">
             {t('addContract')}
           </span>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[10px] trackora-modal-muted block mb-1">Software Title *</label>
+              <label htmlFor="lic-name" className="text-xs font-medium trackora-field-label block mb-1">
+                {t('softwareNameLabel')} *
+              </label>
               <input
+                id="lic-name"
                 type="text"
-                placeholder="Software title"
+                dir="auto"
+                placeholder="Microsoft 365 E3"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                className="w-full trackora-field rounded-xl px-3 py-2 text-xs"
+                className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="text-[10px] trackora-modal-muted block mb-1">Vendor *</label>
+              <label htmlFor="lic-vendor" className="text-xs font-medium trackora-field-label block mb-1">
+                {t('vendorLabel')}
+              </label>
               <input
+                id="lic-vendor"
                 type="text"
-                placeholder="Vendor name"
+                dir="auto"
+                placeholder="Microsoft"
                 value={vendor}
                 onChange={(e) => setVendor(e.target.value)}
-                required
-                className="w-full trackora-field rounded-xl px-3 py-2 text-xs"
+                className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm"
               />
             </div>
-          </div>
-
-          <div>
-            <span className="text-[10px] trackora-modal-muted block mb-1.5">Category</span>
-            <div className="flex flex-wrap gap-1.5">
-              {LICENSE_CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  aria-pressed={category === cat}
-                  onClick={() => setCategory(cat)}
-                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold trackora-option-btn"
-                >
-                  {cat}
-                </button>
-              ))}
+            <div className="sm:col-span-2">
+              <span className="text-xs font-medium trackora-field-label block mb-1.5">
+                {t('categoryLabel')}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {LICENSE_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    aria-pressed={category === cat}
+                    onClick={() => setCategory(cat)}
+                    className="min-h-[38px] px-3 rounded-full text-xs font-medium trackora-option-btn"
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
             <div>
-              <label className="text-[10px] trackora-modal-muted block mb-1">Total Seats</label>
+              <label htmlFor="lic-total" className="text-xs font-medium trackora-field-label block mb-1">
+                {t('purchasedSeatsLabel')}
+              </label>
               <input
+                id="lic-total"
                 type="number"
-                min={0}
-                placeholder="0"
                 value={totalSeats}
                 onChange={(e) => setTotalSeats(e.target.value)}
-                className="w-full trackora-field rounded-xl px-2.5 py-2 text-xs font-mono"
+                className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
-              <label className="text-[10px] trackora-modal-muted block mb-1">Used Seats</label>
+              <label htmlFor="lic-used" className="text-xs font-medium trackora-field-label block mb-1">
+                {t('usedSeatsLabel')}
+              </label>
               <input
+                id="lic-used"
                 type="number"
-                min={0}
-                placeholder="0"
                 value={usedSeats}
                 onChange={(e) => setUsedSeats(e.target.value)}
-                className="w-full trackora-field rounded-xl px-2.5 py-2 text-xs font-mono"
+                className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
-              <label className="text-[10px] trackora-modal-muted block mb-1">Annual Cost ($)</label>
+              <label htmlFor="lic-cost" className="text-xs font-medium trackora-field-label block mb-1">
+                {t('annualCostLabel')} ($)
+              </label>
               <input
+                id="lic-cost"
                 type="number"
-                min={0}
-                placeholder="0"
                 value={annualCost}
                 onChange={(e) => setAnnualCost(e.target.value)}
-                className="w-full trackora-field rounded-xl px-2.5 py-2 text-xs font-mono"
+                className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm tabular-nums"
               />
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="text-[10px] trackora-modal-muted block mb-1">Renewal Date (YYYY-MM-DD)</label>
+              <label htmlFor="lic-renewal" className="text-xs font-medium trackora-field-label block mb-1">
+                {t('renewalDateLabel')}
+              </label>
               <input
+                id="lic-renewal"
                 type="text"
                 inputMode="numeric"
                 maxLength={10}
                 placeholder="YYYY-MM-DD"
                 value={renewalDate}
                 onChange={(e) => setRenewalDate(e.target.value)}
-                className="w-full trackora-field rounded-xl px-3 py-2 text-xs font-mono"
-              />
-            </div>
-            <div>
-              <label className="text-[10px] trackora-modal-muted block mb-1">License Key / Reference</label>
-              <input
-                type="text"
-                placeholder="License key (optional)"
-                value={licenseKey}
-                onChange={(e) => setLicenseKey(e.target.value)}
-                className="w-full trackora-field rounded-xl px-3 py-2 text-xs font-mono"
+                className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm font-mono tabular-nums"
               />
             </div>
           </div>
-
-          <button
-            type="submit"
-            className="w-full py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs rounded-xl transition-colors"
-          >
-            {t('saveContract')}
-          </button>
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setIsAdding(false)}
+              className="min-h-[48px] px-4 py-2 rounded-full trackora-btn-surface text-xs font-semibold"
+            >
+              {t('cancel')}
+            </button>
+            <button
+              type="submit"
+              className="min-h-[48px] px-5 py-2 rounded-full trackora-btn-primary text-xs font-semibold"
+            >
+              {t('saveContract')}
+            </button>
+          </div>
         </form>
       )}
 
-      {/* Licenses List */}
-      <div className="space-y-3">
-        <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block px-1">
-          {t('tabLicenses')} ({licenses.length})
-        </span>
-
-        {licenses.length === 0 ? (
-          <div className="text-center py-10 bg-[#171a22]/60 rounded-[28px] border border-dashed border-white/10 p-6 space-y-2.5">
-            <KeyRound className="w-8 h-8 text-slate-400 mx-auto" />
-            <div className="text-slate-100 font-semibold text-xs">
+      {/* License List */}
+      {licenses.length === 0 ? (
+        <div className="trackora-card rounded-3xl p-8 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center mx-auto">
+            <KeyRound className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1 max-w-xs mx-auto">
+            <h3 className="text-base font-semibold text-[var(--m3-on-surface)]">
               {t('noLicensesTitle')}
-            </div>
-            <p className="text-[11px] text-slate-400 max-w-xs mx-auto leading-relaxed">
+            </h3>
+            <p className="text-xs text-[var(--m3-on-surface-variant)] leading-relaxed">
               {t('noLicensesSubtitle')}
             </p>
-            <button
-              type="button"
-              onClick={() => setShowAddForm(true)}
-              className="px-5 py-2 rounded-full bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold"
-            >
-              {t('addContract')}
-            </button>
           </div>
-        ) : (
-          licenses.map((lic) => {
-            const percentUsed = lic.totalSeats > 0 ? Math.round((lic.usedSeats / lic.totalSeats) * 100) : 0;
-            const isOverCapacity = percentUsed >= 95;
+        </div>
+      ) : (
+        <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
+          {licenses.map((lic) => {
+            const utilizationPercent =
+              lic.totalSeats > 0
+                ? Math.min(100, Math.round((lic.usedSeats / lic.totalSeats) * 100))
+                : 0;
+
             return (
-              <div
-                key={lic.id}
-                className="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-3 text-start"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 shrink-0">
-                      <KeyRound className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <h3 className="font-bold text-slate-100 text-xs truncate">
-                          {lic.name}
-                        </h3>
-                        {lic.conflictCopyOf && (
-                          <span className="text-[9px] px-2 py-0.5 rounded-full font-semibold border bg-amber-500/15 text-amber-400 border-amber-500/30 inline-flex items-center gap-1">
-                            <AlertTriangle className="w-2.5 h-2.5" />
-                            <span>{t('conflictCopyBadge')}</span>
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-slate-400 truncate">
-                        {lic.vendor} · {lic.category}
-                      </div>
+              <div key={lic.id} className="p-4 space-y-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h4 className="font-semibold text-[var(--m3-on-surface)] text-sm truncate">
+                      {lic.name}
+                    </h4>
+                    <div className="text-xs text-[var(--m3-on-surface-variant)] flex items-center gap-2 mt-0.5 flex-wrap">
+                      <span>{lic.vendor}</span>
+                      <span>·</span>
+                      <span>{lic.category}</span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{lic.renewalDate}</span>
+                      </span>
                     </div>
                   </div>
 
                   <div className="text-end shrink-0">
-                    <span className="font-mono font-bold text-xs text-slate-200">
-                      {formatCurrency(lic.annualCost)}
+                    <span className="text-sm font-bold text-[var(--m3-on-surface)] tabular-nums block">
+                      {formatCurrency(lic.annualCost)}/yr
                     </span>
-                    <span className="text-[10px] text-slate-500 block">/yr</span>
-                  </div>
-                </div>
-
-                {/* Seat Capacity Bar */}
-                <div>
-                  <div className="flex justify-between text-[11px] mb-1">
-                    <span className="text-slate-400">
-                      {lic.usedSeats} / {lic.totalSeats} seats
-                    </span>
-                    <span className={`font-mono font-bold ${isOverCapacity ? 'text-rose-400' : 'text-emerald-400'}`}>
-                      {percentUsed}%
-                    </span>
-                  </div>
-                  <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
-                    <div
-                      className={`h-full rounded-full transition-all ${
-                        isOverCapacity
-                          ? 'bg-rose-500'
-                          : percentUsed > 80
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-500'
-                      }`}
-                      style={{ width: `${Math.min(100, percentUsed)}%` }}
-                    />
-                  </div>
-                </div>
-
-                {(lic.licenseKey || lic.renewalDate) && (
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/80 gap-2">
-                    <span className="font-mono text-[10px] truncate max-w-[180px]">
-                      {lic.licenseKey ? `Key: ${lic.licenseKey}` : '—'}
-                    </span>
-                    {lic.renewalDate && (
-                      <span className="flex items-center gap-1 text-[10px] shrink-0">
-                        <Calendar className="w-3 h-3 text-slate-500" />
-                        <span>{lic.renewalDate}</span>
+                    <span className="inline-flex items-center gap-1 text-xs text-[var(--m3-on-surface-variant)] tabular-nums">
+                      <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>
+                        {lic.usedSeats}/{lic.totalSeats}
                       </span>
-                    )}
+                    </span>
                   </div>
-                )}
+                </div>
+
+                {/* Clean Seat Utilization Bar */}
+                <div className="w-full h-1.5 rounded-full bg-[var(--m3-surface-container-high)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#0B57D0] dark:bg-[#A8C7FA] transition-all"
+                    style={{ width: `${utilizationPercent}%` }}
+                  />
+                </div>
               </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   );
 };

@@ -34,12 +34,18 @@ export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({ pendingCount
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full bg-amber-600/95 backdrop-blur-md px-4 py-2 text-xs font-semibold text-white shadow-xl border border-amber-400/30">
-      <WifiOff className="w-3.5 h-3.5 shrink-0" />
-      <span>
-        {t('syncStatusOffline')}
-        {pendingCount > 0 ? ` · ${pendingCount} ${t('syncStatusPending')}` : ''}
-      </span>
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-20 inset-x-0 z-40 flex justify-center px-4 pointer-events-none"
+    >
+      <div className="flex items-center gap-2 rounded-full trackora-tone-amber border border-[var(--m3-outline-variant)] px-4 py-2 text-xs font-semibold shadow-sm pointer-events-auto">
+        <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          {t('syncStatusOffline')}
+          {pendingCount > 0 ? ` · ${pendingCount} ${t('syncStatusPending')}` : ''}
+        </span>
+      </div>
     </div>
   );
 };

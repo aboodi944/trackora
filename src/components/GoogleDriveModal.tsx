@@ -1,26 +1,28 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, Cloud, HardDrive, UploadCloud, DownloadCloud, Trash2, 
-  ExternalLink, CheckCircle2, AlertTriangle, RefreshCw, LogOut, Check
+import {
+  X,
+  Cloud,
+  HardDrive,
+  UploadCloud,
+  DownloadCloud,
+  Trash2,
+  ExternalLink,
+  AlertTriangle,
+  RefreshCw,
+  LogOut,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
-import { 
-  initAuth, 
-  googleSignIn, 
-  logoutGoogle, 
-  getAccessToken 
-} from '../services/firebaseAuth';
-import { 
-  listTrackoraDriveFiles, 
-  uploadFleetBackupToDrive, 
-  downloadDriveBackupContent, 
-  deleteDriveFile, 
-  DriveBackupFile 
+import { initAuth, googleSignIn, logoutGoogle } from '../services/firebaseAuth';
+import {
+  listTrackoraDriveFiles,
+  uploadFleetBackupToDrive,
+  downloadDriveBackupContent,
+  deleteDriveFile,
+  DriveBackupFile,
 } from '../services/googleDrive';
 import { ITAsset, SoftwareLicense } from '../types/asset';
 import { useLanguage } from '../i18n/LanguageContext';
 import { playBeep } from '../utils/audio';
-import confetti from 'canvas-confetti';
 
 interface GoogleDriveModalProps {
   isOpen: boolean;
@@ -47,11 +49,9 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
   const [isUploading, setIsUploading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Destructive delete confirmation dialog state (Mandatory per Google Workspace integration policy)
   const [fileToDelete, setFileToDelete] = useState<DriveBackupFile | null>(null);
   const [fileToRestore, setFileToRestore] = useState<DriveBackupFile | null>(null);
 
-  // Initialize auth listener
   useEffect(() => {
     if (!isOpen) return;
 
@@ -59,7 +59,7 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
       (user, accessToken) => {
         setCurrentUser(user);
         setToken(accessToken);
-        fetchDriveFiles(accessToken);
+        void fetchDriveFiles(accessToken);
       },
       () => {
         setCurrentUser(null);
@@ -94,7 +94,7 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
         setCurrentUser(res.user);
         setToken(res.accessToken);
         playBeep('success');
-        fetchDriveFiles(res.accessToken);
+        void fetchDriveFiles(res.accessToken);
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Google authentication failed';
@@ -134,12 +134,7 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
 
       await uploadFleetBackupToDrive(token, payload);
       playBeep('success');
-      confetti({
-        particleCount: 45,
-        spread: 60,
-        origin: { y: 0.6 },
-      });
-      setStatusMessage({ type: 'success', text: 'Fleet successfully backed up to your Google Drive!' });
+      setStatusMessage({ type: 'success', text: 'Fleet backed up to Google Drive.' });
       await fetchDriveFiles(token);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Upload failed';
@@ -158,12 +153,7 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
       if (content && Array.isArray(content.assets)) {
         onRestoreFleet(content.assets, content.licenses || []);
         playBeep('success');
-        confetti({
-          particleCount: 60,
-          spread: 70,
-          origin: { y: 0.6 },
-        });
-        setStatusMessage({ type: 'success', text: `Restored ${content.assets.length} assets from Google Drive backup.` });
+        setStatusMessage({ type: 'success', text: `Restored ${content.assets.length} assets from Google Drive.` });
       } else {
         throw new Error('Invalid Trackora backup file structure.');
       }
@@ -181,7 +171,7 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
     try {
       await deleteDriveFile(token, fileToDelete.id);
       playBeep('success');
-      setStatusMessage({ type: 'success', text: 'Backup file permanently deleted from Google Drive.' });
+      setStatusMessage({ type: 'success', text: 'Backup file deleted from Google Drive.' });
       await fetchDriveFiles(token);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to delete file';
@@ -195,323 +185,302 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-xl">
-      <div className="w-full max-w-xl bg-[#141720] rounded-[32px] border border-white/10 flex flex-col max-h-[92vh] overflow-hidden shadow-2xl relative">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[var(--m3-scrim)] pt-safe"
+      dir={isRtl ? 'rtl' : 'ltr'}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="drive-modal-title"
+    >
+      <div className="w-full max-w-xl trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[92dvh] overflow-hidden shadow-xl relative">
         {/* Header */}
-        <div className="h-16 px-5 bg-[#171b26]/90 border-b border-white/[0.08] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-amber-500/20 via-emerald-500/20 to-blue-500/20 border border-white/15 flex items-center justify-center text-white">
-              <Cloud className="w-5 h-5 text-blue-400" />
+        <div className="h-14 px-4 trackora-modal-bar border-b flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center shrink-0">
+              <Cloud className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div>
-              <h3 className="font-bold text-slate-100 text-sm flex items-center gap-1.5">
-                <span>Google Drive Cloud Hub</span>
-                <span className="text-[10px] bg-blue-500/15 text-blue-400 border border-blue-500/30 px-2 py-0.2 rounded-full font-mono">v3 REST API</span>
-              </h3>
-              <p className="text-[11px] text-slate-400">
-                Enterprise IT Cloud Backup &amp; Disaster Recovery
-              </p>
-            </div>
+            <h3 id="drive-modal-title" className="font-semibold trackora-modal-title text-sm truncate">
+              {t('googleDriveSync')}
+            </h3>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-200 hover:bg-white/10 transition-colors"
+            aria-label={t('close')}
+            className="trackora-header-button shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
-          {/* Status Message */}
+        <div className="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-4 text-xs flex-1 min-h-0 text-start">
           {statusMessage && (
             <div
-              className={`p-3 rounded-2xl border flex items-center justify-between gap-2 text-xs animate-in fade-in ${
-                statusMessage.type === 'success'
-                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                  : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+              role="status"
+              className={`p-3 rounded-2xl flex items-center justify-between gap-2 text-xs font-medium ${
+                statusMessage.type === 'success' ? 'trackora-tone-success' : 'trackora-form-error'
               }`}
             >
               <span>{statusMessage.text}</span>
-              <button onClick={() => setStatusMessage(null)}>
-                <X className="w-4 h-4" />
+              <button type="button" onClick={() => setStatusMessage(null)} aria-label={t('dismiss')}>
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           )}
 
-          {/* Account Card: Sign-in or Profile */}
           {!currentUser ? (
-            <div className="bg-[#1b202c] p-5 rounded-[28px] border border-white/[0.08] text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-white/[0.06] border border-white/10 flex items-center justify-center mx-auto">
-                <Cloud className="w-6 h-6 text-blue-400" />
+            <div className="trackora-modal-card p-6 rounded-3xl text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center mx-auto">
+                <Cloud className="w-6 h-6" aria-hidden="true" />
               </div>
-              <div>
-                <h4 className="font-bold text-slate-100 text-sm">
-                  Connect Your Google Workspace Drive
+              <div className="space-y-1">
+                <h4 className="font-semibold trackora-modal-title text-base">
+                  Connect Google Drive
                 </h4>
-                <p className="text-[11px] text-slate-400 max-w-sm mx-auto mt-1">
-                  Authenticate with Google to safely store encrypted fleet backups, hardware handover certificates, and audit logs in your corporate Google Drive.
+                <p className="text-xs trackora-modal-muted max-w-sm mx-auto leading-relaxed">
+                  {t('googleDriveDesc')}
                 </p>
               </div>
 
-              {/* Official Google Sign-in Button */}
-              <div className="pt-2 flex justify-center">
+              <div className="flex justify-center">
                 <button
-                  onClick={handleSignIn}
+                  type="button"
+                  onClick={() => void handleSignIn()}
                   disabled={isLoadingAuth}
-                  className="h-11 px-6 rounded-full bg-white hover:bg-slate-100 text-slate-900 font-semibold text-xs flex items-center gap-3 shadow-lg active:scale-95 transition-all"
+                  className="min-h-[48px] px-6 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 font-semibold text-sm flex items-center gap-3"
                 >
-                  <svg className="w-4 h-4" viewBox="0 0 48 48">
+                  <svg className="w-4 h-4" viewBox="0 0 48 48" aria-hidden="true">
                     <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
                     <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
                     <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
                     <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
                   </svg>
-                  <span>{isLoadingAuth ? 'Connecting to Google...' : 'Sign in with Google Workspace'}</span>
+                  <span>{isLoadingAuth ? t('signingIn') : t('signInWithGoogle')}</span>
                 </button>
               </div>
             </div>
           ) : (
-            <div className="bg-[#1b202c] p-4 rounded-[28px] border border-white/[0.08] flex items-center justify-between gap-3 shadow-md">
-              <div className="flex items-center gap-3 min-w-0">
-                {currentUser.photoURL ? (
-                  <img
-                    src={currentUser.photoURL}
-                    alt={currentUser.displayName || 'Google User'}
-                    className="w-11 h-11 rounded-full border border-white/20 object-cover shrink-0"
-                  />
-                ) : (
-                  <div className="w-11 h-11 rounded-full bg-blue-600/30 text-blue-300 font-bold flex items-center justify-center shrink-0 border border-blue-400/30">
-                    {currentUser.displayName?.[0] || 'G'}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-100 text-xs truncate">
+            <>
+              <div className="trackora-modal-card p-4 rounded-3xl flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  {currentUser.photoURL ? (
+                    <img
+                      src={currentUser.photoURL}
+                      alt={currentUser.displayName || 'Google User'}
+                      className="w-11 h-11 rounded-full object-cover shrink-0"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-full bg-[#0B57D0] text-white font-bold flex items-center justify-center shrink-0">
+                      {currentUser.displayName?.[0] || 'G'}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-semibold trackora-modal-title text-sm truncate">
                       {currentUser.displayName || 'Connected User'}
-                    </span>
-                    <span className="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.2 rounded-full font-semibold">
-                      Connected
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 truncate mt-0.5 font-mono">
-                    {currentUser.email}
+                    </div>
+                    <div className="text-xs trackora-modal-muted truncate font-mono select-text">
+                      {currentUser.email}
+                    </div>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="trackora-header-button"
+                  title={t('signOut')}
+                  aria-label={t('signOut')}
+                >
+                  <LogOut className="w-5 h-5" aria-hidden="true" />
+                </button>
               </div>
 
-              <button
-                onClick={handleSignOut}
-                className="p-2 rounded-full text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
-                title="Sign Out"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {/* Backup Operations Card */}
-          {currentUser && (
-            <div className="bg-[#171a22] p-4 rounded-[28px] border border-white/[0.08] space-y-3 shadow-md">
-              <div className="flex items-center justify-between">
+              <div className="trackora-modal-card p-4 rounded-3xl flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h4 className="font-bold text-slate-100 text-xs">
-                    Real-Time Cloud Inventory Sync
+                  <h4 className="font-semibold trackora-modal-title text-sm">
+                    {t('googleDrive')}
                   </h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    {assets.length} hardware assets and {licenses.length} software contracts ready to sync.
+                  <p className="text-xs trackora-modal-muted mt-0.5 tabular-nums">
+                    {assets.length} hardware · {licenses.length} contracts
                   </p>
                 </div>
                 <button
-                  onClick={handleBackupNow}
+                  type="button"
+                  onClick={() => void handleBackupNow()}
                   disabled={isUploading}
-                  className="px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-blue-500/25 active:scale-95 transition-all shrink-0 disabled:opacity-50"
+                  className="min-h-[48px] px-5 rounded-full trackora-btn-primary font-semibold text-xs flex items-center gap-2 shrink-0 disabled:opacity-50"
                 >
-                  <UploadCloud className="w-4 h-4" />
-                  <span>{isUploading ? 'Uploading...' : 'Backup Now to Drive'}</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Existing Google Drive Backups List */}
-          {currentUser && (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between px-1">
-                <span className="font-bold text-slate-200 text-xs">
-                  Backups Stored in Google Drive ({driveFiles.length})
-                </span>
-                <button
-                  onClick={() => token && fetchDriveFiles(token)}
-                  disabled={isLoadingFiles}
-                  className="text-slate-400 hover:text-slate-200 text-[11px] flex items-center gap-1"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingFiles ? 'animate-spin' : ''}`} />
-                  <span>Refresh</span>
+                  <UploadCloud className="w-4 h-4" aria-hidden="true" />
+                  <span>{isUploading ? 'Uploading...' : 'Backup to Drive'}</span>
                 </button>
               </div>
 
-              {isLoadingFiles ? (
-                <div className="py-10 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
-                  <RefreshCw className="w-4 h-4 animate-spin text-blue-400" />
-                  <span>Loading files from Google Drive...</span>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <span className="font-semibold trackora-modal-title text-sm">
+                    Backups ({driveFiles.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => token && void fetchDriveFiles(token)}
+                    disabled={isLoadingFiles}
+                    className="min-h-[40px] px-2 trackora-modal-muted hover:text-[var(--m3-on-surface)] text-xs flex items-center gap-1"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isLoadingFiles ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    <span>Refresh</span>
+                  </button>
                 </div>
-              ) : driveFiles.length > 0 ? (
-                <div className="space-y-2">
-                  {driveFiles.map((file) => (
-                    <div
-                      key={file.id}
-                      className="bg-[#1b202c] hover:bg-[#222736] p-3.5 rounded-2xl border border-white/[0.07] transition-all flex items-center justify-between gap-3 shadow-sm"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
-                          <HardDrive className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <h5 className="font-semibold text-slate-100 text-xs truncate">
-                            {file.name}
-                          </h5>
-                          <div className="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5">
-                            <span>Modified: {new Date(file.modifiedTime).toLocaleString()}</span>
-                            {file.size && <span>· {(parseInt(file.size, 10) / 1024).toFixed(1)} KB</span>}
+
+                {isLoadingFiles ? (
+                  <div className="py-10 text-center trackora-modal-muted text-xs flex items-center justify-center gap-2">
+                    <RefreshCw className="w-4 h-4 animate-spin text-[var(--m3-primary)]" aria-hidden="true" />
+                    <span>Loading Drive files...</span>
+                  </div>
+                ) : driveFiles.length > 0 ? (
+                  <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
+                    {driveFiles.map((file) => (
+                      <div key={file.id} className="p-3.5 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
+                            <HardDrive className="w-4 h-4" aria-hidden="true" />
+                          </div>
+                          <div className="min-w-0">
+                            <h5 className="font-semibold trackora-modal-title text-xs truncate">
+                              {file.name}
+                            </h5>
+                            <div className="text-[11px] trackora-modal-muted mt-0.5 tabular-nums">
+                              {new Date(file.modifiedTime).toLocaleString()}
+                              {file.size ? ` · ${(parseInt(file.size, 10) / 1024).toFixed(1)} KB` : ''}
+                            </div>
                           </div>
                         </div>
-                      </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          onClick={() => setFileToRestore(file)}
-                          className="px-3 py-1.5 rounded-full bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold transition-colors flex items-center gap-1"
-                          title="Restore this fleet backup"
-                        >
-                          <DownloadCloud className="w-3.5 h-3.5" />
-                          <span>Restore</span>
-                        </button>
-
-                        {file.webViewLink && (
-                          <a
-                            href={file.webViewLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1.5 rounded-full text-slate-400 hover:text-slate-200 hover:bg-white/10 transition-colors"
-                            title="Open in Google Drive"
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setFileToRestore(file)}
+                            className="min-h-[40px] px-3 rounded-full trackora-btn-tonal text-xs font-semibold flex items-center gap-1"
                           >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
-                        )}
+                            <DownloadCloud className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Restore</span>
+                          </button>
 
-                        <button
-                          onClick={() => setFileToDelete(file)}
-                          className="p-1.5 rounded-full text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
-                          title="Delete from Google Drive"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          {file.webViewLink && (
+                            <a
+                              href={file.webViewLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="w-10 h-10 rounded-full flex items-center justify-center trackora-modal-muted hover:bg-[var(--m3-surface-container)]"
+                              title="Open in Google Drive"
+                              aria-label="Open in Google Drive"
+                            >
+                              <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                            </a>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setFileToDelete(file)}
+                            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--m3-tone-danger-text)] hover:bg-[var(--m3-tone-danger-bg)]"
+                            title="Delete from Google Drive"
+                            aria-label="Delete from Google Drive"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8 bg-[#171a22]/50 rounded-[28px] border border-dashed border-white/10 p-6 space-y-2">
-                  <Cloud className="w-8 h-8 text-slate-500 mx-auto" />
-                  <p className="text-slate-300 text-xs font-semibold">
-                    No Trackora backups found in Google Drive
-                  </p>
-                  <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
-                    Click "Backup Now to Drive" above to create your first cloud backup.
-                  </p>
-                </div>
-              )}
-            </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 trackora-modal-card rounded-3xl p-6 space-y-2">
+                    <Cloud className="w-8 h-8 trackora-modal-muted mx-auto" aria-hidden="true" />
+                    <p className="trackora-modal-title text-xs font-semibold">
+                      No backups found in Google Drive
+                    </p>
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-[#171b26]/90 border-t border-white/[0.08] flex items-center justify-between shrink-0">
-          <span className="text-[11px] text-slate-400">
-            Encrypted client-side Google Workspace integration
-          </span>
+        <div className="p-4 trackora-modal-bar border-t pb-safe flex items-center justify-end shrink-0">
           <button
+            type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-semibold transition-colors"
+            className="min-h-[48px] px-6 rounded-full trackora-btn-surface text-xs font-semibold"
           >
             {t('close')}
           </button>
         </div>
 
-        {/* Mandatory User Confirmation Modal for Destructive Delete */}
+        {/* Confirm Delete Overlay */}
         {fileToDelete && (
-          <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-            <div className="w-full max-w-sm bg-[#1a1e29] border border-rose-500/30 rounded-[28px] p-5 space-y-4 shadow-2xl">
+          <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-[var(--m3-scrim)]">
+            <div className="w-full max-w-sm trackora-modal-card rounded-[28px] p-5 space-y-4 shadow-xl">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
-                  <AlertTriangle className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-2xl trackora-tone-danger flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-slate-100 text-sm">
-                    Delete from Google Drive?
-                  </h4>
-                  <p className="text-[11px] text-slate-400">
-                    This action will permanently remove this file from your Google Drive.
-                  </p>
+                  <h4 className="font-semibold trackora-modal-title text-sm">Delete from Google Drive?</h4>
+                  <p className="text-xs trackora-modal-muted">This removes the backup file permanently.</p>
                 </div>
               </div>
-
-              <div className="bg-[#12151d] p-3 rounded-xl border border-white/[0.05] text-[11px] text-slate-300 font-mono truncate">
+              <div className="trackora-modal-card-alt p-3 rounded-2xl text-xs font-mono truncate">
                 {fileToDelete.name}
               </div>
-
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex items-center justify-end gap-2">
                 <button
+                  type="button"
                   onClick={() => setFileToDelete(null)}
-                  className="px-4 py-2 rounded-full text-slate-400 hover:text-slate-200 text-xs font-semibold"
+                  className="min-h-[44px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
-                  onClick={handleConfirmDelete}
-                  className="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-md shadow-rose-500/25 active:scale-95 transition-all"
+                  type="button"
+                  onClick={() => void handleConfirmDelete()}
+                  className="min-h-[44px] px-5 rounded-full bg-rose-600 text-white text-xs font-semibold"
                 >
-                  Yes, Delete File
+                  {t('delete')}
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* Confirmation Modal for Restore */}
+        {/* Confirm Restore Overlay */}
         {fileToRestore && (
-          <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-            <div className="w-full max-w-sm bg-[#1a1e29] border border-emerald-500/30 rounded-[28px] p-5 space-y-4 shadow-2xl">
+          <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-[var(--m3-scrim)]">
+            <div className="w-full max-w-sm trackora-modal-card rounded-[28px] p-5 space-y-4 shadow-xl">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-                  <DownloadCloud className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-2xl trackora-tone-success flex items-center justify-center shrink-0">
+                  <DownloadCloud className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-slate-100 text-sm">
-                    Restore Fleet Inventory?
-                  </h4>
-                  <p className="text-[11px] text-slate-400">
-                    This will load the assets and licenses from this backup into your active workspace.
-                  </p>
+                  <h4 className="font-semibold trackora-modal-title text-sm">Restore Inventory?</h4>
+                  <p className="text-xs trackora-modal-muted">Loads records from this backup into your workspace.</p>
                 </div>
               </div>
-
-              <div className="bg-[#12151d] p-3 rounded-xl border border-white/[0.05] text-[11px] text-slate-300 font-mono truncate">
+              <div className="trackora-modal-card-alt p-3 rounded-2xl text-xs font-mono truncate">
                 {fileToRestore.name}
               </div>
-
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex items-center justify-end gap-2">
                 <button
+                  type="button"
                   onClick={() => setFileToRestore(null)}
-                  className="px-4 py-2 rounded-full text-slate-400 hover:text-slate-200 text-xs font-semibold"
+                  className="min-h-[44px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
-                  onClick={handleConfirmRestore}
-                  className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md shadow-emerald-500/25 active:scale-95 transition-all"
+                  type="button"
+                  onClick={() => void handleConfirmRestore()}
+                  className="min-h-[44px] px-5 rounded-full trackora-btn-primary text-xs font-semibold"
                 >
                   Confirm Restore
                 </button>
