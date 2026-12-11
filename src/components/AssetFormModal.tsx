@@ -25,18 +25,11 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
     const resize = () => {
       overlay.current?.style.setProperty('height', viewport.height + 'px');
       overlay.current?.style.setProperty('top', viewport.offsetTop + 'px');
-      const focused = document.activeElement;
-      if (focused instanceof HTMLElement && overlay.current?.contains(focused)
-          && focused.matches('input, textarea, select')) {
-        focused.scrollIntoView({ block: 'nearest' });
-      }
     };
     resize();
     viewport.addEventListener('resize', resize);
-    viewport.addEventListener('scroll', resize);
     return () => {
       viewport.removeEventListener('resize', resize);
-      viewport.removeEventListener('scroll', resize);
     };
   }, [isOpen]);
   const { t, isRtl } = useLanguage();
@@ -111,8 +104,24 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const read = (name: string) => String(form.get(name) ?? '');
+    const tag = read('tag');
+    const serialNumber = read('serialNumber');
+    const manufacturer = read('manufacturer');
+    const model = read('model');
+    const location = read('location');
+    const purchaseCost = read('purchaseCost');
+    const residualValue = read('residualValue');
+    const lifespanMonths = read('lifespanMonths');
+    const warrantyExpires = read('warrantyExpires');
+    const processor = read('processor');
+    const ram = read('ram');
+    const storage = read('storage');
+    const operatingSystem = read('operatingSystem');
+    const notes = read('notes');
     if (!tag.trim() || !serialNumber.trim() || !model.trim() || !manufacturer.trim()) {
       alert('Please fill in required fields: Tag, Serial Number, Model, and Manufacturer.');
       return;
@@ -178,8 +187,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               </label>
               <input
                 type="text"
-                value={tag}
-                onChange={(e) => setTag(e.target.value)}
+                defaultValue={tag}
+                name="tag"
                 required
                 className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-blue-400 font-mono uppercase focus:outline-none focus:border-blue-500 font-bold"
               />
@@ -190,8 +199,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               </label>
               <input
                 type="text"
-                value={serialNumber}
-                onChange={(e) => setSerialNumber(e.target.value)}
+                defaultValue={serialNumber}
+                name="serialNumber"
                 required
                 className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 font-mono uppercase focus:outline-none focus:border-blue-500"
               />
@@ -207,8 +216,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               <input
                 type="text"
                 placeholder="e.g. Apple, Dell, Lenovo, Cisco"
-                value={manufacturer}
-                onChange={(e) => setManufacturer(e.target.value)}
+                defaultValue={manufacturer}
+                name="manufacturer"
                 required
                 className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
               />
@@ -220,8 +229,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               <input
                 type="text"
                 placeholder="e.g. MacBook Pro 16 M3"
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
+                defaultValue={model}
+                name="model"
                 required
                 className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
               />
@@ -272,8 +281,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               </label>
               <input
                 type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
+                defaultValue={location}
+                name="location"
                 className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500 truncate"
               />
             </div>
@@ -291,8 +300,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 <label className="block text-[10px] text-slate-400 mb-1">Purchase Price ($)</label>
                 <input
                   type="number"
-                  value={purchaseCost}
-                  onChange={(e) => setPurchaseCost(e.target.value)}
+                  defaultValue={purchaseCost}
+                  name="purchaseCost"
                   className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
                 />
               </div>
@@ -301,8 +310,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 <label className="block text-[10px] text-slate-400 mb-1">Salvage Value ($)</label>
                 <input
                   type="number"
-                  value={residualValue}
-                  onChange={(e) => setResidualValue(e.target.value)}
+                  defaultValue={residualValue}
+                  name="residualValue"
                   className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
                 />
               </div>
@@ -310,8 +319,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               <div>
                 <label className="block text-[10px] text-slate-400 mb-1">Lifespan (Months)</label>
                 <select
-                  value={lifespanMonths}
-                  onChange={(e) => setLifespanMonths(e.target.value)}
+                  defaultValue={lifespanMonths}
+                  name="lifespanMonths"
                   className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
                 >
                   <option value="24">24 Mos (2 Years)</option>
@@ -325,8 +334,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 <label className="block text-[10px] text-slate-400 mb-1">Warranty Expires</label>
                 <input
                   type="date"
-                  value={warrantyExpires}
-                  onChange={(e) => setWarrantyExpires(e.target.value)}
+                  defaultValue={warrantyExpires}
+                  name="warrantyExpires"
                   className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2 py-1.5 text-xs text-slate-100 font-mono"
                 />
               </div>
@@ -346,8 +355,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 <input
                   type="text"
                   placeholder="e.g. M3 Max or Intel i7"
-                  value={processor}
-                  onChange={(e) => setProcessor(e.target.value)}
+                  defaultValue={processor}
+                  name="processor"
                   className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
                 />
               </div>
@@ -356,8 +365,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 <input
                   type="text"
                   placeholder="e.g. 32 GB"
-                  value={ram}
-                  onChange={(e) => setRam(e.target.value)}
+                  defaultValue={ram}
+                  name="ram"
                   className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
                 />
               </div>
@@ -366,8 +375,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 <input
                   type="text"
                   placeholder="e.g. 1 TB SSD"
-                  value={storage}
-                  onChange={(e) => setStorage(e.target.value)}
+                  defaultValue={storage}
+                  name="storage"
                   className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
                 />
               </div>
@@ -376,8 +385,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                 <input
                   type="text"
                   placeholder="e.g. macOS Sonoma / Windows 11"
-                  value={operatingSystem}
-                  onChange={(e) => setOperatingSystem(e.target.value)}
+                  defaultValue={operatingSystem}
+                  name="operatingSystem"
                   className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
                 />
               </div>
@@ -390,8 +399,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
             </label>
             <textarea
               rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              defaultValue={notes}
+              name="notes"
               placeholder="e.g. Enrolled in Jamf Pro MDM, FileVault encryption key backed up..."
               className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
             />
