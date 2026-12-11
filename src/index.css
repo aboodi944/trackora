@@ -11,7 +11,11 @@
 :root {
   color-scheme: light;
 
-  /* Calm Cobalt Blue Identity & Tonal Palette */
+  /* M3 Expressive Motion Curves */
+  --m3-spring-spatial: cubic-bezier(0.34, 1.38, 0.45, 1);
+  --m3-spring-effects: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Calm Cobalt Blue Identity & Tonal Palette (Default; overridable by opt-in Android 12+ wallpaper colors) */
   --m3-primary: #0B57D0;
   --m3-on-primary: #FFFFFF;
   --m3-primary-hover: #0842A0;
@@ -19,6 +23,12 @@
   --m3-on-primary-container: #041E49;
   --m3-secondary-container: #E3ECF8;
   --m3-on-secondary-container: #1B2D48;
+
+  /* Button & Brand Fill Tokens */
+  --trackora-btn-primary-bg: #0B57D0;
+  --trackora-btn-primary-hover: #0842A0;
+  --trackora-btn-primary-fg: #FFFFFF;
+  --trackora-brand-fill: #0B57D0;
 
   /* Light Tonal Surfaces */
   --m3-surface: #F8FAFD;
@@ -30,11 +40,11 @@
 
   --m3-on-surface: #111827;
   --m3-on-surface-variant: #475569;
-  --m3-on-surface-subtle: #64748B;
-  --m3-outline: #94A3B8;
-  --m3-outline-variant: rgba(15, 23, 42, 0.10);
-  --m3-scrim: rgba(15, 23, 42, 0.45);
-  --m3-focus-ring: rgba(11, 87, 208, 0.25);
+  --m3-on-surface-subtle: #526074;
+  --m3-outline: #64748B;
+  --m3-outline-variant: rgba(15, 23, 42, 0.12);
+  --m3-scrim: rgba(15, 23, 42, 0.48);
+  --m3-focus-ring: rgba(11, 87, 208, 0.28);
 
   /* Semantic Status Tones (WCAG AA compliant in Light) */
   --m3-tone-success-bg: #E6F4EA;
@@ -42,35 +52,35 @@
   --m3-tone-cobalt-bg: #E8F0FE;
   --m3-tone-cobalt-text: #0B57D0;
   --m3-tone-amber-bg: #FEF7E0;
-  --m3-tone-amber-text: #995400;
+  --m3-tone-amber-text: #8A4B00;
   --m3-tone-purple-bg: #F3E8FD;
   --m3-tone-purple-text: #6B21A8;
   --m3-tone-danger-bg: #FCE8E6;
-  --m3-tone-danger-text: #C5221F;
+  --m3-tone-danger-text: #B31B1B;
   --m3-tone-neutral-bg: #EEF2F7;
-  --m3-tone-neutral-text: #475569;
+  --m3-tone-neutral-text: #334155;
 
   /* Navigation & Header Surfaces */
   --trackora-nav-bg: #FFFFFF;
-  --trackora-nav-border: rgba(15, 23, 42, 0.08);
+  --trackora-nav-border: rgba(15, 23, 42, 0.10);
   --trackora-heading: #111827;
 
   /* Modal & Form Aliases */
   --trackora-form-bg: var(--m3-surface);
   --trackora-form-surface: var(--m3-surface-container-low);
   --trackora-form-surface-alt: var(--m3-surface-container);
-  --trackora-form-border: #CBD5E1;
+  --trackora-form-border: #94A3B8;
   --trackora-form-border-focus: var(--m3-primary);
   --trackora-form-text: var(--m3-on-surface);
   --trackora-form-muted: var(--m3-on-surface-variant);
-  --trackora-form-placeholder: #64748B;
+  --trackora-form-placeholder: #526074;
   --trackora-form-caret: var(--m3-primary);
   --trackora-form-accent-bg: var(--m3-primary-container);
   --trackora-form-accent-border: var(--m3-primary);
   --trackora-form-accent-text: var(--m3-on-primary-container);
   --trackora-form-tag-text: var(--m3-primary);
   --trackora-form-danger-bg: var(--m3-tone-danger-bg);
-  --trackora-form-danger-border: rgba(197, 34, 31, 0.35);
+  --trackora-form-danger-border: rgba(179, 27, 27, 0.38);
   --trackora-form-danger-text: var(--m3-tone-danger-text);
 
   --trackora-modal-bg: var(--m3-surface);
@@ -83,7 +93,7 @@
   --trackora-modal-subtle: var(--m3-on-surface-subtle);
   --trackora-sig-bg: #FFFFFF;
   --trackora-sig-ink: #0F172A;
-  --trackora-sig-border: #94A3B8;
+  --trackora-sig-border: #64748B;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -99,6 +109,11 @@
     --m3-secondary-container: #263345;
     --m3-on-secondary-container: #D3E3FD;
 
+    --trackora-btn-primary-bg: #0B57D0;
+    --trackora-btn-primary-hover: #1A73E8;
+    --trackora-btn-primary-fg: #FFFFFF;
+    --trackora-brand-fill: #0B57D0;
+
     /* Dark Tonal Surfaces (No pure black voids) */
     --m3-surface: #111318;
     --m3-surface-dim: #0E1014;
@@ -108,35 +123,35 @@
     --m3-surface-container-highest: #303542;
 
     --m3-on-surface: #E8EDF5;
-    --m3-on-surface-variant: #9AA5B8;
-    --m3-on-surface-subtle: #78849A;
-    --m3-outline: #525B6E;
-    --m3-outline-variant: rgba(255, 255, 255, 0.10);
-    --m3-scrim: rgba(0, 0, 0, 0.60);
-    --m3-focus-ring: rgba(168, 199, 250, 0.30);
+    --m3-on-surface-variant: #AEB8C9;
+    --m3-on-surface-subtle: #94A0B6;
+    --m3-outline: #6E788E;
+    --m3-outline-variant: rgba(255, 255, 255, 0.14);
+    --m3-scrim: rgba(0, 0, 0, 0.65);
+    --m3-focus-ring: rgba(168, 199, 250, 0.34);
 
     /* Semantic Status Tones (WCAG AA compliant in Dark) */
-    --m3-tone-success-bg: rgba(52, 211, 153, 0.14);
+    --m3-tone-success-bg: rgba(52, 211, 153, 0.16);
     --m3-tone-success-text: #6EE7B7;
-    --m3-tone-cobalt-bg: rgba(168, 199, 250, 0.15);
+    --m3-tone-cobalt-bg: rgba(168, 199, 250, 0.16);
     --m3-tone-cobalt-text: #A8C7FA;
-    --m3-tone-amber-bg: rgba(251, 191, 36, 0.14);
+    --m3-tone-amber-bg: rgba(251, 191, 36, 0.16);
     --m3-tone-amber-text: #FCD34D;
-    --m3-tone-purple-bg: rgba(192, 132, 252, 0.15);
-    --m3-tone-purple-text: #D8B4FE;
-    --m3-tone-danger-bg: rgba(248, 113, 113, 0.15);
-    --m3-tone-danger-text: #FCA5A5;
-    --m3-tone-neutral-bg: rgba(148, 163, 184, 0.14);
-    --m3-tone-neutral-text: #CBD5E1;
+    --m3-tone-purple-bg: rgba(192, 132, 252, 0.16);
+    --m3-tone-purple-text: #E9D5FF;
+    --m3-tone-danger-bg: rgba(248, 113, 113, 0.18);
+    --m3-tone-danger-text: #FECACA;
+    --m3-tone-neutral-bg: rgba(148, 163, 184, 0.16);
+    --m3-tone-neutral-text: #E2E8F0;
 
     --trackora-nav-bg: #171A21;
-    --trackora-nav-border: rgba(255, 255, 255, 0.08);
+    --trackora-nav-border: rgba(255, 255, 255, 0.10);
     --trackora-heading: #E8EDF5;
 
-    --trackora-form-border: #333B4B;
-    --trackora-form-placeholder: #78849A;
+    --trackora-form-border: #4B5569;
+    --trackora-form-placeholder: #94A0B6;
     --trackora-form-tag-text: #A8C7FA;
-    --trackora-form-danger-border: rgba(252, 165, 165, 0.35);
+    --trackora-form-danger-border: rgba(254, 202, 202, 0.38);
   }
 }
 
@@ -195,6 +210,13 @@ a {
   user-select: none;
 }
 
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
 /* Enable native Android long-press copy/paste inside inputs & copyable fields */
 input,
 textarea,
@@ -208,30 +230,46 @@ select,
 
 /* Safe Area Insets for Edge-to-Edge Android */
 .pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 12px);
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
 }
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* Subtle Screen Transition Respecting Reduced Motion */
+/* M3 Expressive Spring Motion on Navigation & Sheets */
 .trackora-screen {
-  animation: trackoraFadeIn 160ms cubic-bezier(0.2, 0, 0, 1);
+  animation: trackoraSpringIn 280ms var(--m3-spring-spatial);
 }
 
-@keyframes trackoraFadeIn {
+.trackora-sheet-enter {
+  animation: trackoraSheetSpring 300ms var(--m3-spring-spatial);
+}
+
+@keyframes trackoraSpringIn {
   from {
-    opacity: 0.72;
-    transform: translateY(4px);
+    opacity: 0.65;
+    transform: translateY(8px) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes trackoraSheetSpring {
+  from {
+    opacity: 0.72;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .trackora-screen,
+  .trackora-sheet-enter,
   *,
   *::before,
   *::after {
@@ -242,7 +280,7 @@ select,
   }
 }
 
-/* Material 3 Expressive 4-Destination Bottom Navigation Bar */
+/* Material 3 Expressive 4-Destination Bottom Navigation Bar (Compact Phones) */
 .trackora-nav {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -252,6 +290,12 @@ select,
   background-color: var(--trackora-nav-bg);
   border-top: 1px solid var(--trackora-nav-border);
   padding: 6px max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+
+@media (min-width: 768px) {
+  .trackora-nav {
+    display: none;
+  }
 }
 
 .trackora-nav-item {
@@ -265,7 +309,7 @@ select,
   padding: 2px 4px;
   color: var(--m3-on-surface-variant);
   border-radius: 16px;
-  transition: color 150ms cubic-bezier(0.2, 0, 0, 1);
+  transition: color 200ms var(--m3-spring-effects);
 }
 
 .trackora-nav-icon {
@@ -275,11 +319,11 @@ select,
   width: 60px;
   height: 32px;
   border-radius: 9999px;
-  transition: background-color 150ms cubic-bezier(0.2, 0, 0, 1), transform 150ms cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color 220ms var(--m3-spring-effects), transform 280ms var(--m3-spring-spatial);
 }
 
 .trackora-nav-item:active .trackora-nav-icon {
-  transform: scale(0.95);
+  transform: scale(0.92);
 }
 
 .trackora-nav-item[aria-current="page"] {
@@ -290,6 +334,7 @@ select,
 .trackora-nav-item[aria-current="page"] .trackora-nav-icon {
   background-color: var(--m3-primary-container);
   color: var(--m3-on-primary-container);
+  transform: scale(1.04);
 }
 
 .trackora-nav-label {
@@ -305,6 +350,72 @@ select,
 .trackora-nav-item:focus-visible {
   outline: 2px solid var(--m3-primary);
   outline-offset: -2px;
+}
+
+/* Adaptive M3 Navigation Rail (Tablets & Expanded Screens >= 768px) */
+.trackora-rail {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .trackora-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: none;
+    width: 88px;
+    padding: 16px 10px;
+    background-color: var(--trackora-nav-bg);
+    border-inline-end: 1px solid var(--trackora-nav-border);
+    z-index: 25;
+  }
+}
+
+@media (min-width: 1024px) {
+  .trackora-rail {
+    width: 224px;
+    padding: 16px 14px;
+  }
+}
+
+.trackora-rail-item {
+  min-height: 56px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 18px;
+  color: var(--m3-on-surface-variant);
+  transition: background-color 200ms var(--m3-spring-effects), color 200ms var(--m3-spring-effects), transform 260ms var(--m3-spring-spatial);
+}
+
+@media (min-width: 1024px) {
+  .trackora-rail-item {
+    min-height: 52px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 8px 16px;
+    border-radius: 9999px;
+  }
+}
+
+.trackora-rail-item:hover {
+  background-color: var(--m3-surface-container);
+  color: var(--m3-on-surface);
+}
+
+.trackora-rail-item:active {
+  transform: scale(0.97);
+}
+
+.trackora-rail-item[aria-current="page"] {
+  background-color: var(--m3-primary-container);
+  color: var(--m3-on-primary-container);
+  font-weight: 600;
 }
 
 /* Header & Shared M3 Controls */
@@ -336,20 +447,20 @@ select,
   color: var(--m3-on-surface);
 }
 
-/* Primary Calm Cobalt Filled CTA */
+/* Primary Calm Cobalt / Opt-in Dynamic Filled CTA */
 .trackora-btn-primary {
-  background-color: #0B57D0;
-  color: #FFFFFF;
+  background-color: var(--trackora-btn-primary-bg);
+  color: var(--trackora-btn-primary-fg);
   min-height: 48px;
-  transition: background-color 140ms ease, transform 120ms ease;
+  transition: background-color 140ms ease, transform 220ms var(--m3-spring-spatial);
 }
 
 .trackora-btn-primary:hover {
-  background-color: #0842A0;
+  background-color: var(--trackora-btn-primary-hover);
 }
 
 .trackora-btn-primary:active {
-  transform: scale(0.985);
+  transform: scale(0.98);
 }
 
 /* Secondary Tonal CTA */
@@ -357,7 +468,7 @@ select,
   background-color: var(--m3-primary-container);
   color: var(--m3-on-primary-container);
   min-height: 48px;
-  transition: filter 140ms ease, transform 120ms ease;
+  transition: filter 140ms ease, transform 220ms var(--m3-spring-spatial);
 }
 
 .trackora-btn-tonal:hover {
@@ -365,7 +476,7 @@ select,
 }
 
 .trackora-btn-tonal:active {
-  transform: scale(0.985);
+  transform: scale(0.98);
 }
 
 /* Outlined / Subtle Surface Button */
@@ -374,7 +485,7 @@ select,
   color: var(--m3-on-surface);
   border: 1px solid var(--m3-outline-variant);
   min-height: 48px;
-  transition: background-color 140ms ease;
+  transition: background-color 140ms ease, transform 200ms var(--m3-spring-spatial);
 }
 
 .trackora-btn-surface:hover {
@@ -486,7 +597,7 @@ select,
   background-color: var(--m3-surface-container);
   border: 1px solid var(--m3-outline-variant);
   color: var(--m3-on-surface);
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .trackora-option-btn:hover {
@@ -516,27 +627,6 @@ select,
 .trackora-signature-preview {
   background-color: #FFFFFF;
   border: 1px solid var(--m3-outline-variant);
-}
-
-/* Native Dialog Backdrop & Sheet */
-.trackora-dialog-sheet {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: none;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  background-color: var(--m3-surface);
-  color: var(--m3-on-surface);
-}
-
-.trackora-dialog-sheet::backdrop {
-  background-color: var(--m3-scrim);
 }
 
 /* Web / PWA Print Sheet Isolation */

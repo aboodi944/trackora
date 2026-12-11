@@ -437,4 +437,105 @@ describe('Trackora syncEngine', () => {
     expect((res.conflictCopy as SoftwareLicense).name.length <= 160).toBe(true);
     expect(isValidStableId(res.conflictCopy!.id)).toBe(true);
   });
+
+  it('syncs and restores > 500 records without 500-record truncation and keeps owner-scoped Firestore queries', () => {
+    const storage = createMemoryStorage();
+    const remoteAssets = Array.from({ length: 650 }, (_, i) =>
+      makeAsset({
+        id: `ast-bulk-${i}`,
+        tag: `TAG-${i}`,
+        ownerUid: 'uid-bulk',
+        version: 2,
+        deleted: i === 640,
+        deletedAt: i === 640 ? 9000 : null,
+      })
+    );
+    const localPendingAsset = makeAsset({
+      id: 'ast-bulk-10',
+      tag: 'TAG-10',
+      location: 'Offline Edit Desk',
+      version: 3,
+      ownerUid: 'uid-bulk',
+    });
+    const outbox = enqueuePendingOp(
+      'asset',
+      localPendingAsset.id,
+      'upsert',
+      localPendingAsset,
+      2,
+      storage,
+      2000,
+      'uid-bulk'
+    );
+
+    const merged = mergeRemoteWithLocal('asset', [localPendingAsset], remoteAssets, outbox);
+    expect(merged.length).toBe(650);
+    expect(merged.find((a) => a.id === 'ast-bulk-10')?.location).toBe('Offline Edit Desk');
+    expect(merged.find((a) => a.id === 'ast-bulk-640')?.deleted).toBe(true);
+    expect(merged.find((a) => a.id === 'ast-bulk-649')?.tag).toBe('TAG-649');
+
+    const firestoreSyncSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/services/firestoreSync.ts'),
+      'utf8'
+    );
+    expect(firestoreSyncSrc.includes('limit(500)')).toBe(false);
+    expect(firestoreSyncSrc.includes("where('ownerUid', '==', uid)")).toBe(true);
+  });
+
+  it('wires native Android Credential Manager explicit chooser on UI thread and registers all Capacitor plugins', () => {
+    const pluginJava = fs.readFileSync(
+      path.resolve(process.cwd(), 'android/app/src/main/java/com/trackora/itassets/GoogleAuthPlugin.java'),
+      'utf8'
+    );
+    const dynamicThemeJava = fs.readFileSync(
+      path.resolve(process.cwd(), 'android/app/src/main/java/com/trackora/itassets/DynamicThemePlugin.java'),
+      'utf8'
+    );
+    const mainActivityJava = fs.readFileSync(
+      path.resolve(process.cwd(), 'android/app/src/main/java/com/trackora/itassets/MainActivity.java'),
+      'utf8'
+    );
+    const topBarTsx = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/TopBar.tsx'),
+      'utf8'
+    );
+    const buildGradle = fs.readFileSync(
+      path.resolve(process.cwd(), 'android/app/build.gradle'),
+      'utf8'
+    );
+
+    expect(pluginJava.includes('GetSignInWithGoogleOption')).toBe(true);
+    expect(pluginJava.includes('activity.runOnUiThread')).toBe(true);
+    expect(pluginJava.includes('cancelSignIn')).toBe(true);
+    expect(dynamicThemeJava.includes('Build.VERSION_CODES.S')).toBe(true);
+    expect(mainActivityJava.includes('registerPlugin(GoogleAuthPlugin.class)')).toBe(true);
+    expect(mainActivityJava.includes('registerPlugin(DynamicThemePlugin.class)')).toBe(true);
+    expect(mainActivityJava.includes('registerPlugin(BackupFilePlugin.class)')).toBe(true);
+    expect(mainActivityJava.includes('registerPlugin(LabelPrintPlugin.class)')).toBe(true);
+    // Signed-out header tap calls onGoogleSignIn directly and provides cancel/retry outside closed sheet
+    expect(topBarTsx.includes('void onGoogleSignIn()')).toBe(true);
+    expect(topBarTsx.includes('onCancelSignIn')).toBe(true);
+    expect(topBarTsx.includes('showPersistentAuthErrorBar')).toBe(true);
+    expect(buildGradle.includes('versionCode 19')).toBe(true);
+    expect(buildGradle.includes('versionName "1.5.8"')).toBe(true);
+  });
+
+  it('computes WCAG luminance contrast ratios accurately for dynamic palette fallbacks', async () => {
+    const { getContrastRatio } = await import('../utils/dynamicTheme');
+    expect(getContrastRatio('#0B57D0', '#FFFFFF') >= 4.5).toBe(true);
+    expect(getContrastRatio('#A8C7FA', '#111318') >= 4.5).toBe(true);
+    expect(getContrastRatio('#041E49', '#D3E3FD') >= 4.5).toBe(true);
+  });
+
+  it('normalizes Google Sign-In cancellation vs actionable errors', async () => {
+    const { normalizeAuthError } = await import('./firebaseAuth');
+    const canceled = normalizeAuthError({ code: 'CANCELED', message: 'Google Sign-In was canceled.' });
+    expect(canceled.isCanceled).toBe(true);
+    expect(canceled.code).toBe('CANCELED');
+
+    const netErr = normalizeAuthError({ code: 'auth/network-request-failed', message: 'Network failed' });
+    expect(netErr.isCanceled).toBe(false);
+    expect(netErr.code).toBe('auth/network-request-failed');
+  });
 });
+

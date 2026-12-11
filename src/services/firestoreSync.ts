@@ -3,7 +3,6 @@ import {
   doc,
   getDocs,
   getDocsFromServer,
-  limit,
   onSnapshot,
   query,
   runTransaction,
@@ -251,15 +250,18 @@ export async function syncUserProfileDoc(user: User, deviceId: string): Promise<
   }
 }
 
+export function buildOwnerCollectionQuery(uid: string, subCol: 'assets' | 'licenses') {
+  return query(collection(db, `users/${uid}/${subCol}`), where('ownerUid', '==', uid));
+}
+
 export async function fetchRemoteCollectionsForAccount(
   uid: string,
   deviceId: string
 ): Promise<{ assets: ITAsset[]; licenses: SoftwareLicense[]; fromServer: boolean }> {
   const assetsPath = `users/${uid}/assets`;
-  const licensesPath = `users/${uid}/licenses`;
 
-  const assetsQuery = query(collection(db, assetsPath), where('ownerUid', '==', uid), limit(500));
-  const licensesQuery = query(collection(db, licensesPath), where('ownerUid', '==', uid), limit(500));
+  const assetsQuery = buildOwnerCollectionQuery(uid, 'assets');
+  const licensesQuery = buildOwnerCollectionQuery(uid, 'licenses');
 
   let fromServer = true;
   let assetSnap;
@@ -461,8 +463,8 @@ export function subscribeAccountCollections(
   const assetsPath = `users/${uid}/assets`;
   const licensesPath = `users/${uid}/licenses`;
 
-  const assetsQuery = query(collection(db, assetsPath), where('ownerUid', '==', uid), limit(500));
-  const licensesQuery = query(collection(db, licensesPath), where('ownerUid', '==', uid), limit(500));
+  const assetsQuery = buildOwnerCollectionQuery(uid, 'assets');
+  const licensesQuery = buildOwnerCollectionQuery(uid, 'licenses');
   const syncedKey = getLastSyncedStorageKey(uid);
 
   const unsubAssets = onSnapshot(

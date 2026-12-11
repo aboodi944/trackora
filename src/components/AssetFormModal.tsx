@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ITAsset, AssetCategory, AssetStatus, Department } from '../types/asset';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useFocusTrap } from '../utils/useFocusTrap';
 
 interface AssetFormModalProps {
   isOpen: boolean;
@@ -106,6 +107,9 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   const modelInputRef = useRef<HTMLInputElement | null>(null);
   const warrantyInputRef = useRef<HTMLInputElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useFocusTrap(isOpen, dialogRef, onClose);
 
   useEffect(() => {
     if (!isOpen) {
@@ -255,7 +259,9 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col trackora-asset-modal pt-safe"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="trackora-sheet-enter fixed inset-0 z-50 flex flex-col trackora-asset-modal pt-safe outline-none"
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"
@@ -289,7 +295,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
           ref={scrollContainerRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5"
         >
-          <div className="w-full max-w-lg mx-auto space-y-5 pb-4 text-start">
+          <div className="w-full max-w-2xl mx-auto space-y-5 pb-4 text-start">
             {formError && (
               <div
                 role="alert"
@@ -317,7 +323,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       <button
                         type="button"
                         onClick={handleGenerateTag}
-                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold trackora-option-btn"
+                        className="min-h-[48px] px-3.5 py-2 rounded-xl text-xs font-semibold trackora-option-btn"
                       >
                         {t('autoTag')}
                       </button>
@@ -456,7 +462,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       <span
                         className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
                           selected
-                            ? 'bg-[#0B57D0] border-[#0B57D0] text-white'
+                            ? 'bg-[var(--m3-primary)] border-[var(--m3-primary)] text-[var(--m3-on-primary)]'
                             : 'border-[var(--m3-outline)] text-transparent'
                         }`}
                       >
@@ -505,7 +511,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                       <span
                         className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
                           selected
-                            ? 'bg-[#0B57D0] border-[#0B57D0] text-white'
+                            ? 'bg-[var(--m3-primary)] border-[var(--m3-primary)] text-[var(--m3-on-primary)]'
                             : 'border-[var(--m3-outline)] text-transparent'
                         }`}
                       >
@@ -578,7 +584,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                           role="radio"
                           aria-checked={selected}
                           onClick={() => setLifespanMonths(opt.value)}
-                          className="min-h-[44px] rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 trackora-option-btn"
+                          className="min-h-[48px] rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 trackora-option-btn"
                         >
                           <span>{opt.label}</span>
                           {selected && <Check className="w-4 h-4 shrink-0" />}
@@ -601,7 +607,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                         setPurchaseDate(getTodayIso());
                         if (formError) setFormError(null);
                       }}
-                      className="px-2.5 py-1 rounded-lg text-[11px] font-semibold trackora-option-btn"
+                      className="min-h-[48px] px-3.5 py-2 rounded-xl text-xs font-semibold trackora-option-btn"
                     >
                       Today
                     </button>
@@ -636,7 +642,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                           setWarrantyExpires('');
                           if (formError) setFormError(null);
                         }}
-                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold trackora-option-btn"
+                        className="min-h-[48px] px-3.5 py-2 rounded-xl text-xs font-semibold trackora-option-btn"
                       >
                         Clear
                       </button>
@@ -656,7 +662,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                           type="button"
                           aria-pressed={isPresetActive}
                           onClick={() => handleWarrantyYearsPreset(yrs)}
-                          className="min-h-[40px] rounded-xl px-2 py-1.5 text-xs font-semibold trackora-option-btn"
+                          className="min-h-[48px] rounded-xl px-2 py-1.5 text-xs font-semibold trackora-option-btn"
                         >
                           +{yrs} {yrs === 1 ? 'Yr' : 'Yrs'}
                         </button>
@@ -774,7 +780,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
 
         {/* Sticky Bottom Footer */}
         <footer className="px-4 sm:px-6 py-3 border-t trackora-asset-modal-bar pb-safe shrink-0">
-          <div className="w-full max-w-lg mx-auto flex items-center gap-3">
+          <div className="w-full max-w-2xl mx-auto flex items-center gap-3">
             <button
               type="button"
               onClick={onClose}

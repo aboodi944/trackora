@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Home, Laptop, ClipboardCheck, LayoutGrid } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { useFocusTrap } from '../utils/useFocusTrap';
 
 const steps = [
   {
@@ -27,6 +29,7 @@ const steps = [
 const seenKey = 'trackora.firstRunGuide.v1';
 
 export function FirstRunGuide() {
+  const { isRtl } = useLanguage();
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(seenKey) !== 'done';
@@ -35,9 +38,8 @@ export function FirstRunGuide() {
     }
   });
   const [index, setIndex] = useState(0);
-  if (!open) return null;
+  const dialogRef = useRef<HTMLElement>(null);
 
-  const { title, detail, Icon } = steps[index];
   const finish = () => {
     try {
       localStorage.setItem(seenKey, 'done');
@@ -47,13 +49,24 @@ export function FirstRunGuide() {
     setOpen(false);
   };
 
+  useFocusTrap(open, dialogRef, finish);
+
+  if (!open) return null;
+
+  const { title, detail, Icon } = steps[index];
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--m3-scrim)] p-4">
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-[var(--m3-scrim)] p-4"
+      dir={isRtl ? 'rtl' : 'ltr'}
+    >
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="trackora-guide-title"
-        className="w-full max-w-sm rounded-[28px] trackora-modal-card p-6 shadow-xl"
+        className="trackora-sheet-enter w-full max-w-sm rounded-[28px] trackora-modal-card p-6 shadow-xl outline-none"
       >
         <div key={index} className="trackora-screen grid gap-3" aria-live="polite">
           <div className="grid size-12 place-items-center rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]">

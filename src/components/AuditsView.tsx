@@ -118,7 +118,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
       className="flex-1 overflow-y-auto px-4 py-4 pb-6"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      <div className="mx-auto max-w-4xl space-y-4">
+      <div className="mx-auto max-w-5xl space-y-4">
         {/* Audit Zone Selector & Live Counters */}
         <section className="trackora-card rounded-3xl p-4 space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -136,7 +136,8 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
                 void triggerNativeHaptic('tap');
                 onOpenScanner();
               }}
-              className="trackora-btn-tonal rounded-full px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 shrink-0"
+              aria-label={t('scanWithCamera')}
+              className="min-h-[48px] trackora-btn-tonal rounded-full px-4 py-2 text-xs font-semibold flex items-center gap-1.5 shrink-0"
             >
               <Camera className="w-4 h-4" aria-hidden="true" />
               <span className="hidden sm:inline">{t('scanWithCamera')}</span>
@@ -157,7 +158,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
                   setSelectedLocation('');
                   handleResetSession();
                 }}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                className={`min-h-[48px] px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                   activeLocation === ''
                     ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
                     : 'bg-[var(--m3-surface-container)] text-[var(--m3-on-surface-variant)]'
@@ -174,7 +175,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
                     setSelectedLocation(loc);
                     handleResetSession();
                   }}
-                  className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  className={`min-h-[48px] px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                     activeLocation === loc
                       ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
                       : 'bg-[var(--m3-surface-container)] text-[var(--m3-on-surface-variant)]'
@@ -256,7 +257,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleReconcileMismatch(m.tag)}
-                    className="min-h-[38px] px-3.5 py-1.5 rounded-full trackora-btn-tonal text-xs font-semibold shrink-0"
+                    className="min-h-[48px] px-4 py-2 rounded-full trackora-btn-tonal text-xs font-semibold shrink-0"
                   >
                     Update
                   </button>
@@ -276,7 +277,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
               <button
                 type="button"
                 onClick={handleResetSession}
-                className="min-h-[40px] px-2 text-xs font-medium text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] flex items-center gap-1"
+                className="min-h-[48px] px-3 rounded-full text-xs font-medium text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] flex items-center gap-1"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Reset</span>

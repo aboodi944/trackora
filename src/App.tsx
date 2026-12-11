@@ -9,7 +9,7 @@ import { ITAsset, SoftwareLicense, PricingTier, MaintenanceLog, Department, Sync
 import { AndroidFrame } from './components/AndroidFrame';
 import { FirstRunGuide } from './components/FirstRunGuide';
 import { TopBar } from './components/TopBar';
-import { BottomNav, TabType } from './components/BottomNav';
+import { BottomNav, SideNavRail, TabType } from './components/BottomNav';
 import { DashboardView } from './components/DashboardView';
 import { AssetsListView } from './components/AssetsListView';
 import { AuditsView } from './components/AuditsView';
@@ -30,11 +30,20 @@ import {
   registerAndroidBackHandler,
   registerAppResumeHandler,
 } from './utils/nativeAndroid';
+import {
+  getDynamicColorOptIn,
+  isDynamicWallpaperColorSupported,
+  setDynamicColorOptIn,
+  syncDynamicWallpaperTheme,
+} from './utils/dynamicTheme';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import {
-  subscribeAuthState,
-  signInWithGoogleSync,
+  FormattedAuthError,
+  cancelGoogleSignIn,
   logoutGoogle,
+  normalizeAuthError,
+  signInWithGoogleSync,
+  subscribeAuthState,
 } from './services/firebaseAuth';
 import {
   LOCAL_WORKSPACE_SCOPE,
@@ -109,6 +118,12 @@ function MainAppContent() {
   // Account & Cloud Sync state
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<FormattedAuthError | null>(null);
+  const [isAccountSheetOpen, setIsAccountSheetOpen] = useState(false);
+  const [dynamicColorsEnabled, setDynamicColorsEnabled] = useState<boolean>(() =>
+    getDynamicColorOptIn()
+  );
+  const [isDynamicColorSupported, setIsDynamicColorSupported] = useState(false);
   const [syncPhase, setSyncPhase] = useState<SyncPhase>('signed_out');
   const [pendingCount, setPendingCount] = useState<number>(() => initialLocalWorkspace.outbox.length);
   const [conflictCount, setConflictCount] = useState<number>(0);
@@ -176,7 +191,25 @@ function MainAppContent() {
 
   useEffect(() => {
     void initNativeAndroidShell();
+    void isDynamicWallpaperColorSupported().then(setIsDynamicColorSupported);
   }, []);
+
+  useEffect(() => {
+    void syncDynamicWallpaperTheme(dynamicColorsEnabled);
+    if (!dynamicColorsEnabled || typeof window === 'undefined') return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSchemeChange = () => {
+      void syncDynamicWallpaperTheme(true);
+    };
+    media.addEventListener('change', handleSchemeChange);
+    const unregisterResume = registerAppResumeHandler(() => {
+      void syncDynamicWallpaperTheme(true);
+    });
+    return () => {
+      media.removeEventListener('change', handleSchemeChange);
+      unregisterResume();
+    };
+  }, [dynamicColorsEnabled]);
 
   const clearRetryTimer = useCallback(() => {
     if (retryTimerRef.current !== null) {
@@ -447,6 +480,7 @@ function MainAppContent() {
   // Android hardware back handler
   useEffect(() => {
     return registerAndroidBackHandler(() => {
+      if (isAccountSheetOpen) { setIsAccountSheetOpen(false); return true; }
       if (isDriveOpen) { setIsDriveOpen(false); return true; }
       if (isMonetizationOpen) { setIsMonetizationOpen(false); return true; }
       if (isPrintOpen) { setIsPrintOpen(false); return true; }
@@ -461,6 +495,7 @@ function MainAppContent() {
       return false;
     });
   }, [
+    isAccountSheetOpen,
     isDriveOpen,
     isMonetizationOpen,
     isPrintOpen,
@@ -504,17 +539,33 @@ function MainAppContent() {
   };
 
   const handleGoogleSignIn = async () => {
+    setAuthError(null);
     setIsAuthLoading(true);
     setSyncErrorMessage(null);
     try {
       await signInWithGoogleSync();
+      setAuthError(null);
       playBeep('success');
+    } catch (err: unknown) {
+      setAuthError(normalizeAuthError(err));
+      playBeep('error');
     } finally {
       setIsAuthLoading(false);
     }
   };
 
+  const handleCancelSignIn = async () => {
+    await cancelGoogleSignIn();
+    setIsAuthLoading(false);
+    setAuthError({
+      code: 'CANCELED',
+      message: 'Google sign-in was canceled. Tap Sign in to choose an account.',
+      isCanceled: true,
+    });
+  };
+
   const handleGoogleSignOut = async () => {
+    setAuthError(null);
     setIsAuthLoading(true);
     try {
       clearRetryTimer();
@@ -524,10 +575,18 @@ function MainAppContent() {
       await logoutGoogle();
       setSyncPhase('signed_out');
       setSyncErrorMessage(null);
+      setIsAccountSheetOpen(false);
       playBeep('success');
+    } catch (err: unknown) {
+      setAuthError(normalizeAuthError(err));
     } finally {
       setIsAuthLoading(false);
     }
+  };
+
+  const handleToggleDynamicColors = (enabled: boolean) => {
+    setDynamicColorOptIn(enabled);
+    setDynamicColorsEnabled(enabled);
   };
 
   const handleSyncNow = async () => {
@@ -991,55 +1050,71 @@ function MainAppContent() {
         authUser={authUser}
         syncStatus={syncStatus}
         isAuthLoading={isAuthLoading}
+        authError={authError}
+        isAccountSheetOpen={isAccountSheetOpen}
+        onOpenAccountSheet={() => setIsAccountSheetOpen(true)}
+        onCloseAccountSheet={() => setIsAccountSheetOpen(false)}
+        onDismissAuthError={() => setAuthError(null)}
         onGoogleSignIn={handleGoogleSignIn}
+        onCancelSignIn={handleCancelSignIn}
         onGoogleSignOut={handleGoogleSignOut}
         onSyncNow={handleSyncNow}
       />
 
-      <main key={currentTab} className="trackora-screen flex min-h-0 flex-1 flex-col" dir={isRtl ? 'rtl' : 'ltr'}>
-        {currentTab === 'home' && (
-          <DashboardView
-            assets={visibleAssets}
-            licenses={visibleLicenses}
-            onOpenScanner={() => setIsScannerOpen(true)}
-            onOpenAddModal={() => handleOpenAddModal()}
-            onSelectAsset={handleSelectAsset}
-            onViewAllAssets={() => setCurrentTab('assets')}
-          />
-        )}
+      <div className="flex flex-1 min-h-0 overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
+        <SideNavRail currentTab={currentTab} onSelectTab={setCurrentTab} />
 
-        {currentTab === 'assets' && (
-          <AssetsListView
-            assets={visibleAssets}
-            onSelectAsset={handleSelectAsset}
-            onOpenAddModal={() => handleOpenAddModal()}
-            onOpenScanner={() => setIsScannerOpen(true)}
-          />
-        )}
+        <main key={currentTab} className="trackora-screen flex min-h-0 flex-1 flex-col overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
+          {currentTab === 'home' && (
+            <DashboardView
+              assets={visibleAssets}
+              licenses={visibleLicenses}
+              onOpenScanner={() => setIsScannerOpen(true)}
+              onOpenAddModal={() => handleOpenAddModal()}
+              onSelectAsset={handleSelectAsset}
+              onViewAllAssets={() => setCurrentTab('assets')}
+            />
+          )}
 
-        {currentTab === 'audits' && (
-          <AuditsView
-            assets={visibleAssets}
-            onCompleteAudit={handleCompleteAudit}
-            onUpdateAssetLocation={handleUpdateAssetLocation}
-            onOpenScanner={() => setIsScannerOpen(true)}
-          />
-        )}
+          {currentTab === 'assets' && (
+            <AssetsListView
+              assets={visibleAssets}
+              onSelectAsset={handleSelectAsset}
+              onOpenAddModal={() => handleOpenAddModal()}
+              onOpenScanner={() => setIsScannerOpen(true)}
+            />
+          )}
 
-        {currentTab === 'more' && (
-          <MoreView
-            licenses={visibleLicenses}
-            activeTier={activeTier}
-            onAddLicense={handleAddLicense}
-            onOpenMonetization={() => setIsMonetizationOpen(true)}
-            onOpenDriveModal={openDriveBackup}
-            onExportData={handleExportData}
-            onResetData={handleResetData}
-          />
-        )}
-      </main>
+          {currentTab === 'audits' && (
+            <AuditsView
+              assets={visibleAssets}
+              onCompleteAudit={handleCompleteAudit}
+              onUpdateAssetLocation={handleUpdateAssetLocation}
+              onOpenScanner={() => setIsScannerOpen(true)}
+            />
+          )}
 
-      {/* Four-Destination Material 3 Navigation Bar */}
+          {currentTab === 'more' && (
+            <MoreView
+              authUser={authUser}
+              syncStatus={syncStatus}
+              licenses={visibleLicenses}
+              activeTier={activeTier}
+              dynamicColorsEnabled={dynamicColorsEnabled}
+              isDynamicColorSupported={isDynamicColorSupported}
+              onToggleDynamicColors={handleToggleDynamicColors}
+              onOpenAccountSheet={() => setIsAccountSheetOpen(true)}
+              onAddLicense={handleAddLicense}
+              onOpenMonetization={() => setIsMonetizationOpen(true)}
+              onOpenDriveModal={openDriveBackup}
+              onExportData={handleExportData}
+              onResetData={handleResetData}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Four-Destination Material 3 Bottom Navigation Bar (Phones) */}
       <BottomNav
         currentTab={currentTab}
         onSelectTab={setCurrentTab}

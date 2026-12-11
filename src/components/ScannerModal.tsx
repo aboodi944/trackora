@@ -18,6 +18,7 @@ import { DecodeHintType } from '@zxing/library';
 import { ITAsset } from '../types/asset';
 import { playBeep } from '../utils/audio';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useFocusTrap } from '../utils/useFocusTrap';
 
 interface ScannerModalProps {
   isOpen: boolean;
@@ -53,7 +54,10 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const assetsRef = useRef<ITAsset[]>(assets);
+
+  useFocusTrap(isOpen, dialogRef, onClose);
   const lastScanRef = useRef<{ code: string; time: number }>({ code: '', time: 0 });
   const isPausedRef = useRef<boolean>(false);
 
@@ -265,8 +269,15 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="scanner-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-md h-full md:h-[690px] trackora-modal-shell md:rounded-[28px] border flex flex-col overflow-hidden shadow-xl relative">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="trackora-sheet-enter w-full max-w-md h-full md:h-[690px] trackora-modal-shell md:rounded-[28px] border flex flex-col overflow-hidden shadow-xl relative outline-none"
+      >
         {/* Top Header */}
         <div className="h-14 px-4 trackora-modal-bar border-b flex items-center justify-between z-20 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -344,7 +355,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                   <button
                     type="button"
                     onClick={() => void startCamera(facingMode)}
-                    className="trackora-btn-primary rounded-full px-5 py-2.5 text-xs font-semibold flex items-center gap-1.5"
+                    className="min-h-[48px] trackora-btn-primary rounded-full px-5 py-2.5 text-xs font-semibold flex items-center gap-1.5"
                   >
                     <RefreshCw className="w-4 h-4" aria-hidden="true" />
                     <span>Retry Camera</span>
@@ -352,7 +363,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="trackora-btn-surface rounded-full px-5 py-2.5 text-xs font-semibold flex items-center gap-1.5"
+                    className="min-h-[48px] trackora-btn-surface rounded-full px-5 py-2.5 text-xs font-semibold flex items-center gap-1.5"
                   >
                     <ImagePlus className="w-4 h-4" aria-hidden="true" />
                     <span>Scan Photo</span>
@@ -517,7 +528,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[40px] flex items-center gap-1.5 rounded-full px-3 text-xs font-medium trackora-btn-tonal"
+                  className="min-h-[48px] flex items-center gap-1.5 rounded-full px-4 text-xs font-medium trackora-btn-tonal"
                 >
                   <ImagePlus size={16} aria-hidden="true" />
                   <span>Scan photo</span>

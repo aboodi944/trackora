@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Tag,
@@ -23,6 +23,7 @@ import {
   getDaysUntilWarranty,
 } from '../utils/assetCalculations';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useFocusTrap } from '../utils/useFocusTrap';
 
 interface AssetDetailModalProps {
   isOpen: boolean;
@@ -56,6 +57,9 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
   const [mntTech, setMntTech] = useState('');
   const [mntNotes, setMntNotes] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(isOpen && Boolean(asset), dialogRef, onClose);
 
   useEffect(() => {
     setConfirmingDelete(false);
@@ -94,8 +98,15 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="asset-detail-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-2xl trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[94dvh] overflow-hidden shadow-xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="trackora-sheet-enter w-full max-w-3xl trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[94dvh] overflow-hidden shadow-xl outline-none"
+      >
         {/* Google Wallet Pass-Style Header */}
         <div className="p-4 sm:p-5 trackora-modal-bar border-b flex items-start justify-between gap-2 shrink-0">
           <div className="flex items-start gap-3 min-w-0">
@@ -191,7 +202,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
               role="tab"
               aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[40px] px-3.5 py-1.5 rounded-full font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[48px] px-4 py-2 rounded-full font-medium transition-colors whitespace-nowrap shrink-0 ${
                 activeTab === tab.id
                   ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
                   : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)]'
@@ -248,7 +259,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                   </div>
                   <div className="w-full h-2 bg-[var(--m3-surface-container-high)] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#0B57D0] dark:bg-[#A8C7FA] rounded-full transition-all"
+                      className="h-full bg-[var(--m3-primary)] rounded-full transition-all"
                       style={{ width: `${dep.percentDepreciated}%` }}
                     />
                   </div>
@@ -430,7 +441,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowMntForm((prev) => !prev)}
-                  className="min-h-[44px] px-4 rounded-full trackora-btn-tonal text-xs font-semibold flex items-center gap-1.5"
+                  className="min-h-[48px] px-4 rounded-full trackora-btn-tonal text-xs font-semibold flex items-center gap-1.5"
                 >
                   <Wrench className="w-4 h-4" aria-hidden="true" />
                   <span>{showMntForm ? t('cancel') : t('logRepairRma')}</span>

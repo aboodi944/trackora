@@ -3,6 +3,7 @@ import { X, Check, RotateCcw, PenTool, ShieldCheck, Laptop, AlertCircle } from '
 import { ITAsset, Department } from '../types/asset';
 import { playBeep } from '../utils/audio';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useFocusTrap } from '../utils/useFocusTrap';
 
 interface SignatureModalProps {
   isOpen: boolean;
@@ -44,7 +45,10 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
   const { t, isRtl } = useLanguage();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
+
+  useFocusTrap(isOpen && Boolean(asset), dialogRef, onClose);
   const [hasSignature, setHasSignature] = useState(false);
 
   const [employeeName, setEmployeeName] = useState('');
@@ -174,8 +178,15 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="handover-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-lg trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[94dvh] overflow-hidden shadow-xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="trackora-sheet-enter w-full max-w-xl trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[94dvh] overflow-hidden shadow-xl outline-none"
+      >
         {/* Header */}
         <div className="h-14 px-4 trackora-modal-bar border-b flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -280,7 +291,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setDepartment(opt.value)}
-                    className="min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-medium trackora-option-btn"
+                    className="min-h-[48px] px-4 py-2 rounded-full text-xs font-medium trackora-option-btn"
                   >
                     {t(opt.key)}
                   </button>
@@ -304,7 +315,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setCondition(opt.value)}
-                    className="min-h-[44px] px-2.5 py-2 rounded-2xl text-xs font-medium flex items-center justify-center gap-1 trackora-option-btn"
+                    className="min-h-[48px] px-2.5 py-2 rounded-2xl text-xs font-medium flex items-center justify-center gap-1 trackora-option-btn"
                   >
                     {selected && <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
                     <span>{t(opt.key)}</span>
@@ -345,7 +356,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
               <button
                 type="button"
                 onClick={clearCanvas}
-                className="min-h-[40px] px-2 text-xs trackora-modal-muted hover:text-[var(--m3-on-surface)] flex items-center gap-1"
+                className="min-h-[48px] px-3 rounded-full text-xs trackora-modal-muted hover:text-[var(--m3-on-surface)] flex items-center gap-1"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t('clearSignature')}</span>

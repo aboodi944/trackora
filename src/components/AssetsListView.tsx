@@ -97,7 +97,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
     <div className="flex-1 flex flex-col overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
       {/* Search, Filter Chips & Contextual Actions */}
       <div className="px-4 pt-3 pb-2.5 space-y-2.5 border-b border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] shrink-0">
-        <div className="mx-auto max-w-4xl space-y-2.5">
+        <div className="mx-auto max-w-5xl space-y-2.5">
           {/* Search + Scan + Add Row */}
           <div className="flex items-center gap-2">
             <div className="relative flex-1 min-w-0">
@@ -111,14 +111,14 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('searchPlaceholder')}
                 aria-label={t('searchPlaceholder')}
-                className="w-full min-h-[48px] trackora-field rounded-full ps-10 pe-10 py-2.5 text-sm"
+                className="w-full min-h-[48px] trackora-field rounded-full ps-10 pe-12 py-2.5 text-sm"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label={t('close')}
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] absolute end-1.5 top-1/2 -translate-y-1/2"
+                  className="w-12 h-12 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] absolute end-0 top-1/2 -translate-y-1/2"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -162,7 +162,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors shrink-0 ${
+                  className={`min-h-[48px] px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors shrink-0 ${
                     active
                       ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
                       : 'bg-[var(--m3-surface-container)] text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)]'
@@ -184,7 +184,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedStatus(st.id)}
-                  className={`min-h-[34px] px-3 py-1 rounded-xl text-[11px] font-medium whitespace-nowrap transition-colors shrink-0 border ${
+                  className={`min-h-[48px] px-4 py-2 rounded-2xl text-xs font-medium whitespace-nowrap transition-colors shrink-0 border ${
                     active
                       ? 'border-[var(--m3-primary)] bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
                       : 'border-[var(--m3-outline-variant)] bg-transparent text-[var(--m3-on-surface-variant)]'
@@ -200,7 +200,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
 
       {/* Drive-Style Hardware List */}
       <div className="flex-1 overflow-y-auto px-4 py-4 pb-6">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-5xl">
           {filteredAssets.length === 0 ? (
             <div className="trackora-card rounded-3xl p-8 text-center space-y-3 mt-2">
               <div className="w-12 h-12 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center mx-auto">
@@ -218,7 +218,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAddModal}
-                  className="trackora-btn-primary rounded-full px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-2"
+                  className="min-h-[48px] trackora-btn-primary rounded-full px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-2"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>{t('addAsset')}</span>

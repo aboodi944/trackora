@@ -11,16 +11,24 @@ import {
   ArrowLeft,
   Palette,
   Trash2,
+  UserCheck,
 } from 'lucide-react';
-import { PricingTier, SoftwareLicense } from '../types/asset';
+import { User } from 'firebase/auth';
+import { PricingTier, SoftwareLicense, SyncStatusInfo } from '../types/asset';
 import { LicensesView } from './LicensesView';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LANGUAGES } from '../i18n/translations';
 import { isNativeAndroid, triggerNativeHaptic } from '../utils/nativeAndroid';
 
 interface MoreViewProps {
+  authUser: User | null;
+  syncStatus: SyncStatusInfo;
   licenses: SoftwareLicense[];
   activeTier: PricingTier;
+  dynamicColorsEnabled: boolean;
+  isDynamicColorSupported: boolean;
+  onToggleDynamicColors: (enabled: boolean) => void;
+  onOpenAccountSheet: () => void;
   onAddLicense: (lic: SoftwareLicense) => void;
   onOpenMonetization: () => void;
   onOpenDriveModal: () => void;
@@ -29,8 +37,14 @@ interface MoreViewProps {
 }
 
 export const MoreView: React.FC<MoreViewProps> = ({
+  authUser,
+  syncStatus,
   licenses,
   activeTier,
+  dynamicColorsEnabled,
+  isDynamicColorSupported,
+  onToggleDynamicColors,
+  onOpenAccountSheet,
   onAddLicense,
   onOpenMonetization,
   onOpenDriveModal,
@@ -69,7 +83,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
 
   return (
     <div className="flex-1 overflow-y-auto px-4 py-4 pb-6" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className="mx-auto max-w-2xl space-y-5">
+      <div className="mx-auto max-w-3xl space-y-5">
         {statusMessage && (
           <div
             role="status"
@@ -148,6 +162,35 @@ export const MoreView: React.FC<MoreViewProps> = ({
               type="button"
               onClick={() => {
                 void triggerNativeHaptic('tap');
+                onOpenAccountSheet();
+              }}
+              className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
+                <UserCheck className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
+                  {t('accountAndSync')}
+                </div>
+                <div className="text-xs text-[var(--m3-on-surface-variant)] truncate">
+                  {authUser
+                    ? authUser.email || authUser.displayName || t('syncStatusSynced')
+                    : syncStatus.pendingCount > 0
+                    ? `${t('syncStatusSignedOut')} (${syncStatus.pendingCount})`
+                    : t('syncStatusSignedOut')}
+                </div>
+              </div>
+              <ChevronRight
+                className={`w-5 h-5 text-[var(--m3-on-surface-subtle)] ${isRtl ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                void triggerNativeHaptic('tap');
                 setStatusMessage(null);
                 onOpenDriveModal();
               }}
@@ -222,7 +265,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmingReset(false)}
-                    className="min-h-[44px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
+                    className="min-h-[48px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
                   >
                     {t('cancel')}
                   </button>
@@ -233,7 +276,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                       setConfirmingReset(false);
                       setStatusMessage(t('resetDataDone'));
                     }}
-                    className="min-h-[44px] px-4 rounded-full bg-rose-600 text-white text-xs font-semibold"
+                    className="min-h-[48px] px-4 rounded-full bg-rose-600 text-white text-xs font-semibold"
                   >
                     {t('confirmDelete')}
                   </button>
@@ -311,6 +354,46 @@ export const MoreView: React.FC<MoreViewProps> = ({
                 </ul>
               )}
             </div>
+
+            {/* Opt-In Android 12+ System Wallpaper Colors */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={dynamicColorsEnabled}
+              disabled={!isDynamicColorSupported}
+              onClick={() => {
+                void triggerNativeHaptic('tap');
+                onToggleDynamicColors(!dynamicColorsEnabled);
+              }}
+              className="w-full min-h-[60px] px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors disabled:opacity-75"
+            >
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
+                  <Palette className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
+                    {t('dynamicWallpaperColors')}
+                  </div>
+                  <div className="text-xs text-[var(--m3-on-surface-variant)] leading-snug">
+                    {isDynamicColorSupported
+                      ? t('dynamicWallpaperColorsDesc')
+                      : t('dynamicWallpaperUnsupported')}
+                  </div>
+                </div>
+              </div>
+
+              <span
+                aria-hidden="true"
+                className={`w-12 h-7 rounded-full p-1 transition-colors flex items-center shrink-0 ${
+                  dynamicColorsEnabled && isDynamicColorSupported
+                    ? 'bg-[var(--m3-primary)] justify-end'
+                    : 'bg-[var(--m3-surface-container-highest)] justify-start border border-[var(--m3-outline)]'
+                }`}
+              >
+                <span className="w-5 h-5 rounded-full bg-white shadow-sm block" />
+              </span>
+            </button>
 
             <div className="min-h-[60px] px-4 py-3 flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-on-surface-variant)] flex items-center justify-center shrink-0">

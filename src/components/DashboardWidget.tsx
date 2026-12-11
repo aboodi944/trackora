@@ -117,7 +117,7 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
           <button
             type="button"
             onClick={() => setChartType('donut')}
-            className={`min-h-[36px] min-w-[36px] px-2.5 rounded-full flex items-center justify-center transition-colors ${
+            className={`min-h-[48px] min-w-[48px] px-3 rounded-full flex items-center justify-center transition-colors ${
               chartType === 'donut'
                 ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
                 : 'text-[var(--m3-on-surface-variant)]'
@@ -131,7 +131,7 @@ export const DashboardWidget: React.FC<DashboardWidgetProps> = ({ assets }) => {
           <button
             type="button"
             onClick={() => setChartType('bar')}
-            className={`min-h-[36px] min-w-[36px] px-2.5 rounded-full flex items-center justify-center transition-colors ${
+            className={`min-h-[48px] min-w-[48px] px-3 rounded-full flex items-center justify-center transition-colors ${
               chartType === 'bar'
                 ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]'
                 : 'text-[var(--m3-on-surface-variant)]'

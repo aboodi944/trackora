@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { X, Printer, Tag } from 'lucide-react';
 import { registerPlugin } from '@capacitor/core';
 import { ITAsset } from '../types/asset';
 import { generateQRCodeGrid, generateBarcodeBars } from '../utils/qr';
 import { useLanguage } from '../i18n/LanguageContext';
 import { isNativeAndroid } from '../utils/nativeAndroid';
+import { useFocusTrap } from '../utils/useFocusTrap';
 
 interface LabelPrintPlugin {
   printHtml(options: { html: string; jobName: string }): Promise<{ started: boolean }>;
@@ -201,6 +202,9 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
   const [copies, setCopies] = useState<number>(1);
   const [isPrinting, setIsPrinting] = useState(false);
   const [printMessage, setPrintMessage] = useState<{ type: 'status' | 'error'; text: string } | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useFocusTrap(isOpen && Boolean(asset), dialogRef, onClose);
 
   if (!isOpen || !asset) return null;
 
@@ -315,8 +319,15 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="print-label-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
       >
-        <div className="w-full max-w-md trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[92dvh] overflow-hidden shadow-xl">
+        <div
+          ref={dialogRef}
+          tabIndex={-1}
+          className="trackora-sheet-enter w-full max-w-md trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[92dvh] overflow-hidden shadow-xl outline-none"
+        >
           <div className="h-14 px-4 trackora-modal-bar border-b flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center shrink-0">
@@ -347,7 +358,7 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
                     type="button"
                     aria-pressed={labelSize === 'standard'}
                     onClick={() => setLabelSize('standard')}
-                    className="min-h-[40px] px-3 rounded-full text-xs font-medium trackora-option-btn"
+                    className="min-h-[48px] px-3.5 rounded-full text-xs font-medium trackora-option-btn"
                   >
                     {t('formatStandard')}
                   </button>
@@ -355,7 +366,7 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
                     type="button"
                     aria-pressed={labelSize === 'compact'}
                     onClick={() => setLabelSize('compact')}
-                    className="min-h-[40px] px-3 rounded-full text-xs font-medium trackora-option-btn"
+                    className="min-h-[48px] px-3.5 rounded-full text-xs font-medium trackora-option-btn"
                   >
                     {t('formatCompact')}
                   </button>
@@ -371,7 +382,7 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
                       key={num}
                       aria-pressed={copies === num}
                       onClick={() => setCopies(num)}
-                      className="min-w-[40px] min-h-[40px] rounded-full text-xs font-semibold flex items-center justify-center trackora-option-btn tabular-nums"
+                      className="min-w-[48px] min-h-[48px] rounded-full text-xs font-semibold flex items-center justify-center trackora-option-btn tabular-nums"
                     >
                       {num}
                     </button>

@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { X, Sparkles, Check, Calculator } from 'lucide-react';
 import { PricingTier } from '../types/asset';
 import { formatCurrency } from '../utils/assetCalculations';
 import confetti from 'canvas-confetti';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useFocusTrap } from '../utils/useFocusTrap';
 
 interface MonetizationModalProps {
   isOpen: boolean;
@@ -25,6 +26,9 @@ export const MonetizationModal: React.FC<MonetizationModalProps> = ({
   const [fleetSize, setFleetSize] = useState<number>(Math.max(150, totalAssetsCount * 15));
   const [avgCostPerDevice, setAvgCostPerDevice] = useState<number>(1850);
   const [showSavedFeedback, setShowSavedFeedback] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useFocusTrap(isOpen, dialogRef, onClose);
 
   if (!isOpen) return null;
 
@@ -58,8 +62,15 @@ export const MonetizationModal: React.FC<MonetizationModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="plans-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-2xl trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[94dvh] overflow-hidden shadow-xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="trackora-sheet-enter w-full max-w-2xl trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[94dvh] overflow-hidden shadow-xl outline-none"
+      >
         {/* Header */}
         <div className="h-14 px-4 trackora-modal-bar border-b flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -173,7 +184,7 @@ export const MonetizationModal: React.FC<MonetizationModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setBillingCycle('monthly')}
-                  className={`min-h-[36px] px-3 rounded-full text-xs font-medium transition-colors ${
+                  className={`min-h-[48px] px-4 rounded-full text-xs font-medium transition-colors ${
                     billingCycle === 'monthly'
                       ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
                       : 'trackora-modal-muted'
@@ -184,7 +195,7 @@ export const MonetizationModal: React.FC<MonetizationModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setBillingCycle('annual')}
-                  className={`min-h-[36px] px-3 rounded-full text-xs font-medium transition-colors ${
+                  className={`min-h-[48px] px-4 rounded-full text-xs font-medium transition-colors ${
                     billingCycle === 'annual'
                       ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
                       : 'trackora-modal-muted'
@@ -260,7 +271,7 @@ export const MonetizationModal: React.FC<MonetizationModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleActivatePlan(tier.id)}
-                      className={`mt-4 w-full min-h-[44px] rounded-full text-xs font-semibold ${
+                      className={`mt-4 w-full min-h-[48px] rounded-full text-xs font-semibold ${
                         isActive ? 'trackora-btn-tonal' : 'trackora-btn-primary'
                       }`}
                     >

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Cloud,
@@ -23,6 +23,7 @@ import {
 import { ITAsset, SoftwareLicense } from '../types/asset';
 import { useLanguage } from '../i18n/LanguageContext';
 import { playBeep } from '../utils/audio';
+import { useFocusTrap } from '../utils/useFocusTrap';
 
 interface GoogleDriveModalProps {
   isOpen: boolean;
@@ -51,6 +52,9 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
 
   const [fileToDelete, setFileToDelete] = useState<DriveBackupFile | null>(null);
   const [fileToRestore, setFileToRestore] = useState<DriveBackupFile | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useFocusTrap(isOpen, dialogRef, onClose);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -191,8 +195,15 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="drive-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !fileToDelete && !fileToRestore) onClose();
+      }}
     >
-      <div className="w-full max-w-xl trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[92dvh] overflow-hidden shadow-xl relative">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="trackora-sheet-enter w-full max-w-xl trackora-modal-shell rounded-t-[28px] sm:rounded-[28px] border flex flex-col max-h-[92dvh] overflow-hidden shadow-xl relative outline-none"
+      >
         {/* Header */}
         <div className="h-14 px-4 trackora-modal-bar border-b flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -224,7 +235,12 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
               }`}
             >
               <span>{statusMessage.text}</span>
-              <button type="button" onClick={() => setStatusMessage(null)} aria-label={t('dismiss')}>
+              <button
+                type="button"
+                onClick={() => setStatusMessage(null)}
+                aria-label={t('dismiss')}
+                className="min-h-[48px] min-w-[48px] -my-2 -me-2 rounded-full flex items-center justify-center shrink-0"
+              >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
@@ -326,7 +342,7 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
                     type="button"
                     onClick={() => token && void fetchDriveFiles(token)}
                     disabled={isLoadingFiles}
-                    className="min-h-[40px] px-2 trackora-modal-muted hover:text-[var(--m3-on-surface)] text-xs flex items-center gap-1"
+                    className="min-h-[48px] px-3 rounded-full trackora-modal-muted hover:text-[var(--m3-on-surface)] text-xs flex items-center gap-1"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isLoadingFiles ? 'animate-spin' : ''}`} aria-hidden="true" />
                     <span>Refresh</span>
@@ -361,7 +377,7 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setFileToRestore(file)}
-                            className="min-h-[40px] px-3 rounded-full trackora-btn-tonal text-xs font-semibold flex items-center gap-1"
+                            className="min-h-[48px] px-3.5 rounded-full trackora-btn-tonal text-xs font-semibold flex items-center gap-1"
                           >
                             <DownloadCloud className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Restore</span>
@@ -372,7 +388,7 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
                               href={file.webViewLink}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="w-10 h-10 rounded-full flex items-center justify-center trackora-modal-muted hover:bg-[var(--m3-surface-container)]"
+                              className="w-12 h-12 rounded-full flex items-center justify-center trackora-modal-muted hover:bg-[var(--m3-surface-container)]"
                               title="Open in Google Drive"
                               aria-label="Open in Google Drive"
                             >
@@ -383,7 +399,7 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setFileToDelete(file)}
-                            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--m3-tone-danger-text)] hover:bg-[var(--m3-tone-danger-bg)]"
+                            className="w-12 h-12 rounded-full flex items-center justify-center text-[var(--m3-tone-danger-text)] hover:bg-[var(--m3-tone-danger-bg)]"
                             title="Delete from Google Drive"
                             aria-label="Delete from Google Drive"
                           >
@@ -437,14 +453,14 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setFileToDelete(null)}
-                  className="min-h-[44px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
+                  className="min-h-[48px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
                 >
                   {t('cancel')}
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleConfirmDelete()}
-                  className="min-h-[44px] px-5 rounded-full bg-rose-600 text-white text-xs font-semibold"
+                  className="min-h-[48px] px-5 rounded-full bg-rose-600 text-white text-xs font-semibold"
                 >
                   {t('delete')}
                 </button>
@@ -473,14 +489,14 @@ export const GoogleDriveModal: React.FC<GoogleDriveModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setFileToRestore(null)}
-                  className="min-h-[44px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
+                  className="min-h-[48px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
                 >
                   {t('cancel')}
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleConfirmRestore()}
-                  className="min-h-[44px] px-5 rounded-full trackora-btn-primary text-xs font-semibold"
+                  className="min-h-[48px] px-5 rounded-full trackora-btn-primary text-xs font-semibold"
                 >
                   Confirm Restore
                 </button>

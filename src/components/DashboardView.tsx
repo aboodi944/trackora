@@ -83,7 +83,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       className="flex-1 overflow-y-auto px-4 py-4 pb-6 space-y-5"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      <div className="mx-auto max-w-4xl space-y-5">
+      <div className="mx-auto max-w-5xl space-y-5">
         {/* Hero Portfolio Card — Google Home / Wallet calm tonal surface */}
         <section
           aria-labelledby="home-fleet-summary-heading"

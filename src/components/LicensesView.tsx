@@ -93,7 +93,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({ licenses, onAddLicen
             <button
               type="button"
               onClick={() => setIsAdding((prev) => !prev)}
-              className="trackora-btn-primary rounded-full px-4 py-2 text-xs font-semibold flex items-center gap-1.5 shrink-0"
+              className="min-h-[48px] trackora-btn-primary rounded-full px-4 py-2 text-xs font-semibold flex items-center gap-1.5 shrink-0"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>{t('addContract')}</span>
@@ -152,7 +152,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({ licenses, onAddLicen
                     type="button"
                     aria-pressed={category === cat}
                     onClick={() => setCategory(cat)}
-                    className="min-h-[38px] px-3 rounded-full text-xs font-medium trackora-option-btn"
+                    className="min-h-[48px] px-3.5 rounded-full text-xs font-medium trackora-option-btn"
                   >
                     {cat}
                   </button>
@@ -287,7 +287,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({ licenses, onAddLicen
                 {/* Clean Seat Utilization Bar */}
                 <div className="w-full h-1.5 rounded-full bg-[var(--m3-surface-container-high)] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#0B57D0] dark:bg-[#A8C7FA] transition-all"
+                    className="h-full rounded-full bg-[var(--m3-primary)] transition-all"
                     style={{ width: `${utilizationPercent}%` }}
                   />
                 </div>

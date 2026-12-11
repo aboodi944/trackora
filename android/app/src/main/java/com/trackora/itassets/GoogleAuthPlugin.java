@@ -3,6 +3,7 @@ package com.trackora.itassets;
 import android.app.Activity;
 import android.os.CancellationSignal;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.credentials.ClearCredentialStateRequest;
 import androidx.credentials.Credential;
 import androidx.credentials.CredentialManager;
@@ -13,21 +14,36 @@ import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.exceptions.ClearCredentialException;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
 import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.GetCredentialInterruptedException;
 import androidx.credentials.exceptions.NoCredentialException;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @CapacitorPlugin(name = "GoogleAuth")
 public class GoogleAuthPlugin extends Plugin {
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean signInInFlight = new AtomicBoolean(false);
+    private CancellationSignal activeCancellationSignal = null;
+
+    @Override
+    protected void handleOnDestroy() {
+        if (activeCancellationSignal != null) {
+            try {
+                activeCancellationSignal.cancel();
+            } catch (Exception ignored) {
+                // Ignore cancellation cleanup failure on destroy
+            }
+            activeCancellationSignal = null;
+        }
+        signInInFlight.set(false);
+        super.handleOnDestroy();
+    }
 
     private String resolveWebClientId(Activity activity, PluginCall call) {
         String fromCall = call.getString("serverClientId");
@@ -46,6 +62,18 @@ public class GoogleAuthPlugin extends Plugin {
         return "";
     }
 
+    private void resolveOnce(PluginCall call, JSObject payload) {
+        activeCancellationSignal = null;
+        signInInFlight.set(false);
+        call.resolve(payload);
+    }
+
+    private void rejectOnce(PluginCall call, String message, String code) {
+        activeCancellationSignal = null;
+        signInInFlight.set(false);
+        call.reject(message, code);
+    }
+
     private void handleCredentialResponse(@NonNull GetCredentialResponse result, PluginCall call) {
         Credential credential = result.getCredential();
         if (credential instanceof CustomCredential
@@ -54,7 +82,11 @@ public class GoogleAuthPlugin extends Plugin {
                 GoogleIdTokenCredential googleCred = GoogleIdTokenCredential.createFrom(credential.getData());
                 String idToken = googleCred.getIdToken();
                 if (idToken == null || idToken.trim().isEmpty()) {
-                    call.reject("Empty Google ID token received from Credential Manager.");
+                    rejectOnce(
+                        call,
+                        "Empty Google ID token received from Credential Manager.",
+                        "INVALID_TOKEN"
+                    );
                     return;
                 }
                 JSObject payload = new JSObject();
@@ -66,138 +98,154 @@ public class GoogleAuthPlugin extends Plugin {
                 if (googleCred.getProfilePictureUri() != null) {
                     payload.put("photoUrl", googleCred.getProfilePictureUri().toString());
                 }
-                call.resolve(payload);
+                resolveOnce(call, payload);
             } catch (Exception e) {
-                call.reject("Invalid Google ID token received from Credential Manager.", e);
+                rejectOnce(
+                    call,
+                    "Invalid Google ID token received from Credential Manager.",
+                    "INVALID_TOKEN"
+                );
             }
         } else {
-            call.reject("Unsupported credential type returned by Android Credential Manager.");
+            rejectOnce(
+                call,
+                "Unsupported credential type returned by Android Credential Manager.",
+                "UNSUPPORTED_CREDENTIAL"
+            );
         }
-    }
-
-    private void launchSignInWithGoogleFallback(
-        Activity activity,
-        String serverClientId,
-        PluginCall call
-    ) {
-        if (activity.isFinishing() || activity.isDestroyed()) {
-            call.reject("Android activity closed before Google Sign-In completed.");
-            return;
-        }
-
-        GetSignInWithGoogleOption signInOption = new GetSignInWithGoogleOption.Builder(serverClientId).build();
-        GetCredentialRequest fallbackRequest = new GetCredentialRequest.Builder()
-            .addCredentialOption(signInOption)
-            .build();
-
-        CredentialManager credentialManager = CredentialManager.create(activity);
-        credentialManager.getCredentialAsync(
-            activity,
-            fallbackRequest,
-            new CancellationSignal(),
-            executor,
-            new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
-                @Override
-                public void onResult(@NonNull GetCredentialResponse result) {
-                    handleCredentialResponse(result, call);
-                }
-
-                @Override
-                public void onError(@NonNull GetCredentialException e) {
-                    if (e instanceof GetCredentialCancellationException) {
-                        call.reject("Google Sign-In was canceled.");
-                    } else if (e instanceof NoCredentialException) {
-                        call.reject(
-                            "No eligible Google account found for Credential Manager. Ensure a Google account is signed in on this device and the app signing SHA-1 is registered in Firebase Console."
-                        );
-                    } else {
-                        String msg = e.getMessage();
-                        call.reject(msg != null && !msg.isEmpty() ? msg : "Google Sign-In failed on Android.");
-                    }
-                }
-            }
-        );
     }
 
     @PluginMethod
     public void signIn(PluginCall call) {
         Activity activity = getActivity();
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
-            call.reject("Android activity unavailable for Google Sign-In.");
+            call.reject("Android activity unavailable for Google Sign-In.", "ACTIVITY_UNAVAILABLE");
             return;
         }
 
         String serverClientId = resolveWebClientId(activity, call);
-        if (serverClientId.isEmpty()) {
-            call.reject("Missing OAuth Web Client ID for Google Sign-In.");
+        if (serverClientId.isEmpty() || !serverClientId.endsWith(".apps.googleusercontent.com")) {
+            call.reject("Missing or invalid OAuth Web Client ID for Google Sign-In.", "CONFIG_ERROR");
             return;
         }
 
-        boolean filterByAuthorized = Boolean.TRUE.equals(call.getBoolean("filterByAuthorizedAccounts", false));
+        if (!signInInFlight.compareAndSet(false, true)) {
+            call.reject("Google Sign-In is already in progress.", "IN_PROGRESS");
+            return;
+        }
 
-        GetGoogleIdOption googleIdOption = new GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(filterByAuthorized)
-            .setServerClientId(serverClientId)
-            .setAutoSelectEnabled(false)
-            .build();
-
-        GetCredentialRequest request = new GetCredentialRequest.Builder()
-            .addCredentialOption(googleIdOption)
-            .build();
-
-        CredentialManager credentialManager = CredentialManager.create(activity);
-        credentialManager.getCredentialAsync(
-            activity,
-            request,
-            new CancellationSignal(),
-            executor,
-            new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
-                @Override
-                public void onResult(@NonNull GetCredentialResponse result) {
-                    handleCredentialResponse(result, call);
-                }
-
-                @Override
-                public void onError(@NonNull GetCredentialException e) {
-                    if (e instanceof GetCredentialCancellationException) {
-                        call.reject("Google Sign-In was canceled.");
-                    } else if (e instanceof NoCredentialException) {
-                        // Fall back to explicit Sign-In-With-Google sheet (bypasses One Tap cooldowns on Samsung/Android)
-                        activity.runOnUiThread(() ->
-                            launchSignInWithGoogleFallback(activity, serverClientId, call)
-                        );
-                    } else {
-                        String msg = e.getMessage();
-                        call.reject(msg != null && !msg.isEmpty() ? msg : "Google Sign-In failed on Android.");
-                    }
-                }
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed()) {
+                rejectOnce(
+                    call,
+                    "Android activity closed before Google Sign-In started.",
+                    "ACTIVITY_UNAVAILABLE"
+                );
+                return;
             }
-        );
+
+            try {
+                GetSignInWithGoogleOption signInOption =
+                    new GetSignInWithGoogleOption.Builder(serverClientId).build();
+                GetCredentialRequest request = new GetCredentialRequest.Builder()
+                    .addCredentialOption(signInOption)
+                    .build();
+
+                CancellationSignal signal = new CancellationSignal();
+                activeCancellationSignal = signal;
+
+                Executor mainExecutor = ContextCompat.getMainExecutor(activity);
+                CredentialManager credentialManager = CredentialManager.create(activity);
+
+                credentialManager.getCredentialAsync(
+                    activity,
+                    request,
+                    signal,
+                    mainExecutor,
+                    new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                        @Override
+                        public void onResult(@NonNull GetCredentialResponse result) {
+                            handleCredentialResponse(result, call);
+                        }
+
+                        @Override
+                        public void onError(@NonNull GetCredentialException e) {
+                            if (e instanceof GetCredentialCancellationException) {
+                                rejectOnce(call, "Google Sign-In was canceled.", "CANCELED");
+                            } else if (e instanceof GetCredentialInterruptedException) {
+                                rejectOnce(
+                                    call,
+                                    "Google Sign-In was interrupted. Please try again.",
+                                    "INTERRUPTED"
+                                );
+                            } else if (e instanceof NoCredentialException) {
+                                rejectOnce(
+                                    call,
+                                    "No Google account is available on this device or Play Services needs updating. Check your Google account and app signing key.",
+                                    "NO_CREDENTIAL"
+                                );
+                            } else {
+                                String msg = e.getMessage();
+                                rejectOnce(
+                                    call,
+                                    msg != null && !msg.isEmpty() ? msg : "Google Sign-In failed on Android.",
+                                    "CREDENTIAL_ERROR"
+                                );
+                            }
+                        }
+                    }
+                );
+            } catch (Exception e) {
+                String msg = e.getMessage();
+                rejectOnce(
+                    call,
+                    msg != null && !msg.isEmpty() ? msg : "Unable to launch Android Google account chooser.",
+                    "LAUNCH_FAILED"
+                );
+            }
+        });
+    }
+
+    @PluginMethod
+    public void cancelSignIn(PluginCall call) {
+        if (activeCancellationSignal != null) {
+            try {
+                activeCancellationSignal.cancel();
+            } catch (Exception ignored) {
+                // Ignore cancellation errors
+            }
+            activeCancellationSignal = null;
+        }
+        signInInFlight.set(false);
+        call.resolve(new JSObject().put("canceled", true));
     }
 
     @PluginMethod
     public void signOut(PluginCall call) {
         Activity activity = getActivity();
-        if (activity == null) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             call.resolve(new JSObject().put("cleared", true));
             return;
         }
-        CredentialManager credentialManager = CredentialManager.create(activity);
-        credentialManager.clearCredentialStateAsync(
-            new ClearCredentialStateRequest(),
-            new CancellationSignal(),
-            executor,
-            new CredentialManagerCallback<Void, ClearCredentialException>() {
-                @Override
-                public void onResult(Void unused) {
-                    call.resolve(new JSObject().put("cleared", true));
-                }
+        activity.runOnUiThread(() -> {
+            Executor mainExecutor = ContextCompat.getMainExecutor(activity);
+            CredentialManager credentialManager = CredentialManager.create(activity);
+            credentialManager.clearCredentialStateAsync(
+                new ClearCredentialStateRequest(),
+                new CancellationSignal(),
+                mainExecutor,
+                new CredentialManagerCallback<Void, ClearCredentialException>() {
+                    @Override
+                    public void onResult(Void unused) {
+                        call.resolve(new JSObject().put("cleared", true));
+                    }
 
-                @Override
-                public void onError(@NonNull ClearCredentialException e) {
-                    call.resolve(new JSObject().put("cleared", false));
+                    @Override
+                    public void onError(@NonNull ClearCredentialException e) {
+                        call.resolve(new JSObject().put("cleared", false));
+                    }
                 }
-            }
-        );
+            );
+        });
     }
 }
