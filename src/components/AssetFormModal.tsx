@@ -1,7 +1,17 @@
-import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
-import type { ITAsset, AssetCategory, AssetStatus } from '../types/asset';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  X,
+  Save,
+  Tag,
+  DollarSign,
+  Cpu,
+  Check,
+  AlertCircle,
+  Calendar,
+  Layers,
+  ShieldCheck,
+} from 'lucide-react';
+import { ITAsset, AssetCategory, AssetStatus, Department } from '../types/asset';
 import { useLanguage } from '../i18n/LanguageContext';
 
 interface AssetFormModalProps {
@@ -12,127 +22,762 @@ interface AssetFormModalProps {
   initialTag?: string | null;
 }
 
-const categories = [["laptop","Laptop"],["desktop","Workstation"],["server","Server"],["network","Network Switch"],["monitor","Display / Monitor"],["mobile","Mobile / Tablet"],["peripheral","Peripheral"]];
-const statuses = [["available","Available in Stock"],["in_use","In Use / Assigned"],["maintenance","Under Repair"],["reserved","Reserved Staging"],["retired","Disposed / Retired"]];
-const control = 'select-text [-webkit-user-select:text] placeholder:text-slate-400 [@media(prefers-color-scheme:light)]:placeholder:text-slate-500 w-full min-w-0 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container)] px-4 py-3 text-base text-slate-100 [@media(prefers-color-scheme:light)]:text-slate-900 outline-none focus:ring-2 focus:ring-blue-500';
+const CATEGORY_OPTIONS: { value: AssetCategory; label: string; hint: string }[] = [
+  { value: 'laptop', label: 'Laptop', hint: 'Portable notebook' },
+  { value: 'desktop', label: 'Workstation', hint: 'Desktop tower / mini' },
+  { value: 'server', label: 'Server', hint: 'Rack / blade host' },
+  { value: 'network', label: 'Network Switch', hint: 'Router / switch / AP' },
+  { value: 'monitor', label: 'Display / Monitor', hint: 'External screen' },
+  { value: 'mobile', label: 'Mobile / Tablet', hint: 'Phone / rugged tablet' },
+  { value: 'peripheral', label: 'Peripheral', hint: 'Dock / scanner / printer' },
+];
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="grid gap-1.5 text-sm font-medium">{label}{children}</label>;
+const STATUS_OPTIONS: { value: AssetStatus; label: string; hint: string }[] = [
+  { value: 'available', label: 'Available in Stock', hint: 'Ready to assign' },
+  { value: 'in_use', label: 'In Use / Assigned', hint: 'Deployed to staff' },
+  { value: 'maintenance', label: 'Under Repair', hint: 'In service queue' },
+  { value: 'reserved', label: 'Reserved Staging', hint: 'Held for onboarding' },
+  { value: 'retired', label: 'Disposed / Retired', hint: 'Decommissioned' },
+];
+
+const LIFESPAN_OPTIONS: { value: string; label: string }[] = [
+  { value: '24', label: '24 Mos (2 Yrs)' },
+  { value: '36', label: '36 Mos (3 Yrs)' },
+  { value: '48', label: '48 Mos (4 Yrs)' },
+  { value: '60', label: '60 Mos (5 Yrs)' },
+];
+
+function getTodayIso(): string {
+  return new Date().toISOString().split('T')[0];
 }
 
-function ChoiceField({ label, name, options, initialValue }: {
-  label: string;
-  name: string;
-  options: string[][];
-  initialValue: string;
-}) {
-  const [value, setValue] = useState(initialValue);
+function addYearsToIsoDate(baseIso: string, years: number): string {
+  const isoRegex = /^\d{4}-\d{2}-\d{2}$/;
+  const parsed = isoRegex.test(baseIso) ? new Date(`${baseIso}T00:00:00Z`) : new Date();
+  const safeDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  safeDate.setUTCFullYear(safeDate.getUTCFullYear() + years);
+  return safeDate.toISOString().split('T')[0];
+}
+
+function isValidIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
   return (
-    <details className="rounded-xl border border-[var(--m3-outline-variant)] p-4">
-      <summary className="cursor-pointer text-sm font-medium">
-        {label} · {options.find(([option]) => option === value)?.[1]}
-      </summary>
-      <fieldset aria-label={label} className="mt-2 grid">
-        {options.map(([option, description]) => (
-          <label key={option} className="flex min-h-12 items-center gap-3">
-            <input type="radio" name={name} value={option} checked={value === option}
-              onChange={() => setValue(option)} className="size-5 accent-blue-600" />
-            {description}
-          </label>
-        ))}
-      </fieldset>
-    </details>
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
   );
 }
 
-export function AssetFormModal({ isOpen, ...props }: AssetFormModalProps) {
-  if (!isOpen) return null;
-  return createPortal(
-    <AssetForm key={props.initialAsset?.id ?? props.initialTag ?? 'new'} {...props} />,
-    document.body,
-  );
-}
+export const AssetFormModal: React.FC<AssetFormModalProps> = ({
+  isOpen,
+  onClose,
+  onSave,
+  initialAsset,
+  initialTag,
+}) => {
+  const { t } = useLanguage();
 
-function AssetForm({ onClose, onSave, initialAsset: asset, initialTag }: Omit<AssetFormModalProps, 'isOpen'>) {
-  const { t, isRtl } = useLanguage();
-  const [tag] = useState(() => asset?.tag ?? (initialTag || `AST-${Math.floor(10000 + Math.random() * 90000)}`));
-  const [error, setError] = useState('');
-  const title = asset ? 'Edit Hardware Profile' : t('addAsset');
+  const [tag, setTag] = useState('');
+  const [serialNumber, setSerialNumber] = useState('');
+  const [manufacturer, setManufacturer] = useState('');
+  const [model, setModel] = useState('');
+  const [category, setCategory] = useState<AssetCategory>('laptop');
+  const [status, setStatus] = useState<AssetStatus>('available');
+  const [location, setLocation] = useState('HQ - Storage Cage B (Shelf 01)');
+  const [purchaseDate, setPurchaseDate] = useState(getTodayIso);
+  const [purchaseCost, setPurchaseCost] = useState('2400');
+  const [residualValue, setResidualValue] = useState('400');
+  const [lifespanMonths, setLifespanMonths] = useState('36');
+  const [warrantyExpires, setWarrantyExpires] = useState('');
+  const [processor, setProcessor] = useState('');
+  const [ram, setRam] = useState('');
+  const [storage, setStorage] = useState('');
+  const [operatingSystem, setOperatingSystem] = useState('');
+  const [assignedUser, setAssignedUser] = useState('');
+  const [department, setDepartment] = useState<Department | ''>('');
+  const [notes, setNotes] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const read = (name: string) => String(form.get(name) ?? '').trim();
-    const tag = read('tag').toUpperCase();
-    const serialNumber = read('serialNumber').toUpperCase();
-    const manufacturer = read('manufacturer');
-    const model = read('model');
-    if (!tag || !serialNumber || !manufacturer || !model) {
-      setError('Enter an asset tag, serial number, manufacturer, and model.');
+  const initSessionRef = useRef<string | null>(null);
+  const tagInputRef = useRef<HTMLInputElement | null>(null);
+  const manufacturerInputRef = useRef<HTMLInputElement | null>(null);
+  const modelInputRef = useRef<HTMLInputElement | null>(null);
+  const warrantyInputRef = useRef<HTMLInputElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      initSessionRef.current = null;
       return;
     }
-    const purchaseDate = asset?.purchaseDate ?? new Date().toISOString().slice(0, 10);
+
+    const sessionKey = initialAsset
+      ? `edit:${initialAsset.id}`
+      : `new:${initialTag || ''}`;
+
+    // Initialize only when opening or switching target record so typing is never reset
+    if (initSessionRef.current === sessionKey) {
+      return;
+    }
+    initSessionRef.current = sessionKey;
+    setFormError(null);
+
+    if (initialAsset) {
+      setTag(initialAsset.tag);
+      setSerialNumber(initialAsset.serialNumber);
+      setModel(initialAsset.model);
+      setManufacturer(initialAsset.manufacturer);
+      setCategory(initialAsset.category);
+      setStatus(initialAsset.status);
+      setLocation(initialAsset.location);
+      setPurchaseDate(initialAsset.purchaseDate);
+      setPurchaseCost(initialAsset.purchaseCost.toString());
+      setResidualValue(initialAsset.residualValue.toString());
+      setLifespanMonths(initialAsset.lifespanMonths.toString());
+      setWarrantyExpires(initialAsset.warrantyExpires);
+      setProcessor(initialAsset.processor || '');
+      setRam(initialAsset.ram || '');
+      setStorage(initialAsset.storage || '');
+      setOperatingSystem(initialAsset.operatingSystem || '');
+      setAssignedUser(initialAsset.assignedUser || '');
+      setDepartment(initialAsset.department || '');
+      setNotes(initialAsset.notes || '');
+    } else {
+      const today = getTodayIso();
+      const randomTag = initialTag || `AST-${Math.floor(10000 + Math.random() * 90000)}`;
+      setTag(randomTag);
+      setSerialNumber(`SN-${Math.random().toString(36).substring(2, 10).toUpperCase()}`);
+      setModel('');
+      setManufacturer('Apple');
+      setCategory('laptop');
+      setStatus('available');
+      setLocation('HQ - Storage Cage B (Shelf 01)');
+      setPurchaseDate(today);
+      setPurchaseCost('2400');
+      setResidualValue('400');
+      setLifespanMonths('36');
+      setWarrantyExpires(addYearsToIsoDate(today, 3));
+      setProcessor('');
+      setRam('16 GB');
+      setStorage('512 GB SSD');
+      setOperatingSystem('');
+      setAssignedUser('');
+      setDepartment('');
+      setNotes('');
+    }
+  }, [isOpen, initialAsset, initialTag]);
+
+  if (!isOpen) return null;
+
+  const sanitizeDecimal = (val: string) => val.replace(/[^0-9.]/g, '');
+
+  const handleWarrantyYearsPreset = (years: number) => {
+    const base = isValidIsoDate(purchaseDate.trim()) ? purchaseDate.trim() : getTodayIso();
+    setWarrantyExpires(addYearsToIsoDate(base, years));
+    setFormError(null);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const trimmedTag = tag.trim();
+    const trimmedManufacturer = manufacturer.trim();
+    const trimmedModel = model.trim();
+    const trimmedPurchaseDate = purchaseDate.trim();
+    const trimmedWarranty = warrantyExpires.trim();
+
+    if (!trimmedTag) {
+      setFormError('Please enter an Asset Barcode Tag.');
+      tagInputRef.current?.focus();
+      tagInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (!trimmedManufacturer) {
+      setFormError('Please enter a Manufacturer (for example: Apple, Dell, Samsung).');
+      manufacturerInputRef.current?.focus();
+      manufacturerInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (!trimmedModel) {
+      setFormError('Please enter a Model Name.');
+      modelInputRef.current?.focus();
+      modelInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (trimmedPurchaseDate && !isValidIsoDate(trimmedPurchaseDate)) {
+      setFormError('Purchase Date must use YYYY-MM-DD format (e.g. 2026-03-15).');
+      scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (trimmedWarranty && !isValidIsoDate(trimmedWarranty)) {
+      setFormError('Warranty Expires date must use YYYY-MM-DD format (e.g. 2029-03-15) or tap a preset.');
+      warrantyInputRef.current?.focus();
+      warrantyInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    const safePurchaseDate = trimmedPurchaseDate || getTodayIso();
+
     onSave({
-      tag, serialNumber, manufacturer, model, purchaseDate,
-      category: read('category') as AssetCategory,
-      status: read('status') as AssetStatus,
-      location: read('location'),
-      purchaseCost: Number(read('purchaseCost')),
-      residualValue: Number(read('residualValue')),
-      lifespanMonths: Number(read('lifespanMonths')) || 36,
-      warrantyExpires: read('warrantyExpires') || purchaseDate,
-      processor: read('processor'),
-      ram: read('ram'),
-      storage: read('storage'),
-      operatingSystem: read('operatingSystem'),
-      notes: read('notes'),
-      assignedUser: asset?.assignedUser,
-      department: asset?.department,
+      tag: trimmedTag.toUpperCase(),
+      serialNumber: serialNumber.trim().toUpperCase(),
+      model: trimmedModel,
+      manufacturer: trimmedManufacturer,
+      category,
+      status,
+      location: location.trim(),
+      purchaseDate: safePurchaseDate,
+      purchaseCost: parseFloat(purchaseCost) || 0,
+      residualValue: parseFloat(residualValue) || 0,
+      lifespanMonths: parseInt(lifespanMonths, 10) || 36,
+      warrantyExpires: trimmedWarranty || safePurchaseDate,
+      processor: processor.trim(),
+      ram: ram.trim(),
+      storage: storage.trim(),
+      operatingSystem: operatingSystem.trim(),
+      assignedUser: assignedUser.trim() || undefined,
+      department: department ? (department as Department) : undefined,
+      notes: notes.trim(),
     });
     onClose();
-  }
+  };
 
   return (
-    <section role="dialog" aria-modal="true" aria-labelledby="asset-form-title" dir={isRtl ? 'rtl' : 'ltr'}
-      className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain select-text bg-[var(--m3-surface)] text-slate-100 [@media(prefers-color-scheme:light)]:text-slate-900">
-      <header className="border-b border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container)] pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex min-h-16 max-w-xl items-center justify-between gap-4 px-5">
-          <h2 id="asset-form-title" className="text-xl font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label={t('close')} className="grid size-12 place-items-center rounded-full"><X /></button>
+    <div
+      className="fixed inset-0 z-50 flex flex-col trackora-asset-modal pt-safe"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="asset-form-title"
+    >
+      {/* Sticky Top Header */}
+      <header className="h-16 px-4 sm:px-6 border-b trackora-asset-modal-bar flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-blue-500 shrink-0">
+            <Tag className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h2 id="asset-form-title" className="font-bold text-base truncate trackora-field-label">
+              {initialAsset ? 'Edit Hardware Profile' : t('addAsset')}
+            </h2>
+            <p className="text-xs truncate trackora-field-muted">
+              Asset Tagging &amp; Financial Ledger Onboarding
+            </p>
+          </div>
         </div>
-      </header>
-      <form onSubmit={submit} className="mx-auto grid max-w-xl gap-4 px-5 pt-5 pb-[max(24px,env(safe-area-inset-bottom))]">
-        <Field label="Manufacturer *"><input className={control} name="manufacturer" defaultValue={asset?.manufacturer} placeholder="e.g. Dell" required /></Field>
-        <Field label="Model name *"><input className={control} name="model" defaultValue={asset?.model} placeholder="e.g. Latitude 5450" required /></Field>
-        <Field label="Asset barcode tag *"><input className={control} name="tag" dir="ltr" defaultValue={tag} autoCapitalize="characters" spellCheck={false} required /></Field>
-        <Field label="Manufacturer serial number *"><input className={control} name="serialNumber" dir="ltr" defaultValue={asset?.serialNumber} autoCapitalize="characters" spellCheck={false} required /></Field>
-        <ChoiceField label="Category" name="category" options={categories} initialValue={asset?.category ?? 'laptop'} />
-        <ChoiceField label="Status" name="status" options={statuses} initialValue={asset?.status ?? 'available'} />
-        <Field label="Location"><input className={control} name="location" defaultValue={asset?.location} /></Field>
-        <details className="rounded-xl border border-[var(--m3-outline-variant)] p-4">
-          <summary className="cursor-pointer font-medium">Purchase and warranty</summary>
-          <div className="mt-4 grid gap-4">
-            <Field label="Purchase price ($)"><input className={control} name="purchaseCost" type="number" min="0" step="any" defaultValue={asset?.purchaseCost} /></Field>
-            <Field label="Salvage value ($)"><input className={control} name="residualValue" type="number" min="0" step="any" defaultValue={asset?.residualValue} /></Field>
-            <Field label="Lifespan (months)"><input className={control} name="lifespanMonths" type="number" min="1" defaultValue={asset?.lifespanMonths ?? 36} /></Field>
-            <Field label="Warranty expires"><input className={control} name="warrantyExpires" type="text" dir="ltr" placeholder="YYYY-MM-DD" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" defaultValue={asset?.warrantyExpires?.slice(0, 10)} /></Field>
-          </div>
-        </details>
-        <details className="rounded-xl border border-[var(--m3-outline-variant)] p-4">
-          <summary className="cursor-pointer font-medium">Hardware specifications</summary>
-          <div className="mt-4 grid gap-4">
-            <Field label="Processor"><input className={control} name="processor" defaultValue={asset?.processor} /></Field>
-            <Field label="RAM"><input className={control} name="ram" defaultValue={asset?.ram} /></Field>
-            <Field label="Storage"><input className={control} name="storage" defaultValue={asset?.storage} /></Field>
-            <Field label="Operating system"><input className={control} name="operatingSystem" defaultValue={asset?.operatingSystem} /></Field>
-          </div>
-        </details>
-        <Field label="Notes"><textarea className={control} name="notes" rows={3} defaultValue={asset?.notes} /></Field>
-        {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
-        <button type="submit" className="min-h-12 rounded-full bg-blue-700 px-5 font-semibold text-white">
-          {asset ? 'Save changes' : 'Register asset'}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close asset form"
+          className="w-11 h-11 rounded-xl flex items-center justify-center trackora-option-btn shrink-0"
+        >
+          <X className="w-5 h-5" />
         </button>
+      </header>
+
+      {/* Single-Column Scrollable Form + Sticky Action Bar */}
+      <form onSubmit={handleSubmit} noValidate className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5"
+        >
+          <div className="w-full max-w-lg mx-auto space-y-5 pb-4">
+            {formError && (
+              <div
+                role="alert"
+                className="trackora-form-error rounded-2xl px-4 py-3 flex items-start gap-2.5 text-sm font-medium"
+              >
+                <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            {/* Section 1: Identity */}
+            <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-4">
+              <div className="flex items-center gap-2">
+                <Tag className="w-4 h-4 text-blue-500 shrink-0" />
+                <h3 className="text-sm font-bold trackora-field-label">Hardware Identity</h3>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label htmlFor="asset-tag" className="block text-xs font-semibold trackora-field-label mb-1.5">
+                    Asset Barcode Tag *
+                  </label>
+                  <input
+                    id="asset-tag"
+                    ref={tagInputRef}
+                    type="text"
+                    value={tag}
+                    onChange={(e) => {
+                      setTag(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder="e.g. AST-10492"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    required
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] font-mono uppercase font-bold trackora-field trackora-field-tag"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="asset-serial" className="block text-xs font-semibold trackora-field-label mb-1.5">
+                    Manufacturer Serial No.
+                  </label>
+                  <input
+                    id="asset-serial"
+                    type="text"
+                    value={serialNumber}
+                    onChange={(e) => setSerialNumber(e.target.value)}
+                    placeholder="e.g. SN-9F3K201A"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] font-mono uppercase trackora-field"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="asset-manufacturer" className="block text-xs font-semibold trackora-field-label mb-1.5">
+                    Manufacturer *
+                  </label>
+                  <input
+                    id="asset-manufacturer"
+                    ref={manufacturerInputRef}
+                    type="text"
+                    value={manufacturer}
+                    onChange={(e) => {
+                      setManufacturer(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder="e.g. Apple, Dell, Samsung, Lenovo"
+                    autoComplete="off"
+                    autoCapitalize="words"
+                    spellCheck={false}
+                    required
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] trackora-field"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="asset-model" className="block text-xs font-semibold trackora-field-label mb-1.5">
+                    Model Name *
+                  </label>
+                  <input
+                    id="asset-model"
+                    ref={modelInputRef}
+                    type="text"
+                    value={model}
+                    onChange={(e) => {
+                      setModel(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder="e.g. MacBook Pro 16 M3 / Galaxy Tab S9"
+                    autoComplete="off"
+                    autoCapitalize="words"
+                    spellCheck={false}
+                    required
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] trackora-field"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="asset-location" className="block text-xs font-semibold trackora-field-label mb-1.5">
+                    Location
+                  </label>
+                  <input
+                    id="asset-location"
+                    type="text"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="e.g. HQ - Storage Cage B (Shelf 01)"
+                    autoComplete="off"
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] trackora-field"
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* Section 2: Inline Category Selection (Replaces native select popup) */}
+            <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-blue-500 shrink-0" />
+                  <h3 id="asset-category-label" className="text-sm font-bold trackora-field-label">
+                    Category
+                  </h3>
+                </div>
+                <span className="text-xs font-medium trackora-field-muted">
+                  {CATEGORY_OPTIONS.find((c) => c.value === category)?.label}
+                </span>
+              </div>
+
+              <div
+                role="radiogroup"
+                aria-labelledby="asset-category-label"
+                className="space-y-2"
+              >
+                {CATEGORY_OPTIONS.map((opt) => {
+                  const selected = category === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setCategory(opt.value)}
+                      className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-left trackora-option-btn"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold leading-tight">{opt.label}</div>
+                        <div className="text-xs trackora-field-muted mt-0.5">{opt.hint}</div>
+                      </div>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
+                          selected
+                            ? 'bg-blue-600 border-blue-600 text-white'
+                            : 'border-slate-500/40 text-transparent'
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Section 3: Inline Status Selection (Replaces native select popup) */}
+            <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <h3 id="asset-status-label" className="text-sm font-bold trackora-field-label">
+                    Initial Status
+                  </h3>
+                </div>
+                <span className="text-xs font-medium trackora-field-muted">
+                  {STATUS_OPTIONS.find((s) => s.value === status)?.label}
+                </span>
+              </div>
+
+              <div
+                role="radiogroup"
+                aria-labelledby="asset-status-label"
+                className="space-y-2"
+              >
+                {STATUS_OPTIONS.map((opt) => {
+                  const selected = status === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setStatus(opt.value)}
+                      className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-left trackora-option-btn"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold leading-tight">{opt.label}</div>
+                        <div className="text-xs trackora-field-muted mt-0.5">{opt.hint}</div>
+                      </div>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
+                          selected
+                            ? 'bg-blue-600 border-blue-600 text-white'
+                            : 'border-slate-500/40 text-transparent'
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Section 4: Financials, Lifespan & Warranty */}
+            <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-4">
+              <div className="flex items-center gap-2">
+                <DollarSign className="w-4 h-4 text-emerald-500 shrink-0" />
+                <h3 className="text-sm font-bold trackora-field-label">
+                  Capital Expenditure &amp; Depreciation
+                </h3>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label htmlFor="asset-purchase-cost" className="block text-xs font-semibold trackora-field-label mb-1.5">
+                    Purchase Price ($)
+                  </label>
+                  <input
+                    id="asset-purchase-cost"
+                    type="text"
+                    inputMode="decimal"
+                    value={purchaseCost}
+                    onChange={(e) => setPurchaseCost(sanitizeDecimal(e.target.value))}
+                    placeholder="2400"
+                    autoComplete="off"
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] font-mono trackora-field"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="asset-residual-value" className="block text-xs font-semibold trackora-field-label mb-1.5">
+                    Salvage Value ($)
+                  </label>
+                  <input
+                    id="asset-residual-value"
+                    type="text"
+                    inputMode="decimal"
+                    value={residualValue}
+                    onChange={(e) => setResidualValue(sanitizeDecimal(e.target.value))}
+                    placeholder="400"
+                    autoComplete="off"
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] font-mono trackora-field"
+                  />
+                </div>
+
+                {/* Inline Lifespan Options */}
+                <div>
+                  <span id="asset-lifespan-label" className="block text-xs font-semibold trackora-field-label mb-2">
+                    Depreciation Lifespan (Months)
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="asset-lifespan-label"
+                    className="grid grid-cols-2 gap-2"
+                  >
+                    {LIFESPAN_OPTIONS.map((opt) => {
+                      const selected = lifespanMonths === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setLifespanMonths(opt.value)}
+                          className="min-h-[44px] rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2 trackora-option-btn"
+                        >
+                          <span>{opt.label}</span>
+                          {selected && <Check className="w-4 h-4 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Inline Purchase Date (no native date dialog) */}
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label htmlFor="asset-purchase-date" className="text-xs font-semibold trackora-field-label flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-blue-500" />
+                      <span>Purchase Date (YYYY-MM-DD)</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPurchaseDate(getTodayIso());
+                        if (formError) setFormError(null);
+                      }}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-semibold trackora-option-btn"
+                    >
+                      Today
+                    </button>
+                  </div>
+                  <input
+                    id="asset-purchase-date"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={purchaseDate}
+                    onChange={(e) => {
+                      setPurchaseDate(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder="YYYY-MM-DD"
+                    autoComplete="off"
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] font-mono trackora-field"
+                  />
+                </div>
+
+                {/* Inline Warranty Expiration (replaces native date dialog) */}
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label htmlFor="asset-warranty-expires" className="text-xs font-semibold trackora-field-label flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Warranty Expires (YYYY-MM-DD)</span>
+                    </label>
+                    {warrantyExpires && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWarrantyExpires('');
+                          if (formError) setFormError(null);
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold trackora-option-btn"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2 mb-2.5">
+                    {[1, 2, 3, 5].map((yrs) => {
+                      const base = isValidIsoDate(purchaseDate.trim())
+                        ? purchaseDate.trim()
+                        : getTodayIso();
+                      const target = addYearsToIsoDate(base, yrs);
+                      const isPresetActive = warrantyExpires === target;
+                      return (
+                        <button
+                          key={yrs}
+                          type="button"
+                          aria-pressed={isPresetActive}
+                          onClick={() => handleWarrantyYearsPreset(yrs)}
+                          className="min-h-[40px] rounded-xl px-2 py-1.5 text-xs font-semibold trackora-option-btn"
+                        >
+                          +{yrs} {yrs === 1 ? 'Yr' : 'Yrs'}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <input
+                    id="asset-warranty-expires"
+                    ref={warrantyInputRef}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={warrantyExpires}
+                    onChange={(e) => {
+                      setWarrantyExpires(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder="YYYY-MM-DD"
+                    autoComplete="off"
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] font-mono trackora-field"
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* Section 5: Hardware Specs (Optional) */}
+            <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-4">
+              <div className="flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-blue-500 shrink-0" />
+                <h3 className="text-sm font-bold trackora-field-label">
+                  Hardware Specs (Optional)
+                </h3>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label htmlFor="asset-cpu" className="block text-xs font-semibold trackora-field-label mb-1.5">
+                    CPU / Chip
+                  </label>
+                  <input
+                    id="asset-cpu"
+                    type="text"
+                    placeholder="e.g. M3 Max or Intel i7"
+                    value={processor}
+                    onChange={(e) => setProcessor(e.target.value)}
+                    autoComplete="off"
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] trackora-field"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="asset-ram" className="block text-xs font-semibold trackora-field-label mb-1.5">
+                    RAM
+                  </label>
+                  <input
+                    id="asset-ram"
+                    type="text"
+                    placeholder="e.g. 32 GB"
+                    value={ram}
+                    onChange={(e) => setRam(e.target.value)}
+                    autoComplete="off"
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] trackora-field"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="asset-storage" className="block text-xs font-semibold trackora-field-label mb-1.5">
+                    Storage
+                  </label>
+                  <input
+                    id="asset-storage"
+                    type="text"
+                    placeholder="e.g. 1 TB SSD"
+                    value={storage}
+                    onChange={(e) => setStorage(e.target.value)}
+                    autoComplete="off"
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] trackora-field"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="asset-os" className="block text-xs font-semibold trackora-field-label mb-1.5">
+                    Operating System
+                  </label>
+                  <input
+                    id="asset-os"
+                    type="text"
+                    placeholder="e.g. macOS Sonoma / Windows 11 / Android 15"
+                    value={operatingSystem}
+                    onChange={(e) => setOperatingSystem(e.target.value)}
+                    autoComplete="off"
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] trackora-field"
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* Section 6: Notes */}
+            <section className="trackora-asset-modal-card rounded-2xl p-4 space-y-2">
+              <label htmlFor="asset-notes" className="block text-xs font-semibold trackora-field-label">
+                Deployment &amp; Security Notes
+              </label>
+              <textarea
+                id="asset-notes"
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="e.g. Enrolled in Jamf Pro MDM, FileVault encryption key backed up..."
+                className="w-full rounded-xl px-3.5 py-2.5 text-[15px] trackora-field resize-y min-h-[88px]"
+              />
+            </section>
+          </div>
+        </div>
+
+        {/* Sticky Bottom Footer */}
+        <footer className="px-4 sm:px-6 py-3 border-t trackora-asset-modal-bar pb-safe shrink-0">
+          <div className="w-full max-w-lg mx-auto flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 min-h-[48px] rounded-xl text-sm font-semibold trackora-option-btn shrink-0"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="flex-1 min-h-[48px] px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 active:scale-[0.99] transition-all"
+            >
+              <Save className="w-4 h-4 shrink-0" />
+              <span>{initialAsset ? 'Update Asset Record' : 'Register Hardware in Fleet'}</span>
+            </button>
+          </div>
+        </footer>
       </form>
-    </section>
+    </div>
   );
-}
+};

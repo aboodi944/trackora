@@ -220,95 +220,126 @@ button, a {
 .trackora-stat-tile {
   background: var(--m3-surface-dim);
 }
-@media (prefers-color-scheme: light) {
-  :root { --trackora-heading: #152238; }
+
+/* Ensure native & WebView form controls remain editable and focusable on Samsung Android */
+input,
+textarea,
+select {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+  touch-action: manipulation;
 }
 
-.trackora-language-option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 16px;
-  min-height: 48px;
-  border-radius: 16px;
-  text-align: start;
-}
-.trackora-language-option[aria-pressed="true"] {
-  background: var(--m3-secondary-container);
-  color: var(--m3-on-secondary-container);
-  font-weight: 700;
-}
-.trackora-settings { overflow-y: auto; }
-
+/* Theme-aware Add/Edit Asset form tokens (Dark default + Light override) */
 :root {
-  --trackora-motion-short: 120ms;
-  --trackora-motion-enter: 220ms;
-  --trackora-motion-standard: cubic-bezier(0.2, 0, 0, 1);
-  --trackora-motion-decelerate: cubic-bezier(0, 0, 0, 1);
+  --trackora-form-bg: #10131a;
+  --trackora-form-surface: #171b24;
+  --trackora-form-surface-alt: #1d222e;
+  --trackora-form-border: #2c3547;
+  --trackora-form-border-focus: #60a5fa;
+  --trackora-form-text: #f8fafc;
+  --trackora-form-muted: #94a3b8;
+  --trackora-form-placeholder: #64748b;
+  --trackora-form-caret: #60a5fa;
+  --trackora-form-accent-bg: rgba(59, 130, 246, 0.18);
+  --trackora-form-accent-border: #60a5fa;
+  --trackora-form-accent-text: #dbeafe;
+  --trackora-form-tag-text: #93c5fd;
+  --trackora-form-danger-bg: rgba(239, 68, 68, 0.14);
+  --trackora-form-danger-border: rgba(248, 113, 113, 0.45);
+  --trackora-form-danger-text: #fecaca;
 }
 
-@keyframes trackora-screen-enter {
-  from { opacity: 0.75; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes trackora-surface-enter {
-  from { opacity: 0; translate: 0 8px; }
-  to { opacity: 1; translate: 0 0; }
-}
-
-@keyframes trackora-scrim-enter {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.trackora-screen {
-  animation: trackora-screen-enter var(--trackora-motion-enter) var(--trackora-motion-decelerate);
-}
-
-.fixed.inset-0.z-50 {
-  animation: trackora-scrim-enter var(--trackora-motion-short) var(--trackora-motion-standard);
-}
-
-.fixed.inset-0.z-50 > :first-child,
-.trackora-settings[open],
-#trackora-language-list {
-  animation: trackora-surface-enter var(--trackora-motion-enter) var(--trackora-motion-decelerate);
-}
-
-.trackora-nav-item,
-.trackora-nav-icon,
-.trackora-header-button,
-.trackora-setting-row,
-.trackora-language-option {
-  transition: color var(--trackora-motion-short) var(--trackora-motion-standard),
-    background-color var(--trackora-motion-short) var(--trackora-motion-standard),
-    scale var(--trackora-motion-short) var(--trackora-motion-standard);
-}
-
-.trackora-nav-item:active .trackora-nav-icon,
-.trackora-header-button:active,
-button.trackora-setting-row:active,
-.trackora-language-option:active {
-  scale: 0.97;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .trackora-screen,
-  .fixed.inset-0.z-50,
-  .fixed.inset-0.z-50 > :first-child,
-  .trackora-settings[open],
-  #trackora-language-list {
-    animation: none;
-  }
-
-  .trackora-nav-item,
-  .trackora-nav-icon,
-  .trackora-header-button,
-  .trackora-setting-row,
-  .trackora-language-option {
-    transition: none;
-    scale: none;
+@media (prefers-color-scheme: light) {
+  :root {
+    --trackora-heading: #152238;
+    --trackora-form-bg: #f4f7fb;
+    --trackora-form-surface: #ffffff;
+    --trackora-form-surface-alt: #edf2f8;
+    --trackora-form-border: #cbd5e1;
+    --trackora-form-border-focus: #1d4ed8;
+    --trackora-form-text: #0f172a;
+    --trackora-form-muted: #475569;
+    --trackora-form-placeholder: #64748b;
+    --trackora-form-caret: #1d4ed8;
+    --trackora-form-accent-bg: #dbeafe;
+    --trackora-form-accent-border: #2563eb;
+    --trackora-form-accent-text: #1e3a8a;
+    --trackora-form-tag-text: #1d4ed8;
+    --trackora-form-danger-bg: #fef2f2;
+    --trackora-form-danger-border: #fca5a5;
+    --trackora-form-danger-text: #991b1b;
   }
 }
+
+.trackora-asset-modal {
+  background-color: var(--trackora-form-bg);
+  color: var(--trackora-form-text);
+}
+
+.trackora-asset-modal-bar {
+  background-color: var(--trackora-form-surface);
+  border-color: var(--trackora-form-border);
+  color: var(--trackora-form-text);
+}
+
+.trackora-asset-modal-card {
+  background-color: var(--trackora-form-surface);
+  border: 1px solid var(--trackora-form-border);
+  color: var(--trackora-form-text);
+}
+
+.trackora-field-label {
+  color: var(--trackora-form-text);
+}
+
+.trackora-field-muted {
+  color: var(--trackora-form-muted);
+}
+
+.trackora-field {
+  background-color: var(--trackora-form-surface-alt);
+  border: 1px solid var(--trackora-form-border);
+  color: var(--trackora-form-text);
+  caret-color: var(--trackora-form-caret);
+  -webkit-text-fill-color: var(--trackora-form-text);
+}
+
+.trackora-field::placeholder {
+  color: var(--trackora-form-placeholder);
+  -webkit-text-fill-color: var(--trackora-form-placeholder);
+  opacity: 1;
+}
+
+.trackora-field:focus {
+  outline: none;
+  border-color: var(--trackora-form-border-focus);
+  box-shadow: 0 0 0 3px var(--trackora-form-accent-bg);
+}
+
+.trackora-field-tag {
+  color: var(--trackora-form-tag-text);
+  -webkit-text-fill-color: var(--trackora-form-tag-text);
+}
+
+.trackora-option-btn {
+  background-color: var(--trackora-form-surface-alt);
+  border: 1px solid var(--trackora-form-border);
+  color: var(--trackora-form-text);
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.trackora-option-btn[aria-checked="true"],
+.trackora-option-btn[aria-pressed="true"] {
+  background-color: var(--trackora-form-accent-bg);
+  border-color: var(--trackora-form-accent-border);
+  color: var(--trackora-form-accent-text);
+}
+
+.trackora-form-error {
+  background-color: var(--trackora-form-danger-bg);
+  border: 1px solid var(--trackora-form-danger-border);
+  color: var(--trackora-form-danger-text);
+}
+
