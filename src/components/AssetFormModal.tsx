@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { X, Plus, Save, Tag, DollarSign, Cpu } from 'lucide-react';
-import { ITAsset, AssetCategory, AssetStatus, Department } from '../types/asset';
+import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import type { ITAsset, AssetCategory, AssetStatus } from '../types/asset';
 import { useLanguage } from '../i18n/LanguageContext';
 
 interface AssetFormModalProps {
@@ -11,412 +12,102 @@ interface AssetFormModalProps {
   initialTag?: string | null;
 }
 
-export const AssetFormModal: React.FC<AssetFormModalProps> = ({
-  isOpen,
-  onClose,
-  onSave,
-  initialAsset,
-  initialTag,
-}) => {
-  const overlay = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!isOpen || !window.visualViewport) return;
-    const viewport = window.visualViewport;
-    const resize = () => {
-      overlay.current?.style.setProperty('height', viewport.height + 'px');
-      overlay.current?.style.setProperty('top', viewport.offsetTop + 'px');
-    };
-    resize();
-    viewport.addEventListener('resize', resize);
-    return () => {
-      viewport.removeEventListener('resize', resize);
-    };
-  }, [isOpen]);
-  const { t, isRtl } = useLanguage();
-  const [tag, setTag] = useState('');
-  const [serialNumber, setSerialNumber] = useState('');
-  const [model, setModel] = useState('');
-  const [manufacturer, setManufacturer] = useState('');
-  const [category, setCategory] = useState<AssetCategory>('laptop');
-  const [status, setStatus] = useState<AssetStatus>('available');
-  const [location, setLocation] = useState('HQ - Storage Cage B (Shelf 01)');
-  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().split('T')[0]);
-  const [purchaseCost, setPurchaseCost] = useState('2400');
-  const [residualValue, setResidualValue] = useState('400');
-  const [lifespanMonths, setLifespanMonths] = useState('36');
-  const [warrantyExpires, setWarrantyExpires] = useState('');
-  const [processor, setProcessor] = useState('');
-  const [ram, setRam] = useState('');
-  const [storage, setStorage] = useState('');
-  const [operatingSystem, setOperatingSystem] = useState('');
-  const [assignedUser, setAssignedUser] = useState('');
-  const [department, setDepartment] = useState<Department | ''>('');
-  const [notes, setNotes] = useState('');
+const categories = [["laptop","Laptop"],["desktop","Workstation"],["server","Server"],["network","Network Switch"],["monitor","Display / Monitor"],["mobile","Mobile / Tablet"],["peripheral","Peripheral"]];
+const statuses = [["available","Available in Stock"],["in_use","In Use / Assigned"],["maintenance","Under Repair"],["reserved","Reserved Staging"],["retired","Disposed / Retired"]];
+const control = 'w-full min-w-0 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container)] px-4 py-3 text-base text-[var(--m3-on-surface)] outline-none focus:ring-2 focus:ring-blue-500';
 
-  useEffect(() => {
-    if (!isOpen) return;
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="grid gap-1.5 text-sm font-medium">{label}{children}</label>;
+}
 
-    if (initialAsset) {
-      setTag(initialAsset.tag);
-      setSerialNumber(initialAsset.serialNumber);
-      setModel(initialAsset.model);
-      setManufacturer(initialAsset.manufacturer);
-      setCategory(initialAsset.category);
-      setStatus(initialAsset.status);
-      setLocation(initialAsset.location);
-      setPurchaseDate(initialAsset.purchaseDate);
-      setPurchaseCost(initialAsset.purchaseCost.toString());
-      setResidualValue(initialAsset.residualValue.toString());
-      setLifespanMonths(initialAsset.lifespanMonths.toString());
-      setWarrantyExpires(initialAsset.warrantyExpires);
-      setProcessor(initialAsset.processor || '');
-      setRam(initialAsset.ram || '');
-      setStorage(initialAsset.storage || '');
-      setOperatingSystem(initialAsset.operatingSystem || '');
-      setAssignedUser(initialAsset.assignedUser || '');
-      setDepartment(initialAsset.department || '');
-      setNotes(initialAsset.notes || '');
-    } else {
-      // Auto-generate fresh tag if not provided
-      const randomTag = initialTag || `AST-${Math.floor(10000 + Math.random() * 90000)}`;
-      setTag(randomTag);
-      setSerialNumber('');
-      setModel('');
-      setManufacturer('');
-      setCategory('laptop');
-      setStatus('available');
-      setLocation('');
-      const today = new Date().toISOString().split('T')[0];
-      setPurchaseDate(today);
-      setPurchaseCost('');
-      setResidualValue('');
-      setLifespanMonths('36');
-      setWarrantyExpires('');
-      setProcessor('');
-      setRam('');
-      setStorage('');
-      setOperatingSystem('');
-      setAssignedUser('');
-      setDepartment('');
-      setNotes('');
-    }
-  }, [isOpen, initialAsset, initialTag]);
-
+export function AssetFormModal({ isOpen, ...props }: AssetFormModalProps) {
   if (!isOpen) return null;
+  return createPortal(
+    <AssetForm key={props.initialAsset?.id ?? props.initialTag ?? 'new'} {...props} />,
+    document.body,
+  );
+}
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const read = (name: string) => String(form.get(name) ?? '');
-    const tag = read('tag');
-    const serialNumber = read('serialNumber');
+function AssetForm({ onClose, onSave, initialAsset: asset, initialTag }: Omit<AssetFormModalProps, 'isOpen'>) {
+  const { t, isRtl } = useLanguage();
+  const [tag] = useState(() => asset?.tag ?? (initialTag || `AST-${Math.floor(10000 + Math.random() * 90000)}`));
+  const [error, setError] = useState('');
+  const title = asset ? 'Edit Hardware Profile' : t('addAsset');
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const read = (name: string) => String(form.get(name) ?? '').trim();
+    const tag = read('tag').toUpperCase();
+    const serialNumber = read('serialNumber').toUpperCase();
     const manufacturer = read('manufacturer');
     const model = read('model');
-    const location = read('location');
-    const purchaseCost = read('purchaseCost');
-    const residualValue = read('residualValue');
-    const lifespanMonths = read('lifespanMonths');
-    const warrantyExpires = read('warrantyExpires');
-    const processor = read('processor');
-    const ram = read('ram');
-    const storage = read('storage');
-    const operatingSystem = read('operatingSystem');
-    const notes = read('notes');
-    if (!tag.trim() || !serialNumber.trim() || !model.trim() || !manufacturer.trim()) {
-      alert('Please fill in required fields: Tag, Serial Number, Model, and Manufacturer.');
+    if (!tag || !serialNumber || !manufacturer || !model) {
+      setError('Enter an asset tag, serial number, manufacturer, and model.');
       return;
     }
-
+    const purchaseDate = asset?.purchaseDate ?? new Date().toISOString().slice(0, 10);
     onSave({
-      tag: tag.trim().toUpperCase(),
-      serialNumber: serialNumber.trim().toUpperCase(),
-      model: model.trim(),
-      manufacturer: manufacturer.trim(),
-      category,
-      status,
-      location: location.trim(),
-      purchaseDate,
-      purchaseCost: parseFloat(purchaseCost) || 0,
-      residualValue: parseFloat(residualValue) || 0,
-      lifespanMonths: parseInt(lifespanMonths, 10) || 36,
-      warrantyExpires: warrantyExpires || purchaseDate,
-      processor: processor.trim(),
-      ram: ram.trim(),
-      storage: storage.trim(),
-      operatingSystem: operatingSystem.trim(),
-      assignedUser: assignedUser.trim() || undefined,
-      department: department ? (department as Department) : undefined,
-      notes: notes.trim(),
+      tag, serialNumber, manufacturer, model, purchaseDate,
+      category: read('category') as AssetCategory,
+      status: read('status') as AssetStatus,
+      location: read('location'),
+      purchaseCost: Number(read('purchaseCost')),
+      residualValue: Number(read('residualValue')),
+      lifespanMonths: Number(read('lifespanMonths')) || 36,
+      warrantyExpires: read('warrantyExpires') || purchaseDate,
+      processor: read('processor'),
+      ram: read('ram'),
+      storage: read('storage'),
+      operatingSystem: read('operatingSystem'),
+      notes: read('notes'),
+      assignedUser: asset?.assignedUser,
+      department: asset?.department,
     });
     onClose();
-  };
+  }
 
   return (
-    <div ref={overlay} className="fixed inset-x-0 top-0 h-[100dvh] z-50 flex items-center justify-center p-2 pt-[max(8px,env(safe-area-inset-top,0px))] pb-[max(16px,env(safe-area-inset-bottom,0px))] sm:px-4 bg-black/70 backdrop-blur-xl">
-      <div className="w-full max-w-xl bg-[#141720] rounded-[32px] border border-white/10 flex flex-col max-h-full overflow-hidden shadow-2xl">
-        {/* Header */}
-        <div className="h-16 px-5 bg-[var(--m3-surface-container-high)] border-b border-white/[0.08] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
-              <Tag className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-100 text-sm">
-                {initialAsset ? 'Edit Hardware Profile' : t('addAsset')}
-              </h3>
-              <p className="text-[11px] text-slate-400">
-                Asset Tagging &amp; Financial Ledger Onboarding
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-200 hover:bg-white/10 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <section role="dialog" aria-modal="true" aria-labelledby="asset-form-title" dir={isRtl ? 'rtl' : 'ltr'}
+      className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain select-text bg-[var(--m3-surface)] text-[var(--m3-on-surface)]">
+      <header className="border-b border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container)] pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex min-h-16 max-w-xl items-center justify-between gap-4 px-5">
+          <h2 id="asset-form-title" className="text-xl font-semibold">{title}</h2>
+          <button type="button" onClick={onClose} aria-label={t('close')} className="grid size-12 place-items-center rounded-full"><X /></button>
         </div>
-
-        {/* Scrollable Form */}
-        <form onSubmit={handleSubmit} className="p-5 min-h-0 overflow-y-auto overscroll-contain space-y-4 text-xs flex-1 [&_input]:min-w-0 [&_input]:text-base [&_textarea]:text-base">
-          {/* Tag & Serial Number */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">
-                Asset Barcode Tag *
-              </label>
-              <input
-                type="text"
-                defaultValue={tag}
-                name="tag"
-                required
-                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-blue-400 font-mono uppercase focus:outline-none focus:border-blue-500 font-bold"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">
-                Manufacturer Serial No. *
-              </label>
-              <input
-                type="text"
-                defaultValue={serialNumber}
-                name="serialNumber"
-                required
-                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 font-mono uppercase focus:outline-none focus:border-blue-500"
-              />
-            </div>
+      </header>
+      <form onSubmit={submit} className="mx-auto grid max-w-xl gap-4 px-5 pt-5 pb-[max(24px,env(safe-area-inset-bottom))]">
+        <Field label="Manufacturer *"><input className={control} name="manufacturer" defaultValue={asset?.manufacturer} placeholder="e.g. Dell" required /></Field>
+        <Field label="Model name *"><input className={control} name="model" defaultValue={asset?.model} placeholder="e.g. Latitude 5450" required /></Field>
+        <Field label="Asset barcode tag *"><input className={control} name="tag" dir="ltr" defaultValue={tag} autoCapitalize="characters" spellCheck={false} required /></Field>
+        <Field label="Manufacturer serial number *"><input className={control} name="serialNumber" dir="ltr" defaultValue={asset?.serialNumber} autoCapitalize="characters" spellCheck={false} required /></Field>
+        <Field label="Category"><select className={control} name="category" defaultValue={asset?.category ?? 'laptop'}>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+        <Field label="Status"><select className={control} name="status" defaultValue={asset?.status ?? 'available'}>{statuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+        <Field label="Location"><input className={control} name="location" defaultValue={asset?.location} /></Field>
+        <details className="rounded-xl border border-[var(--m3-outline-variant)] p-4">
+          <summary className="cursor-pointer font-medium">Purchase and warranty</summary>
+          <div className="mt-4 grid gap-4">
+            <Field label="Purchase price ($)"><input className={control} name="purchaseCost" type="number" min="0" step="any" defaultValue={asset?.purchaseCost} /></Field>
+            <Field label="Salvage value ($)"><input className={control} name="residualValue" type="number" min="0" step="any" defaultValue={asset?.residualValue} /></Field>
+            <Field label="Lifespan (months)"><input className={control} name="lifespanMonths" type="number" min="1" defaultValue={asset?.lifespanMonths ?? 36} /></Field>
+            <Field label="Warranty expires"><input className={control} name="warrantyExpires" type="date" defaultValue={asset?.warrantyExpires} /></Field>
           </div>
-
-          {/* Model & Manufacturer */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">
-                Manufacturer *
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Apple, Dell, Lenovo, Cisco"
-                defaultValue={manufacturer}
-                name="manufacturer"
-                required
-                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">
-                Model Name *
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. MacBook Pro 16 M3"
-                defaultValue={model}
-                name="model"
-                required
-                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
-              />
-            </div>
+        </details>
+        <details className="rounded-xl border border-[var(--m3-outline-variant)] p-4">
+          <summary className="cursor-pointer font-medium">Hardware specifications</summary>
+          <div className="mt-4 grid gap-4">
+            <Field label="Processor"><input className={control} name="processor" defaultValue={asset?.processor} /></Field>
+            <Field label="RAM"><input className={control} name="ram" defaultValue={asset?.ram} /></Field>
+            <Field label="Storage"><input className={control} name="storage" defaultValue={asset?.storage} /></Field>
+            <Field label="Operating system"><input className={control} name="operatingSystem" defaultValue={asset?.operatingSystem} /></Field>
           </div>
-
-          {/* Category, Status, Location */}
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">
-                Category
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as AssetCategory)}
-                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
-              >
-                <option value="laptop">Laptop</option>
-                <option value="desktop">Workstation</option>
-                <option value="server">Server</option>
-                <option value="network">Network Switch</option>
-                <option value="monitor">Display / Monitor</option>
-                <option value="mobile">Mobile / Tablet</option>
-                <option value="peripheral">Peripheral</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">
-                Initial Status
-              </label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as AssetStatus)}
-                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
-              >
-                <option value="available">Available in Stock</option>
-                <option value="in_use">In Use / Assigned</option>
-                <option value="maintenance">Under Repair</option>
-                <option value="reserved">Reserved Staging</option>
-                <option value="retired">Disposed / Retired</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium text-slate-300 mb-1">
-                Location
-              </label>
-              <input
-                type="text"
-                defaultValue={location}
-                name="location"
-                className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500 truncate"
-              />
-            </div>
-          </div>
-
-          {/* Financials & Depreciation */}
-          <div className="bg-[var(--m3-surface-container)] p-3.5 rounded-2xl border border-[var(--m3-outline-variant)] space-y-3">
-            <span className="font-bold text-slate-200 text-xs flex items-center gap-1.5">
-              <DollarSign className="w-4 h-4 text-emerald-400" />
-              <span>Capital Expenditure &amp; Depreciation Rules</span>
-            </span>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Purchase Price ($)</label>
-                <input
-                  type="number"
-                  defaultValue={purchaseCost}
-                  name="purchaseCost"
-                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Salvage Value ($)</label>
-                <input
-                  type="number"
-                  defaultValue={residualValue}
-                  name="residualValue"
-                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Lifespan (Months)</label>
-                <select
-                  defaultValue={lifespanMonths}
-                  name="lifespanMonths"
-                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono"
-                >
-                  <option value="24">24 Mos (2 Years)</option>
-                  <option value="36">36 Mos (3 Years - Laptop)</option>
-                  <option value="48">48 Mos (4 Years)</option>
-                  <option value="60">60 Mos (5 Years - Server)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Warranty Expires</label>
-                <input
-                  type="date"
-                  defaultValue={warrantyExpires}
-                  name="warrantyExpires"
-                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2 py-1.5 text-xs text-slate-100 font-mono"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Hardware Specs */}
-          <div className="bg-[var(--m3-surface-container)] p-3.5 rounded-2xl border border-[var(--m3-outline-variant)] space-y-3">
-            <span className="font-bold text-slate-200 text-xs flex items-center gap-1.5">
-              <Cpu className="w-4 h-4 text-blue-400" />
-              <span>Hardware Specs (Optional)</span>
-            </span>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">CPU / Chip</label>
-                <input
-                  type="text"
-                  placeholder="e.g. M3 Max or Intel i7"
-                  defaultValue={processor}
-                  name="processor"
-                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">RAM</label>
-                <input
-                  type="text"
-                  placeholder="e.g. 32 GB"
-                  defaultValue={ram}
-                  name="ram"
-                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">Storage</label>
-                <input
-                  type="text"
-                  placeholder="e.g. 1 TB SSD"
-                  defaultValue={storage}
-                  name="storage"
-                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] text-slate-400 mb-1">OS</label>
-                <input
-                  type="text"
-                  placeholder="e.g. macOS Sonoma / Windows 11"
-                  defaultValue={operatingSystem}
-                  name="operatingSystem"
-                  className="w-full bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] rounded-xl px-2.5 py-1.5 text-xs text-slate-100"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-slate-300 mb-1">
-              Deployment &amp; Security Notes
-            </label>
-            <textarea
-              rows={2}
-              defaultValue={notes}
-              name="notes"
-              placeholder="e.g. Enrolled in Jamf Pro MDM, FileVault encryption key backed up..."
-              className="w-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-blue-500"
-            />
-          </div>
-
-          <div className="pt-2">
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-blue-500/20 active:scale-95 transition-all"
-            >
-              <Save className="w-4 h-4" />
-              <span>{initialAsset ? 'Update Asset Record' : 'Register Hardware in Fleet'}</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        </details>
+        <Field label="Notes"><textarea className={control} name="notes" rows={3} defaultValue={asset?.notes} /></Field>
+        {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+        <button type="submit" className="min-h-12 rounded-full bg-blue-700 px-5 font-semibold text-white">
+          {asset ? 'Save changes' : 'Register asset'}
+        </button>
+      </form>
+    </section>
   );
-};
+}
