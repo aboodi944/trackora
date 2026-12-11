@@ -14,10 +14,35 @@ interface AssetFormModalProps {
 
 const categories = [["laptop","Laptop"],["desktop","Workstation"],["server","Server"],["network","Network Switch"],["monitor","Display / Monitor"],["mobile","Mobile / Tablet"],["peripheral","Peripheral"]];
 const statuses = [["available","Available in Stock"],["in_use","In Use / Assigned"],["maintenance","Under Repair"],["reserved","Reserved Staging"],["retired","Disposed / Retired"]];
-const control = 'w-full min-w-0 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container)] px-4 py-3 text-base text-[var(--m3-on-surface)] outline-none focus:ring-2 focus:ring-blue-500';
+const control = 'select-text [-webkit-user-select:text] placeholder:text-slate-400 [@media(prefers-color-scheme:light)]:placeholder:text-slate-500 w-full min-w-0 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container)] px-4 py-3 text-base text-slate-100 [@media(prefers-color-scheme:light)]:text-slate-900 outline-none focus:ring-2 focus:ring-blue-500';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="grid gap-1.5 text-sm font-medium">{label}{children}</label>;
+}
+
+function ChoiceField({ label, name, options, initialValue }: {
+  label: string;
+  name: string;
+  options: string[][];
+  initialValue: string;
+}) {
+  const [value, setValue] = useState(initialValue);
+  return (
+    <details className="rounded-xl border border-[var(--m3-outline-variant)] p-4">
+      <summary className="cursor-pointer text-sm font-medium">
+        {label} · {options.find(([option]) => option === value)?.[1]}
+      </summary>
+      <fieldset aria-label={label} className="mt-2 grid">
+        {options.map(([option, description]) => (
+          <label key={option} className="flex min-h-12 items-center gap-3">
+            <input type="radio" name={name} value={option} checked={value === option}
+              onChange={() => setValue(option)} className="size-5 accent-blue-600" />
+            {description}
+          </label>
+        ))}
+      </fieldset>
+    </details>
+  );
 }
 
 export function AssetFormModal({ isOpen, ...props }: AssetFormModalProps) {
@@ -69,7 +94,7 @@ function AssetForm({ onClose, onSave, initialAsset: asset, initialTag }: Omit<As
 
   return (
     <section role="dialog" aria-modal="true" aria-labelledby="asset-form-title" dir={isRtl ? 'rtl' : 'ltr'}
-      className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain select-text bg-[var(--m3-surface)] text-[var(--m3-on-surface)]">
+      className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain select-text bg-[var(--m3-surface)] text-slate-100 [@media(prefers-color-scheme:light)]:text-slate-900">
       <header className="border-b border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container)] pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex min-h-16 max-w-xl items-center justify-between gap-4 px-5">
           <h2 id="asset-form-title" className="text-xl font-semibold">{title}</h2>
@@ -81,8 +106,8 @@ function AssetForm({ onClose, onSave, initialAsset: asset, initialTag }: Omit<As
         <Field label="Model name *"><input className={control} name="model" defaultValue={asset?.model} placeholder="e.g. Latitude 5450" required /></Field>
         <Field label="Asset barcode tag *"><input className={control} name="tag" dir="ltr" defaultValue={tag} autoCapitalize="characters" spellCheck={false} required /></Field>
         <Field label="Manufacturer serial number *"><input className={control} name="serialNumber" dir="ltr" defaultValue={asset?.serialNumber} autoCapitalize="characters" spellCheck={false} required /></Field>
-        <Field label="Category"><select className={control} name="category" defaultValue={asset?.category ?? 'laptop'}>{categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-        <Field label="Status"><select className={control} name="status" defaultValue={asset?.status ?? 'available'}>{statuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+        <ChoiceField label="Category" name="category" options={categories} initialValue={asset?.category ?? 'laptop'} />
+        <ChoiceField label="Status" name="status" options={statuses} initialValue={asset?.status ?? 'available'} />
         <Field label="Location"><input className={control} name="location" defaultValue={asset?.location} /></Field>
         <details className="rounded-xl border border-[var(--m3-outline-variant)] p-4">
           <summary className="cursor-pointer font-medium">Purchase and warranty</summary>
@@ -90,7 +115,7 @@ function AssetForm({ onClose, onSave, initialAsset: asset, initialTag }: Omit<As
             <Field label="Purchase price ($)"><input className={control} name="purchaseCost" type="number" min="0" step="any" defaultValue={asset?.purchaseCost} /></Field>
             <Field label="Salvage value ($)"><input className={control} name="residualValue" type="number" min="0" step="any" defaultValue={asset?.residualValue} /></Field>
             <Field label="Lifespan (months)"><input className={control} name="lifespanMonths" type="number" min="1" defaultValue={asset?.lifespanMonths ?? 36} /></Field>
-            <Field label="Warranty expires"><input className={control} name="warrantyExpires" type="date" defaultValue={asset?.warrantyExpires} /></Field>
+            <Field label="Warranty expires"><input className={control} name="warrantyExpires" type="text" dir="ltr" placeholder="YYYY-MM-DD" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" defaultValue={asset?.warrantyExpires?.slice(0, 10)} /></Field>
           </div>
         </details>
         <details className="rounded-xl border border-[var(--m3-outline-variant)] p-4">
