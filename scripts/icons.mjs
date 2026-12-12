@@ -20,7 +20,7 @@ async function generate() {
 
   await sharp(svgBuffer).resize(512, 512).png().toFile(path.join(publicDir, 'trackora-play-512.png'));
   await sharp(svgBuffer).resize(512, 512).png().toFile(path.join(publicDir, 'pwa-512x512.png'));
-  await sharp(svgBuffer).resize(512, 512).png().toFile(path.join(publicDir, 'pwa-192x192.png'));
+  await sharp(svgBuffer).resize(192, 192).png().toFile(path.join(publicDir, 'pwa-192x192.png'));
   await sharp(svgBuffer).resize(512, 512).png().toFile(path.join(publicDir, 'pwa-maskable-512x512.png'));
   await sharp(svgBuffer).resize(180, 180).png().toFile(path.join(publicDir, 'apple-touch-icon.png'));
 

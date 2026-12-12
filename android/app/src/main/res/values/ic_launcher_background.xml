@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <item name="ic_launcher" type="drawable">@drawable/ic_launcher_legacy</item>
-    <item name="ic_launcher_round" type="drawable">@drawable/ic_launcher_legacy</item>
-    <item name="ic_launcher_foreground" type="drawable">@drawable/ic_launcher_foreground</item>
+    <color name="ic_launcher_background">#0B57D0</color>
 </resources>
