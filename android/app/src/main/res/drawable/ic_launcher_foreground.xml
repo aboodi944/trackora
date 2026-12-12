@@ -1,19 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-  <group android:scaleX="3.375" android:scaleY="3.375">
-    <rect x="6.5" y="7.5" width="16.5" height="3.2" rx="1.2" fill="#FFFFFF" />
-    <rect x="12.6" y="12.2" width="2.1" height="12.5" rx="1" fill="#FFFFFF" />
-    <rect x="16" y="12.2" width="2.9" height="12.5" rx="1" fill="#FFFFFF" />
-    <path
-      d="M21 5.5H25A1.5 1.5 0 0 1 26.5 7V11"
-      stroke="#22D3EE"
-      strokeWidth="2.3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      fill="none"
-    />
-  </group>
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <group android:translateX="4" android:translateY="4">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M6.5,7.5H23V10.7H6.5Z M12.6,12.2H14.7V24.7H12.6Z M16,12.2H18.9V24.7H16Z" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#22D3EE"
+            android:strokeWidth="2.3"
+            android:strokeLineCap="round"
+            android:pathData="M21,5.5H25Q26.5,5.5 26.5,7V11" />
+    </group>
 </vector>

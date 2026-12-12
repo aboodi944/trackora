@@ -78,19 +78,19 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "trackora-play-512.png",
-    "revision": "cdddc9463598fa3f626875d0202ea8aa"
+    "revision": "ed0d92754259be34a34ab1c72035c440"
   }, {
     "url": "trackora-mark.svg",
     "revision": "6098b956fe3f25ce6a786032dd167108"
   }, {
     "url": "pwa-maskable-512x512.png",
-    "revision": "5a7d00ba2565acd8de906cab6e9cc6c1"
+    "revision": "ed0d92754259be34a34ab1c72035c440"
   }, {
     "url": "pwa-512x512.png",
-    "revision": "974ec277af5d22d8c0461ae24c2ecc1f"
+    "revision": "ed0d92754259be34a34ab1c72035c440"
   }, {
     "url": "pwa-192x192.png",
-    "revision": "b4f3edb3790d40aca3764c6f9f2075cb"
+    "revision": "ed0d92754259be34a34ab1c72035c440"
   }, {
     "url": "index.html",
     "revision": "7f13950984997c50c52190d8227a1f75"
@@ -99,7 +99,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "6098b956fe3f25ce6a786032dd167108"
   }, {
     "url": "apple-touch-icon.png",
-    "revision": "58a918e9776dd85dc113ddedc20d34d0"
+    "revision": "cfe8569907d633de8f8016d2f4a85072"
   }, {
     "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
@@ -120,19 +120,19 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": null
   }, {
     "url": "apple-touch-icon.png",
-    "revision": "58a918e9776dd85dc113ddedc20d34d0"
+    "revision": "cfe8569907d633de8f8016d2f4a85072"
   }, {
     "url": "icon.svg",
     "revision": "6098b956fe3f25ce6a786032dd167108"
   }, {
     "url": "pwa-192x192.png",
-    "revision": "b4f3edb3790d40aca3764c6f9f2075cb"
+    "revision": "ed0d92754259be34a34ab1c72035c440"
   }, {
     "url": "pwa-512x512.png",
-    "revision": "974ec277af5d22d8c0461ae24c2ecc1f"
+    "revision": "ed0d92754259be34a34ab1c72035c440"
   }, {
     "url": "pwa-maskable-512x512.png",
-    "revision": "5a7d00ba2565acd8de906cab6e9cc6c1"
+    "revision": "ed0d92754259be34a34ab1c72035c440"
   }, {
     "url": "manifest.json",
     "revision": "ee54e1b5620dda865a30e98a36f456c3"
