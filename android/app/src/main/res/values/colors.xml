@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="trackora_cobalt">#0B57D0</color>
+    <color name="colorPrimary">#F8FAFD</color>
+    <color name="colorPrimaryDark">#E5ECF6</color>
+    <color name="colorAccent">#0B57D0</color>
+    <color name="windowBackground">#F8FAFD</color>
+    <color name="floatingSurface">#FFFFFF</color>
+    <color name="floatingText">#111827</color>
+    <color name="floatingTextSecondary">#475569</color>
 </resources>
