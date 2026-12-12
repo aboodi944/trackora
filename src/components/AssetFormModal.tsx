@@ -86,13 +86,13 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   const [serialNumber, setSerialNumber] = useState('');
   const [manufacturer, setManufacturer] = useState('');
   const [model, setModel] = useState('');
-  const [category, setCategory] = useState<AssetCategory>('laptop');
-  const [status, setStatus] = useState<AssetStatus>('available');
+  const [category, setCategory] = useState<AssetCategory | ''>('');
+  const [status, setStatus] = useState<AssetStatus | ''>('');
   const [location, setLocation] = useState('');
-  const [purchaseDate, setPurchaseDate] = useState(getTodayIso);
+  const [purchaseDate, setPurchaseDate] = useState('');
   const [purchaseCost, setPurchaseCost] = useState('');
   const [residualValue, setResidualValue] = useState('');
-  const [lifespanMonths, setLifespanMonths] = useState('36');
+  const [lifespanMonths, setLifespanMonths] = useState('');
   const [warrantyExpires, setWarrantyExpires] = useState('');
   const [processor, setProcessor] = useState('');
   const [ram, setRam] = useState('');
@@ -151,18 +151,17 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       setDepartment(initialAsset.department || '');
       setNotes(initialAsset.notes || '');
     } else {
-      const today = getTodayIso();
       setTag('');
       setSerialNumber(initialSerial || '');
       setModel('');
       setManufacturer('');
-      setCategory('laptop');
-      setStatus('available');
+      setCategory('');
+      setStatus('');
       setLocation('');
-      setPurchaseDate(today);
+      setPurchaseDate('');
       setPurchaseCost('');
       setResidualValue('');
-      setLifespanMonths('36');
+      setLifespanMonths('');
       setWarrantyExpires('');
       setProcessor('');
       setRam('');
@@ -220,6 +219,10 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       return;
     }
 
+    if (!category || !status) {
+      setFormError(isRtl ? 'اختر الفئة والحالة قبل الحفظ.' : 'Choose a category and status before saving.');
+      return;
+    }
     if (trimmedPurchaseDate && !isValidIsoDate(trimmedPurchaseDate)) {
       setFormError('Purchase Date must use YYYY-MM-DD format.');
       scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -583,6 +586,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
 
                 {/* Inline Lifespan Options */}
                 <div>
+                  <p className="text-xs trackora-field-label mb-2">{isRtl ? 'إذا تركت المدة أو تاريخ الشراء فارغًا، يُستخدم ٣٦ شهرًا أو تاريخ اليوم عند الحفظ.' : 'Leave blank to use 36 months for lifespan and today for the purchase date when saving.'}</p>
                   <span id="asset-lifespan-label" className="block text-xs font-semibold trackora-field-label mb-2">
                     Depreciation Lifespan (Months)
                   </span>
