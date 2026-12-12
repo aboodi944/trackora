@@ -1091,7 +1091,7 @@ function MainAppContent() {
       { header: 'Seats', key: 'seats', width: 10 },
       { header: 'Assigned Count', key: 'assignedCount', width: 14 },
       { header: 'Expiry Date', key: 'expiryDate', width: 16 },
-      { header: 'License Key', key: 'key', width: 24 },
+      { header: 'Annual Cost', key: 'annualCost', width: 16 },
     ];
     licensesSheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: licensesSheet.columns.length } };
     const licHeader = licensesSheet.getRow(1);
@@ -1107,10 +1107,10 @@ function MainAppContent() {
         seats: l.totalSeats,
         assignedCount: l.usedSeats || 0,
         expiryDate: l.renewalDate || '',
-        key: l.licenseKey || '',
+        annualCost: l.annualCost ?? 0,
       });
       row.getCell('id').numFmt = '@';
-      row.getCell('key').numFmt = '@';
+      row.getCell('annualCost').numFmt = '#,##0.00';
     });
 
     const custodySheet = workbook.addWorksheet('Custody');
