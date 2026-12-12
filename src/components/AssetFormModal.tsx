@@ -237,7 +237,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
 
     onSave({
       tag: trimmedTag.toUpperCase(),
-      serialNumber: serialNumber.trim().toUpperCase(),
+      serialNumber: serialNumber.trim(),
       model: trimmedModel,
       manufacturer: trimmedManufacturer,
       category,

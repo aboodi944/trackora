@@ -1113,6 +1113,24 @@ function MainAppContent() {
       row.getCell('key').numFmt = '@';
     });
 
+    const custodySheet = workbook.addWorksheet('Custody');
+    const auditSheet = workbook.addWorksheet('Audit Status');
+    custodySheet.addRow(['Asset Tag', 'Serial Number', 'Assigned To', 'Department', 'Assigned Date', 'Handover Condition']);
+    auditSheet.addRow(['Asset Tag', 'Serial Number', 'Location', 'Last Audited']);
+    for (const sheet of [custodySheet, auditSheet]) {
+      sheet.views = [{ state: 'frozen', ySplit: 1 }];
+      sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: sheet.columnCount } };
+      sheet.columns.forEach(col => { col.width = 24; col.numFmt = '@'; });
+      sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B57D0' } };
+    }
+    for (const a of visibleAssets) {
+      const ids = [String(a.tag ?? ''), String(a.serialNumber ?? '')];
+      auditSheet.addRow([...ids, a.location || '', a.lastAuditedDate || '']);
+      for (const record of a.custodyHistory || []) {
+        custodySheet.addRow([...ids, record.assignedTo || '', record.department || '', record.assignedDate || '', record.conditionAtHandover || '']);
+      }
+    }
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const name = `trackora_enterprise_fleet_${Date.now()}.xlsx`;

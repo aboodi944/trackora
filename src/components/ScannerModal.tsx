@@ -90,7 +90,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
     const cleanTag = tagInput.trim().toUpperCase();
     if (!cleanTag) return;
 
-    setLastDecodedText(cleanTag);
+    setLastDecodedText(tagInput.trim());
 
     const match = assetsRef.current.find(
       (a) =>
@@ -106,7 +106,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
     } else {
       playBeep('warning');
       setScannedAsset(null);
-      setUnrecognizedTag(cleanTag);
+      setUnrecognizedTag(tagInput.trim());
       isPausedRef.current = true;
     }
   }, []);

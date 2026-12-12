@@ -172,7 +172,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     neverSynced: 'Not synced yet',
     appearanceFollowsDevice: 'Appearance · Follows device settings',
     saveBackupToDrive: 'Save backup to Google Drive',
-    exportBackup: 'Export backup',
+    exportBackup: 'Export Excel (.xlsx)',
     backupExported: 'Backup exported.',
     backupExportFailed: 'Could not export the backup. Try another save location.',
 
@@ -452,7 +452,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     neverSynced: 'لم تتم المزامنة بعد',
     appearanceFollowsDevice: 'المظهر · يتبع إعدادات الجهاز',
     saveBackupToDrive: 'حفظ نسخة احتياطية على جوجل درايف',
-    exportBackup: 'تصدير نسخة احتياطية',
+    exportBackup: 'تصدير Excel (.xlsx)',
     backupExported: 'تم تصدير النسخة الاحتياطية.',
     backupExportFailed: 'تعذّر تصدير النسخة الاحتياطية. جرّب موقع حفظ آخر.',
 
