@@ -18,8 +18,13 @@ public class BackupFilePlugin extends Plugin {
     public void save(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/json");
-        intent.putExtra(Intent.EXTRA_TITLE, call.getString("name", "trackora-backup.json"));
+        String name = call.getString("name", "trackora_fleet.xlsx");
+        if (name.endsWith(".xlsx")) {
+            intent.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        } else {
+            intent.setType("application/json");
+        }
+        intent.putExtra(Intent.EXTRA_TITLE, name);
         startActivityForResult(call, intent, "completeSave");
     }
 
@@ -33,9 +38,15 @@ public class BackupFilePlugin extends Plugin {
         }
         try (OutputStream out = getContext().getContentResolver().openOutputStream(result.getData().getData(), "wt")) {
             if (out == null) throw new IllegalStateException("Cannot open the selected file");
-            out.write(call.getString("json", "").getBytes(StandardCharsets.UTF_8));
+            String base64 = call.getString("base64");
+            if (base64 != null) {
+                byte[] bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+                out.write(bytes);
+            } else {
+                out.write(call.getString("json", "").getBytes(StandardCharsets.UTF_8));
+            }
         } catch (Exception error) {
-            call.reject("Could not save the backup.", error);
+            call.reject("Could not save the file.", error);
             return;
         }
         call.resolve(new JSObject().put("saved", true));

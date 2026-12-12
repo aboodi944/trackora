@@ -39,6 +39,23 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<AssetCategory | 'all'>('all');
   const [selectedStatus, setSelectedStatus] = useState<AssetStatus | 'all'>('all');
+  const [selectedWarrantyFilter, setSelectedWarrantyFilter] = useState<'all' | 'expired' | 'expiring_30'>('all');
+
+  const todayIso = new Date().toISOString().split('T')[0];
+  const thirtyDaysIso = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+
+  const isWarrantyExpired = (dateStr?: string) => {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+    return dateStr < todayIso;
+  };
+
+  const isExpiringIn30 = (dateStr?: string) => {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+    return dateStr >= todayIso && dateStr <= thirtyDaysIso;
+  };
+
+  const expiredCount = assets.filter((a) => isWarrantyExpired(a.warrantyExpires)).length;
+  const expiring30Count = assets.filter((a) => isExpiringIn30(a.warrantyExpires)).length;
 
   const categories: { id: AssetCategory | 'all'; label: string }[] = [
     { id: 'all', label: t('catAll') },
@@ -72,8 +89,12 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
 
     const matchesCategory = selectedCategory === 'all' || asset.category === selectedCategory;
     const matchesStatus = selectedStatus === 'all' || asset.status === selectedStatus;
+    const matchesWarranty =
+      selectedWarrantyFilter === 'all' ||
+      (selectedWarrantyFilter === 'expired' && isWarrantyExpired(asset.warrantyExpires)) ||
+      (selectedWarrantyFilter === 'expiring_30' && isExpiringIn30(asset.warrantyExpires));
 
-    return matchesSearch && matchesCategory && matchesStatus;
+    return matchesSearch && matchesCategory && matchesStatus && matchesWarranty;
   });
 
   const renderCategoryIcon = (cat: AssetCategory) => {
@@ -191,6 +212,32 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
                   }`}
                 >
                   {st.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Warranty Filter Chips */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {[
+              { id: 'all', label: t('allStatuses') },
+              { id: 'expired', label: `${t('warrantyExpiredFilter')} (${expiredCount})` },
+              { id: 'expiring_30', label: `${t('expiringIn30Days')} (${expiring30Count})` },
+            ].map((wf) => {
+              const active = selectedWarrantyFilter === wf.id;
+              return (
+                <button
+                  key={wf.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedWarrantyFilter(wf.id as any)}
+                  className={`min-h-[48px] px-4 py-2 rounded-2xl text-xs font-medium whitespace-nowrap transition-colors shrink-0 border ${
+                    active
+                      ? 'border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold'
+                      : 'border-[var(--m3-outline-variant)] bg-transparent text-[var(--m3-on-surface-variant)]'
+                  }`}
+                >
+                  {wf.label}
                 </button>
               );
             })}

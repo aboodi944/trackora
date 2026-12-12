@@ -347,7 +347,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                   { label: t('primaryStorage'), val: asset.storage || '—', mono: false },
                   { label: t('operatingSystem'), val: asset.operatingSystem || '—', mono: false },
                   { label: t('macAddress'), val: asset.macAddress || '—', mono: true },
-                  { label: t('networkIp'), val: asset.ipAddress || 'DHCP', mono: true },
+                  { label: t('networkIp'), val: asset.ipAddress || '—', mono: true },
                 ].map((spec) => (
                   <div key={spec.label} className="trackora-modal-card-alt p-3 rounded-2xl">
                     <span className="text-[11px] trackora-modal-muted block">{spec.label}</span>

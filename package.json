@@ -29,6 +29,7 @@
     "@zxing/library": "^0.23.0",
     "canvas-confetti": "^1.9.4",
     "dotenv": "^17.2.3",
+    "exceljs": "^4.4.0",
     "express": "^4.21.2",
     "firebase": "^13.2.0",
     "lucide-react": "^0.546.0",

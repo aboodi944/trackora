@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import ExcelJS from 'exceljs';
 import { User } from 'firebase/auth';
 import { ITAsset, SoftwareLicense, PricingTier, MaintenanceLog, Department, SyncPhase, SyncStatusInfo } from './types/asset';
 import { AndroidFrame } from './components/AndroidFrame';
@@ -62,6 +63,7 @@ import {
   saveLocalUnownedWorkspace,
   saveOutbox,
   stripUndefinedDeep,
+  onStorageError,
 } from './services/syncEngine';
 import {
   fetchRemoteCollectionsForAccount,
@@ -163,7 +165,7 @@ function MainAppContent() {
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState<ITAsset | null>(null);
-  const [prefillTag, setPrefillTag] = useState<string | null>(null);
+  const [prefillSerial, setPrefillSerial] = useState<string | null>(null);
 
   const [printAsset, setPrintAsset] = useState<ITAsset | null>(null);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
@@ -175,11 +177,27 @@ function MainAppContent() {
   useEffect(() => {
     const activeUid = activeUidRef.current;
     if (activeUid) {
-      saveAccountWorkspace(activeUid, assets, licenses);
+      const ok = saveAccountWorkspace(activeUid, assets, licenses);
+      if (!ok) {
+        setSyncErrorMessage('Storage quota exceeded: Changes could not be saved to local storage.');
+        setSyncPhase('error');
+      }
     } else {
-      saveLocalUnownedWorkspace(assets, licenses);
+      const ok = saveLocalUnownedWorkspace(assets, licenses);
+      if (!ok) {
+        setSyncErrorMessage('Storage quota exceeded: Changes could not be saved to local storage.');
+        setSyncPhase('error');
+      }
     }
   }, [assets, licenses]);
+
+  useEffect(() => {
+    return onStorageError((key, err) => {
+      const msg = err instanceof Error ? err.message : 'Storage quota exceeded or storage unavailable';
+      setSyncErrorMessage(`Device storage error (${key}): ${msg}`);
+      setSyncPhase('error');
+    });
+  }, []);
 
   useEffect(() => {
     try {
@@ -381,7 +399,12 @@ function MainAppContent() {
         licensesRef.current = mergedLicenses;
         setAssets(mergedAssets);
         setLicenses(mergedLicenses);
-        saveAccountWorkspace(uid, mergedAssets, mergedLicenses);
+        const savedOk = saveAccountWorkspace(uid, mergedAssets, mergedLicenses);
+        if (!savedOk) {
+          setSyncPhase('error');
+          setSyncErrorMessage('Storage quota exceeded: Could not save restored cloud records to device.');
+          return;
+        }
         setLastSyncedAt(Date.now());
       } catch (err: unknown) {
         if (!cancelled && activeUidRef.current === uid) {
@@ -397,7 +420,12 @@ function MainAppContent() {
         if (cancelled || activeUidRef.current !== uid) return;
         assetsRef.current = merged;
         setAssets(merged);
-        saveAccountWorkspace(uid, merged, licensesRef.current);
+        const savedOk = saveAccountWorkspace(uid, merged, licensesRef.current);
+        if (!savedOk) {
+          setSyncPhase('error');
+          setSyncErrorMessage('Storage quota exceeded: Could not save synced records to device.');
+          return;
+        }
         setSelectedAsset((prevSel) => {
           if (!prevSel) return null;
           const updatedSel = merged.find((a) => a.id === prevSel.id);
@@ -417,7 +445,12 @@ function MainAppContent() {
         if (cancelled || activeUidRef.current !== uid) return;
         licensesRef.current = merged;
         setLicenses(merged);
-        saveAccountWorkspace(uid, assetsRef.current, merged);
+        const savedOk = saveAccountWorkspace(uid, assetsRef.current, merged);
+        if (!savedOk) {
+          setSyncPhase('error');
+          setSyncErrorMessage('Storage quota exceeded: Could not save synced licenses to device.');
+          return;
+        }
         setLastSyncedAt(Date.now());
         setSyncPhase((prev) =>
           prev === 'conflict'
@@ -674,15 +707,15 @@ function MainAppContent() {
     setIsDetailOpen(true);
   };
 
-  const handleOpenAddModal = (tag?: string) => {
+  const handleOpenAddModal = (serial?: string) => {
     setEditingAsset(null);
-    setPrefillTag(tag || null);
+    setPrefillSerial(serial || null);
     setIsFormOpen(true);
   };
 
   const handleOpenEditModal = (asset: ITAsset) => {
     setEditingAsset(asset);
-    setPrefillTag(null);
+    setPrefillSerial(null);
     setIsFormOpen(true);
   };
 
@@ -993,20 +1026,107 @@ function MainAppContent() {
   };
 
   const handleExportData = async (): Promise<boolean> => {
-    const json = JSON.stringify(
-      { assets: visibleAssets, licenses: visibleLicenses, exportedAt: new Date().toISOString() },
-      null,
-      2
-    );
-    const name = `trackora_fleet_backup_${Date.now()}.json`;
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'Trackora Enterprise';
+    workbook.created = new Date();
+
+    // 1. Assets
+    const assetsSheet = workbook.addWorksheet('Assets');
+    assetsSheet.views = [{ state: 'frozen', ySplit: 1 }];
+    assetsSheet.columns = [
+      { header: 'ID', key: 'id', width: 16 },
+      { header: 'Asset Tag', key: 'tag', width: 16 },
+      { header: 'Serial Number', key: 'serialNumber', width: 20 },
+      { header: 'Manufacturer', key: 'manufacturer', width: 18 },
+      { header: 'Model', key: 'model', width: 18 },
+      { header: 'Category', key: 'category', width: 14 },
+      { header: 'Status', key: 'status', width: 14 },
+      { header: 'Location', key: 'location', width: 16 },
+      { header: 'Purchase Date', key: 'purchaseDate', width: 14 },
+      { header: 'Cost', key: 'purchaseCost', width: 12 },
+      { header: 'Residual Value', key: 'residualValue', width: 14 },
+      { header: 'Lifespan (mos)', key: 'lifespanMonths', width: 14 },
+      { header: 'Warranty Expires', key: 'warrantyExpires', width: 16 },
+      { header: 'Assigned User', key: 'assignedUser', width: 18 },
+      { header: 'Department', key: 'department', width: 16 },
+      { header: 'Notes', key: 'notes', width: 24 },
+    ];
+    assetsSheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: assetsSheet.columns.length } };
+    const headerRow = assetsSheet.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFF' } };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '0B57D0' } };
+
+    visibleAssets.forEach((a) => {
+      const row = assetsSheet.addRow({
+        id: a.id,
+        tag: a.tag,
+        serialNumber: a.serialNumber,
+        manufacturer: a.manufacturer,
+        model: a.model,
+        category: a.category,
+        status: a.status,
+        location: a.location,
+        purchaseDate: a.purchaseDate,
+        purchaseCost: a.purchaseCost,
+        residualValue: a.residualValue,
+        lifespanMonths: a.lifespanMonths,
+        warrantyExpires: a.warrantyExpires,
+        assignedUser: a.assignedUser || '',
+        department: a.department || '',
+        notes: a.notes || '',
+      });
+      row.getCell('id').numFmt = '@';
+      row.getCell('tag').numFmt = '@';
+      row.getCell('serialNumber').numFmt = '@';
+    });
+
+    // 2. Licenses
+    const licensesSheet = workbook.addWorksheet('Licenses');
+    licensesSheet.views = [{ state: 'frozen', ySplit: 1 }];
+    licensesSheet.columns = [
+      { header: 'ID', key: 'id', width: 16 },
+      { header: 'Software Name', key: 'name', width: 24 },
+      { header: 'Vendor', key: 'vendor', width: 18 },
+      { header: 'Category', key: 'category', width: 16 },
+      { header: 'Seats', key: 'seats', width: 10 },
+      { header: 'Assigned Count', key: 'assignedCount', width: 14 },
+      { header: 'Expiry Date', key: 'expiryDate', width: 16 },
+      { header: 'License Key', key: 'key', width: 24 },
+    ];
+    licensesSheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: licensesSheet.columns.length } };
+    const licHeader = licensesSheet.getRow(1);
+    licHeader.font = { bold: true, color: { argb: 'FFFFFF' } };
+    licHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '0B57D0' } };
+
+    visibleLicenses.forEach((l) => {
+      const row = licensesSheet.addRow({
+        id: l.id,
+        name: l.name,
+        vendor: l.vendor || '',
+        category: l.category || '',
+        seats: l.totalSeats,
+        assignedCount: l.usedSeats || 0,
+        expiryDate: l.renewalDate || '',
+        key: l.licenseKey || '',
+      });
+      row.getCell('id').numFmt = '@';
+      row.getCell('key').numFmt = '@';
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const name = `trackora_enterprise_fleet_${Date.now()}.xlsx`;
+
     if (isNativeAndroid()) {
+      const base64 = btoa(new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), ''));
       return (
-        await registerPlugin<{ save(options: { name: string; json: string }): Promise<{ saved: boolean }> }>(
+        await registerPlugin<{ save(options: { name: string; base64: string }): Promise<{ saved: boolean }> }>(
           'BackupFile'
-        ).save({ name, json })
+        ).save({ name, base64 })
       ).saved;
     }
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+
+    const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = name;
@@ -1128,7 +1248,7 @@ function MainAppContent() {
         onSelectAsset={handleSelectAsset}
         onQuickCheckIn={handleCheckInAsset}
         onQuickCheckOut={handleStartCheckOut}
-        onAddNewWithTag={(tag) => handleOpenAddModal(tag)}
+        onAddNewWithSerial={(serial) => handleOpenAddModal(serial)}
       />
 
       <SignatureModal
@@ -1161,11 +1281,12 @@ function MainAppContent() {
         onClose={() => {
           setIsFormOpen(false);
           setEditingAsset(null);
-          setPrefillTag(null);
+          setPrefillSerial(null);
         }}
         onSave={handleSaveAsset}
         initialAsset={editingAsset}
-        initialTag={prefillTag}
+        initialSerial={prefillSerial}
+        assets={visibleAssets}
       />
 
       <PrintLabelModal

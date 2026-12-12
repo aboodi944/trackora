@@ -395,16 +395,6 @@ export const MoreView: React.FC<MoreViewProps> = ({
               </span>
             </button>
 
-            <div className="min-h-[60px] px-4 py-3 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-on-surface-variant)] flex items-center justify-center shrink-0">
-                <Palette className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium text-[var(--m3-on-surface)]">
-                  {t('appearanceFollowsDevice')}
-                </div>
-              </div>
-            </div>
           </div>
         </section>
 

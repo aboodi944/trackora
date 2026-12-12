@@ -27,7 +27,7 @@ interface ScannerModalProps {
   onSelectAsset: (asset: ITAsset) => void;
   onQuickCheckIn: (asset: ITAsset) => void;
   onQuickCheckOut: (asset: ITAsset) => void;
-  onAddNewWithTag: (tag: string) => void;
+  onAddNewWithSerial: (serial: string) => void;
 }
 
 export const ScannerModal: React.FC<ScannerModalProps> = ({
@@ -37,7 +37,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
   onSelectAsset,
   onQuickCheckIn,
   onQuickCheckOut,
-  onAddNewWithTag,
+  onAddNewWithSerial,
 }) => {
   const { t, isRtl } = useLanguage();
   const [torchOn, setTorchOn] = useState(false);
@@ -502,7 +502,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    onAddNewWithTag(unrecognizedTag);
+                    onAddNewWithSerial(unrecognizedTag);
                     onClose();
                   }}
                   className="flex-1 min-h-[48px] px-4 rounded-full trackora-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"

@@ -4,12 +4,16 @@ import path from 'node:path';
 import {
   LEGACY_ASSETS_KEY,
   LEGACY_LICENSES_KEY,
+  LOCAL_UNOWNED_ASSETS_KEY,
+  LOCAL_UNOWNED_LICENSES_KEY,
   LOCAL_WORKSPACE_SCOPE,
   StorageLike,
   SYNC_OUTBOX_KEY,
   activateAccountWorkspace,
+  clearLastStorageError,
   computeRetryBackoffMs,
   enqueuePendingOp,
+  getLastStorageError,
   getNextRetryDelayMs,
   getOrCreateDeviceId,
   incrementPendingRetry,
@@ -20,11 +24,13 @@ import {
   migrateOfflineRecordsForAccount,
   normalizeAssetForSync,
   normalizeLicenseForSync,
+  onStorageError,
   removePendingOp,
   resolveConflictPreservingBoth,
   saveAccountWorkspace,
   saveLocalUnownedWorkspace,
   stripUndefinedDeep,
+  writeJsonSafe,
 } from './syncEngine';
 import {
   buildFirestoreAssetWriteData,
@@ -516,8 +522,41 @@ describe('Trackora syncEngine', () => {
     expect(topBarTsx.includes('void onGoogleSignIn()')).toBe(true);
     expect(topBarTsx.includes('onCancelSignIn')).toBe(true);
     expect(topBarTsx.includes('showPersistentAuthErrorBar')).toBe(true);
-    expect(buildGradle.includes('versionCode 19')).toBe(true);
-    expect(buildGradle.includes('versionName "1.5.8"')).toBe(true);
+    expect(buildGradle.includes('versionCode 20')).toBe(true);
+    expect(buildGradle.includes('versionName "1.5.9"')).toBe(true);
+  });
+
+  it('filters warranty expired and expiring in 30 days accurately', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const past = '2020-01-01';
+    const near = new Date(Date.now() + 10 * 86400000).toISOString().split('T')[0];
+    const far = '2030-01-01';
+
+    const a1 = makeAsset({ id: '1', warrantyExpires: past });
+    const a2 = makeAsset({ id: '2', warrantyExpires: near });
+    const a3 = makeAsset({ id: '3', warrantyExpires: far });
+
+    const assets = [a1, a2, a3];
+    const expired = assets.filter((a) => a.warrantyExpires < today);
+    const expiring30 = assets.filter((a) => a.warrantyExpires >= today && a.warrantyExpires <= new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]);
+
+    expect(expired.length).toBe(1);
+    expect(expired[0].id).toBe('1');
+    expect(expiring30.length).toBe(1);
+    expect(expiring30[0].id).toBe('2');
+  });
+
+  it('generates Excel .xlsx workbook via exceljs with frozen headers', async () => {
+    const ExcelJS = await import('exceljs');
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Assets');
+    sheet.views = [{ state: 'frozen', ySplit: 1 }];
+    sheet.columns = [{ header: 'Tag', key: 'tag' }, { header: 'Serial', key: 'serial' }];
+    sheet.addRow({ tag: 'TAG-1', serial: '00123AB' });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    expect(buffer instanceof ArrayBuffer || Buffer.isBuffer(buffer)).toBe(true);
+    expect(buffer.byteLength > 0).toBe(true);
   });
 
   it('computes WCAG luminance contrast ratios accurately for dynamic palette fallbacks', async () => {
@@ -536,6 +575,149 @@ describe('Trackora syncEngine', () => {
     const netErr = normalizeAuthError({ code: 'auth/network-request-failed', message: 'Network failed' });
     expect(netErr.isCanceled).toBe(false);
     expect(netErr.code).toBe('auth/network-request-failed');
+  });
+
+  it('handles writeJsonSafe quota errors visibly and never clears local data on activation failure', () => {
+    clearLastStorageError();
+    let callbackTriggered = false;
+    let callbackKey = '';
+
+    onStorageError((key) => {
+      callbackTriggered = true;
+      callbackKey = key;
+    });
+
+    const failingStorage: StorageLike = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError: The quota has been exceeded.');
+      },
+      removeItem: () => {},
+    };
+
+    const writeOk = writeJsonSafe('test-key', { foo: 'bar' }, failingStorage);
+    expect(writeOk).toBe(false);
+    expect(callbackTriggered).toBe(true);
+    expect(callbackKey).toBe('test-key');
+    const lastErr = getLastStorageError();
+    expect(lastErr?.key).toBe('test-key');
+    expect(lastErr?.message.includes('QuotaExceededError')).toBe(true);
+
+    // Verify activateAccountWorkspace NEVER clears original local data if saving account workspace fails
+    const mockStorageWithLocalData = createMemoryStorage();
+    mockStorageWithLocalData.setItem(LOCAL_UNOWNED_ASSETS_KEY, JSON.stringify([makeAsset({ id: 'ast-offline-keep' })]));
+    mockStorageWithLocalData.setItem(LOCAL_UNOWNED_LICENSES_KEY, JSON.stringify([makeLicense({ id: 'lic-offline-keep' })]));
+
+    // Intercept setItem on account prefix to simulate quota error when saving account workspace
+    const originalSetItem = mockStorageWithLocalData.setItem.bind(mockStorageWithLocalData);
+    mockStorageWithLocalData.setItem = (k: string, v: string) => {
+      if (k.startsWith('trackora_acct_assets_')) {
+        throw new Error('QuotaExceededError');
+      }
+      originalSetItem(k, v);
+    };
+
+    activateAccountWorkspace('user-quota-test', 'dev-test', mockStorageWithLocalData);
+
+    // Local unowned assets and licenses must NOT have been erased!
+    const preservedLocalAssets = JSON.parse(mockStorageWithLocalData.getItem(LOCAL_UNOWNED_ASSETS_KEY) || '[]');
+    expect(preservedLocalAssets.length).toBe(1);
+    expect(preservedLocalAssets[0].id).toBe('ast-offline-keep');
+
+    onStorageError(null);
+    clearLastStorageError();
+  });
+
+  it('encodes and decodes authentic QR code roundtrip preserving leading zeros', async () => {
+    const { generateQRCodeGrid } = await import('../utils/qr');
+    const { QRCodeReader, BitMatrix } = await import('@zxing/library');
+
+    const testTag = '00123AB';
+    const grid = generateQRCodeGrid(testTag);
+    expect(grid.length > 0).toBe(true);
+    const height = grid.length;
+    const width = grid[0].length;
+    expect(width).toBe(height);
+
+    // Strip the standard 4-module quiet zone margin to extract the core QR BitMatrix for reader decoding
+    const margin = 4;
+    const coreWidth = width - margin * 2;
+    const coreHeight = height - margin * 2;
+    const coreMatrix = new BitMatrix(coreWidth, coreHeight);
+
+    for (let y = margin; y < height - margin; y++) {
+      for (let x = margin; x < width - margin; x++) {
+        if (grid[y][x]) {
+          coreMatrix.set(x - margin, y - margin);
+        }
+      }
+    }
+
+    const reader = new QRCodeReader();
+    // Decode directly using ZXing's QR bit matrix decoder
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const decoderResult = (reader as any).decoder.decodeBitMatrix(coreMatrix);
+    expect(decoderResult.getText()).toBe(testTag);
+  });
+
+  it('encodes and decodes authentic Code-128 barcode roundtrip with leading zeros and skips non-ASCII', async () => {
+    const { generateBarcodeModules, isCode128Supported } = await import('../utils/qr');
+    const { Code128Reader, BitArray } = await import('@zxing/library');
+
+    const tagWithLeadingZeros = '00789XYZ';
+    expect(isCode128Supported(tagWithLeadingZeros)).toBe(true);
+
+    const modules = generateBarcodeModules(tagWithLeadingZeros);
+    expect(Boolean(modules)).toBe(true);
+    if (!modules) return;
+
+    // Must have leading and trailing quiet zones (10 false modules each)
+    expect(modules.slice(0, 10).every((m) => m === false)).toBe(true);
+    expect(modules.slice(-10).every((m) => m === false)).toBe(true);
+
+    // Decode with genuine ZXing Code128Reader
+    const bitArray = new BitArray(modules.length);
+    for (let i = 0; i < modules.length; i++) {
+      if (modules[i]) bitArray.set(i);
+    }
+
+    const reader = new Code128Reader();
+    const result = reader.decodeRow(0, bitArray, new Map());
+    expect(result.getText()).toBe(tagWithLeadingZeros);
+
+    // Non-ASCII Arabic strings must return false and null (skipping Code128 and preserving QR)
+    const arabicText = 'أجهزة-00123';
+    expect(isCode128Supported(arabicText)).toBe(false);
+    expect(generateBarcodeModules(arabicText)).toBe(null);
+  });
+
+  it('verifies LabelPrintPlugin implementation, registration, and user feedback contract', () => {
+    const labelPluginJava = fs.readFileSync(
+      path.resolve(process.cwd(), 'android/app/src/main/java/com/trackora/itassets/LabelPrintPlugin.java'),
+      'utf8'
+    );
+    const mainActivityJava = fs.readFileSync(
+      path.resolve(process.cwd(), 'android/app/src/main/java/com/trackora/itassets/MainActivity.java'),
+      'utf8'
+    );
+    const printModalTsx = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/PrintLabelModal.tsx'),
+      'utf8'
+    );
+
+    // Plugin declaration & method
+    expect(labelPluginJava.includes('@CapacitorPlugin(name = "LabelPrint")')).toBe(true);
+    expect(labelPluginJava.includes('public void printHtml(PluginCall call)')).toBe(true);
+    expect(labelPluginJava.includes('PrintManager printManager = (PrintManager)')).toBe(true);
+    expect(labelPluginJava.includes('call.resolve(new JSObject().put("started", true))')).toBe(true);
+
+    // Registered in MainActivity
+    expect(mainActivityJava.includes('registerPlugin(LabelPrintPlugin.class)')).toBe(true);
+
+    // UI contract & feedback
+    expect(printModalTsx.includes('LabelPrint.printHtml(')).toBe(true);
+    expect(printModalTsx.includes("setPrintMessage({ type: 'status'")).toBe(true);
+    expect(printModalTsx.includes("setPrintMessage({\n          type: 'error'")).toBe(true);
   });
 });
 

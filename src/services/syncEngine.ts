@@ -79,6 +79,7 @@ export interface WorkspaceSnapshot {
   licenses: SoftwareLicense[];
   outbox: PendingSyncOp[];
   newlyMigratedCount: number;
+  saveSuccess?: boolean;
 }
 
 function getDefaultStorage(): StorageLike | null {
@@ -347,12 +348,39 @@ function readJsonArray<T>(key: string, storage: StorageLike | null): T[] {
   }
 }
 
-function writeJsonSafe(key: string, value: unknown, storage: StorageLike | null): void {
-  if (!storage) return;
+export type StorageErrorCallback = (key: string, error: unknown) => void;
+let globalStorageErrorCallback: StorageErrorCallback | null = null;
+let lastStorageError: { key: string; message: string; timestamp: number } | null = null;
+
+export function onStorageError(callback: StorageErrorCallback | null): void {
+  globalStorageErrorCallback = callback;
+}
+
+export function getLastStorageError(): { key: string; message: string; timestamp: number } | null {
+  return lastStorageError;
+}
+
+export function clearLastStorageError(): void {
+  lastStorageError = null;
+}
+
+export function writeJsonSafe(key: string, value: unknown, storage: StorageLike | null): boolean {
+  if (!storage) return false;
   try {
     storage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors
+    return true;
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Storage quota exceeded or storage unavailable';
+    lastStorageError = {
+      key,
+      message,
+      timestamp: Date.now(),
+    };
+    if (globalStorageErrorCallback) {
+      globalStorageErrorCallback(key, err);
+    }
+    console.warn(`[Trackora Storage] Failed to write key "${key}":`, err);
+    return false;
   }
 }
 
@@ -374,9 +402,9 @@ export function saveOutbox(
   ops: PendingSyncOp[],
   storage: StorageLike | null = getDefaultStorage(),
   scope: string = LOCAL_WORKSPACE_SCOPE
-): void {
-  if (!storage) return;
-  writeJsonSafe(getOutboxStorageKey(scope), ops, storage);
+): boolean {
+  if (!storage) return false;
+  return writeJsonSafe(getOutboxStorageKey(scope), ops, storage);
 }
 
 export function enqueuePendingOp<T extends ITAsset | SoftwareLicense>(
@@ -629,14 +657,15 @@ export function saveLocalUnownedWorkspace(
   assets: ITAsset[],
   licenses: SoftwareLicense[],
   storage: StorageLike | null = getDefaultStorage()
-): void {
-  if (!storage) return;
+): boolean {
+  if (!storage) return false;
   const localAssets = assets.filter((a) => !a.ownerUid);
   const localLicenses = licenses.filter((l) => !l.ownerUid);
-  writeJsonSafe(LOCAL_UNOWNED_ASSETS_KEY, localAssets, storage);
-  writeJsonSafe(LOCAL_UNOWNED_LICENSES_KEY, localLicenses, storage);
+  const s1 = writeJsonSafe(LOCAL_UNOWNED_ASSETS_KEY, localAssets, storage);
+  const s2 = writeJsonSafe(LOCAL_UNOWNED_LICENSES_KEY, localLicenses, storage);
   writeJsonSafe(LEGACY_ASSETS_KEY, localAssets, storage);
   writeJsonSafe(LEGACY_LICENSES_KEY, localLicenses, storage);
+  return s1 && s2;
 }
 
 export function saveAccountWorkspace(
@@ -644,12 +673,13 @@ export function saveAccountWorkspace(
   assets: ITAsset[],
   licenses: SoftwareLicense[],
   storage: StorageLike | null = getDefaultStorage()
-): void {
-  if (!storage || !isValidStableId(uid)) return;
+): boolean {
+  if (!storage || !isValidStableId(uid)) return false;
   const ownedAssets = assets.map((a) => ({ ...a, ownerUid: uid }));
   const ownedLicenses = licenses.map((l) => ({ ...l, ownerUid: uid }));
-  writeJsonSafe(`${ACCT_ASSETS_PREFIX}${uid}`, ownedAssets, storage);
-  writeJsonSafe(`${ACCT_LICENSES_PREFIX}${uid}`, ownedLicenses, storage);
+  const s1 = writeJsonSafe(`${ACCT_ASSETS_PREFIX}${uid}`, ownedAssets, storage);
+  const s2 = writeJsonSafe(`${ACCT_LICENSES_PREFIX}${uid}`, ownedLicenses, storage);
+  return s1 && s2;
 }
 
 export function loadAccountWorkspace(
@@ -756,11 +786,12 @@ export function activateAccountWorkspace(
   }
   const mergedLicenses = Array.from(licMap.values());
 
-  saveAccountWorkspace(uid, mergedAssets, mergedLicenses, storage);
+  const saveSuccess = saveAccountWorkspace(uid, mergedAssets, mergedLicenses, storage);
 
   // Clear ONLY the unowned local workspace bucket AFTER account partition is durably saved,
   // so another account signing in later does not re-claim records already adopted by `uid`.
-  if (storage) {
+  // CRITICAL: NEVER clear original unowned records if the account workspace failed to save!
+  if (storage && saveSuccess) {
     writeJsonSafe(LOCAL_UNOWNED_ASSETS_KEY, [], storage);
     writeJsonSafe(LOCAL_UNOWNED_LICENSES_KEY, [], storage);
     saveOutbox([], storage, LOCAL_WORKSPACE_SCOPE);
@@ -775,6 +806,7 @@ export function activateAccountWorkspace(
     licenses: mergedLicenses,
     outbox: loadOutbox(storage, uid),
     newlyMigratedCount: migration.newlyQueuedCount,
+    saveSuccess,
   };
 }
 

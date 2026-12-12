@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { X, Printer, Tag } from 'lucide-react';
 import { registerPlugin } from '@capacitor/core';
 import { ITAsset } from '../types/asset';
-import { generateQRCodeGrid, generateBarcodeBars } from '../utils/qr';
+import { generateQRCodeGrid, generateBarcodeModules } from '../utils/qr';
 import { useLanguage } from '../i18n/LanguageContext';
 import { isNativeAndroid } from '../utils/nativeAndroid';
 import { useFocusTrap } from '../utils/useFocusTrap';
@@ -33,7 +33,7 @@ function buildPrintableHtml(
   labelSize: 'standard' | 'compact',
   copies: number,
   qrGrid: boolean[][],
-  barcodeBars: number[]
+  barcodeModules: boolean[] | null
 ): string {
   const widthMm = labelSize === 'standard' ? 76 : 51;
   const heightMm = labelSize === 'standard' ? 51 : 26;
@@ -49,13 +49,24 @@ function buildPrintableHtml(
     }
   }
 
-  const barsHtml = barcodeBars
-    .map((w) => `<div style="background:#000;height:100%;width:${(w * 1.4).toFixed(2)}px"></div>`)
-    .join('');
-
   const safeTag = escapeHtml(asset.tag || 'TAG');
   const safeDevice = escapeHtml(`${asset.manufacturer} ${asset.model}`.trim() || 'IT Asset');
   const safeSerial = escapeHtml(asset.serialNumber || '');
+
+  const barcodeSection = barcodeModules && barcodeModules.length > 0 ? `
+      <div class="barcode-wrap">
+        <div class="bars">
+          <svg viewBox="0 0 ${barcodeModules.length} 30" width="100%" height="${labelSize === 'standard' ? 16 : 11}px" preserveAspectRatio="none" shape-rendering="crispEdges">
+            ${barcodeModules.map((isBar, idx) => isBar ? `<rect x="${idx}" y="0" width="1" height="30" fill="#000"/>` : '').join('')}
+          </svg>
+        </div>
+        <div class="code-text">* ${safeTag} *</div>
+      </div>
+  ` : `
+      <div class="barcode-wrap">
+        <div class="code-text" style="font-size: 8px;">* ${safeTag} *</div>
+      </div>
+  `;
 
   const singleSticker = `
     <div class="sticker">
@@ -75,10 +86,7 @@ function buildPrintableHtml(
           </svg>
         </div>
       </div>
-      <div class="barcode-wrap">
-        <div class="bars">${barsHtml}</div>
-        <div class="code-text">* ${safeTag} *</div>
-      </div>
+      ${barcodeSection}
     </div>
   `;
 
@@ -208,15 +216,15 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
 
   if (!isOpen || !asset) return null;
 
-  const qrGrid = generateQRCodeGrid(asset.tag, 21);
-  const barcodeBars = generateBarcodeBars(asset.tag);
+  const qrGrid = generateQRCodeGrid(asset.tag);
+  const barcodeModules = generateBarcodeModules(asset.tag);
 
   const handlePrint = async () => {
     setPrintMessage(null);
     if (isNativeAndroid()) {
       setIsPrinting(true);
       try {
-        const html = buildPrintableHtml(asset, labelSize, copies, qrGrid, barcodeBars);
+        const html = buildPrintableHtml(asset, labelSize, copies, qrGrid, barcodeModules);
         await LabelPrint.printHtml({
           html,
           jobName: `Trackora-${asset.tag}`,
@@ -295,15 +303,21 @@ export const PrintLabelModal: React.FC<PrintLabelModalProps> = ({
       </div>
 
       <div className="flex flex-col items-center justify-center pt-1 border-t border-black/15">
-        <div className="flex items-end h-6 gap-[1.5px] justify-center overflow-hidden w-full px-2">
-          {barcodeBars.map((width, idx) => (
-            <div
-              key={idx}
-              className="bg-black h-full"
-              style={{ width: `${width * 1.5}px` }}
-            />
-          ))}
-        </div>
+        {barcodeModules && barcodeModules.length > 0 ? (
+          <div className="w-full h-6 px-2 flex items-center justify-center overflow-hidden">
+            <svg
+              viewBox={`0 0 ${barcodeModules.length} 30`}
+              preserveAspectRatio="none"
+              className="w-full h-full shape-rendering-crispEdges"
+            >
+              {barcodeModules.map((isBar, idx) =>
+                isBar ? (
+                  <rect key={idx} x={idx} y={0} width={1} height={30} fill="#000" />
+                ) : null
+              )}
+            </svg>
+          </div>
+        ) : null}
         <span className="text-[8px] tracking-widest text-slate-700 mt-0.5 font-bold">
           * {asset.tag} *
         </span>

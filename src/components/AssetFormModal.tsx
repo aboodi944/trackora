@@ -20,7 +20,8 @@ interface AssetFormModalProps {
   onClose: () => void;
   onSave: (assetData: Partial<ITAsset>) => void;
   initialAsset?: ITAsset | null;
-  initialTag?: string | null;
+  initialSerial?: string | null;
+  assets?: ITAsset[];
 }
 
 const CATEGORY_OPTIONS: { value: AssetCategory; label: string; hint: string }[] = [
@@ -76,7 +77,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   onClose,
   onSave,
   initialAsset,
-  initialTag,
+  initialSerial,
+  assets = [],
 }) => {
   const { t, isRtl } = useLanguage();
 
@@ -119,7 +121,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
 
     const sessionKey = initialAsset
       ? `edit:${initialAsset.id}`
-      : `new:${initialTag || ''}`;
+      : `new:${initialSerial || ''}`;
 
     // Initialize only when opening or switching target record so typing is never reset
     if (initSessionRef.current === sessionKey) {
@@ -150,8 +152,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       setNotes(initialAsset.notes || '');
     } else {
       const today = getTodayIso();
-      setTag(initialTag || '');
-      setSerialNumber('');
+      setTag('');
+      setSerialNumber(initialSerial || '');
       setModel('');
       setManufacturer('');
       setCategory('laptop');
@@ -170,7 +172,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       setDepartment('');
       setNotes('');
     }
-  }, [isOpen, initialAsset, initialTag]);
+  }, [isOpen, initialAsset, initialSerial]);
 
   if (!isOpen) return null;
 
@@ -360,8 +362,22 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                     autoComplete="off"
                     autoCorrect="off"
                     spellCheck={false}
-                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] font-mono uppercase trackora-field"
+                    className="w-full min-h-[46px] rounded-xl px-3.5 py-2.5 text-[15px] font-mono trackora-field"
                   />
+                  {(() => {
+                    const trimmedSerial = serialNumber.trim();
+                    const duplicateAsset = assets.find(
+                      (a) =>
+                        a.serialNumber.trim().toLowerCase() === trimmedSerial.toLowerCase() &&
+                        trimmedSerial !== '' &&
+                        (!initialAsset || a.id !== initialAsset.id)
+                    );
+                    return duplicateAsset ? (
+                      <div className="mt-1.5 p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-semibold flex items-center gap-1.5" role="alert">
+                        <span>Warning: Serial number "{serialNumber}" is already assigned to asset {duplicateAsset.tag}.</span>
+                      </div>
+                    ) : null;
+                  })()}
                 </div>
 
                 <div>

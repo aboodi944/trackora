@@ -1,77 +1,123 @@
 /**
- * Generates an SVG representation of an authentic QR code pattern and Code-128 barcode
- * for IT hardware asset tags and sticker printing.
+ * Authentic QR code and Code-128 barcode generation utilities for Trackora IT asset tags.
+ * Uses @zxing/library encoding algorithms to guarantee real decode roundtrips with leading zeros.
  */
 
-// Simple deterministic hash to generate repeatable QR modules for any asset tag string
-function hashString(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash |= 0;
+import { QRCodeWriter, BarcodeFormat, Code128Reader } from '@zxing/library';
+
+/**
+ * Generates an authentic variable-geometry QR code grid (2D array of black/white modules).
+ * Includes standard quiet zones and real Reed-Solomon error correction.
+ */
+export function generateQRCodeGrid(text: string): boolean[][] {
+  const safeText = (text || '').trim();
+  if (!safeText) return [];
+
+  try {
+    const writer = new QRCodeWriter();
+    const matrix = writer.encode(safeText, BarcodeFormat.QR_CODE, 0, 0, new Map());
+    const width = matrix.getWidth();
+    const height = matrix.getHeight();
+    const grid: boolean[][] = [];
+
+    for (let y = 0; y < height; y++) {
+      const row: boolean[] = [];
+      for (let x = 0; x < width; x++) {
+        row.push(matrix.get(x, y));
+      }
+      grid.push(row);
+    }
+
+    return grid;
+  } catch (err) {
+    console.warn('QR code generation failed for text:', safeText, err);
+    return [];
   }
-  return Math.abs(hash);
 }
 
-export function generateQRCodeGrid(text: string, size = 25): boolean[][] {
-  const grid: boolean[][] = Array(size).fill(false).map(() => Array(size).fill(false));
-
-  // 1. Draw 3 standard Position Detection Finders (Top-Left, Top-Right, Bottom-Left)
-  const drawFinder = (startX: number, startY: number) => {
-    for (let r = 0; r < 7; r++) {
-      for (let c = 0; c < 7; c++) {
-        const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
-        const isCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-        grid[startY + r][startX + c] = isBorder || isCenter;
-      }
-    }
-  };
-
-  drawFinder(0, 0); // Top-Left
-  drawFinder(size - 7, 0); // Top-Right
-  drawFinder(0, size - 7); // Bottom-Left
-
-  // 2. Timing patterns
-  for (let i = 8; i < size - 8; i++) {
-    grid[6][i] = i % 2 === 0;
-    grid[i][6] = i % 2 === 0;
-  }
-
-  // 3. Fill data modules deterministically based on text
-  const seed = hashString(text);
-  let bitIndex = 0;
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      // Avoid finder areas
-      const inTL = r < 8 && c < 8;
-      const inTR = r < 8 && c >= size - 8;
-      const inBL = r >= size - 8 && c < 8;
-      const inTiming = r === 6 || c === 6;
-
-      if (!inTL && !inTR && !inBL && !inTiming) {
-        // pseudo-random bit from char codes & polynomial
-        const charVal = text.charCodeAt(bitIndex % text.length) || 42;
-        const pseudo = ((seed ^ (r * 31 + c * 17) ^ (charVal * (bitIndex + 1))) * 1103515245 + 12345) & 0x7fffffff;
-        grid[r][c] = (pseudo % 2 === 0);
-        bitIndex++;
-      }
-    }
-  }
-
-  return grid;
-}
-
-// Generates barcode bars (Code-128 style stripes)
-export function generateBarcodeBars(text: string): number[] {
-  const bars: number[] = [];
-  bars.push(2, 1, 1, 2); // Start pattern
+/**
+ * Checks whether text can be encoded in Code-128 (ASCII 32 to 126).
+ */
+export function isCode128Supported(text: string): boolean {
+  if (!text || text.length === 0) return false;
   for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    bars.push((code % 3) + 1);
-    bars.push(((code >> 2) % 2) + 1);
-    bars.push(((code >> 4) % 3) + 1);
-    bars.push(1);
+    const c = text.charCodeAt(i);
+    if (c < 32 || c > 126) return false;
   }
-  bars.push(2, 3, 1, 2); // Stop pattern
+  return true;
+}
+
+interface Code128Statics {
+  CODE_START_B: number;
+  CODE_STOP: number;
+  CODE_PATTERNS: Int32Array[];
+}
+const Code128 = Code128Reader as unknown as Code128Statics;
+
+/**
+ * Generates genuine Code-128 B barcode boolean modules with standard 10-module quiet zones.
+ * Returns null if the text contains non-ASCII characters that cannot be encoded.
+ */
+export function generateBarcodeModules(text: string): boolean[] | null {
+  const clean = (text || '').trim();
+  if (!clean || !isCode128Supported(clean)) return null;
+
+  const codes: number[] = [Code128.CODE_START_B]; // 104
+  let checksum = Code128.CODE_START_B;
+
+  for (let i = 0; i < clean.length; i++) {
+    const val = clean.charCodeAt(i) - 32;
+    codes.push(val);
+    checksum += (i + 1) * val;
+  }
+
+  codes.push(checksum % 103);
+  codes.push(Code128.CODE_STOP); // 106
+
+  const modules: boolean[] = [];
+
+  // Leading 10-module quiet zone
+  for (let i = 0; i < 10; i++) modules.push(false);
+
+  for (const code of codes) {
+    const pattern = Code128.CODE_PATTERNS[code];
+    let isBar = true;
+    for (let i = 0; i < pattern.length; i++) {
+      const width = pattern[i];
+      for (let w = 0; w < width; w++) {
+        modules.push(isBar);
+      }
+      isBar = !isBar;
+    }
+  }
+
+  // Trailing 10-module quiet zone
+  for (let i = 0; i < 10; i++) modules.push(false);
+
+  return modules;
+}
+
+/**
+ * Legacy barcode bars width helper (alternating bar widths) for backward compatibility.
+ */
+export function generateBarcodeBars(text: string): number[] {
+  const modules = generateBarcodeModules(text);
+  if (!modules || modules.length === 0) return [];
+
+  const bars: number[] = [];
+  let currentVal = modules[0];
+  let currentCount = 0;
+
+  for (const m of modules) {
+    if (m === currentVal) {
+      currentCount++;
+    } else {
+      bars.push(currentCount);
+      currentVal = m;
+      currentCount = 1;
+    }
+  }
+  if (currentCount > 0) bars.push(currentCount);
+
   return bars;
 }
