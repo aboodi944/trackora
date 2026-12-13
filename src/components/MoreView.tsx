@@ -1,6 +1,7 @@
 import { activeLoan, LoanHistory, useLocalDay, type OpenLoan } from './SignatureModal';
 import React, { useState, useMemo } from 'react';
 import {
+  Wrench,
   KeyRound,
   Sparkles,
   Cloud,
@@ -25,6 +26,8 @@ import {
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { PricingTier, SoftwareLicense, SyncStatusInfo, ITAsset, CustodyRecord } from '../types/asset';
+import { pendingRepair, repairEligible, repairStatus } from './AssetDetailModal';
+import { formatCurrency } from '../utils/assetCalculations';
 import { LicensesView } from './LicensesView';
 import { PeopleView } from './PeopleView';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -256,6 +259,71 @@ function RemindersPanel({ inventory, licenses, onBack, isRtl }: {
         <div><p className="font-semibold">{item.name}</p><p className="text-sm">{item.kind === 'warranty' ? label('Warranty expiry', 'انتهاء الضمان') : label('License renewal', 'تجديد الترخيص')}</p></div>
         <div className="text-end"><time dateTime={item.date} dir="ltr">{item.date}</time><p className="text-sm">{item.days === 0 ? label('Today', 'اليوم') : item.days < 0 ? label(Math.abs(item.days) + ' days past due', 'تجاوز الموعد بـ ' + Math.abs(item.days) + ' أيام') : label('Due in ' + item.days + ' days', 'متبقٍ ' + item.days + ' أيام')}</p></div>
       </li>)}</ul>
+    </div>
+  </section>;
+}
+
+type RepairFilter = 'active' | 'review' | 'resolved' | 'devices';
+
+function RepairQueue({ inventory, currency, onOpen, onBack }: {
+  inventory: ITAsset[];
+  currency: string;
+  onOpen: (asset: ITAsset) => void;
+  onBack: () => void;
+}) {
+  const { isRtl, t } = useLanguage();
+  const label = (en: string, ar: string) => isRtl ? ar : en;
+  const [filter, setFilter] = useState<RepairFilter>('active');
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(40);
+  const rows = useMemo(() => {
+    const devices = inventory.filter(asset => !asset.deleted);
+    const tickets = devices.flatMap(asset => asset.maintenanceHistory.map(ticket => ({asset,ticket})));
+    return {
+      active: tickets.filter(row => row.ticket.status !== 'resolved').sort((a,b) => a.ticket.date.localeCompare(b.ticket.date)),
+      review: devices.filter(asset => asset.status === 'maintenance' && !pendingRepair(asset)).map(asset => ({ asset, ticket: undefined })),
+      resolved: tickets.filter(row => row.ticket.status === 'resolved').sort((a,b) => (b.ticket.resolvedDate || b.ticket.date).localeCompare(a.ticket.resolvedDate || a.ticket.date)),
+      devices: devices.filter(asset => repairEligible(asset) && !pendingRepair(asset)).map(asset => ({ asset, ticket: undefined })),
+    };
+  }, [inventory]);
+  const options: { value: RepairFilter; text: string }[] = [
+    { value:'active', text:label('Active','نشطة') },
+    { value:'review', text:label('Needs review','للمراجعة') },
+    { value:'resolved', text:label('Resolved','مغلقة') },
+  ];
+  const select = (value: RepairFilter) => { setFilter(value); setQuery(''); setLimit(40); };
+  const term = query.toLowerCase().trim();
+  const matches = rows[filter].filter(({asset,ticket}) => !term ||
+    [asset.tag, asset.serialNumber, asset.manufacturer, asset.model, ticket?.technician, ticket?.issue].join(' ').toLowerCase().includes(term));
+  return <section className="flex-1 overflow-y-auto p-4 pb-8" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" className="trackora-btn-surface rounded-full min-h-12 px-4 flex items-center gap-2" onClick={()=>filter==='devices' ? select('active') : onBack()}>
+          <ArrowLeft className={isRtl ? 'size-5 rotate-180' : 'size-5'} aria-hidden="true" />{t('back')}
+        </button>
+        {filter!=='devices' && <button type="button" className="trackora-btn-primary rounded-full min-h-12 px-4 text-sm font-semibold" onClick={()=>select('devices')}>{label('New ticket','تذكرة جديدة')}</button>}
+      </div>
+      <h1 className="text-2xl font-bold">{filter==='devices' ? label('Select a device','اختر جهازًا') : label('Repair tickets','تذاكر الصيانة')}</h1>
+      {filter!=='devices' && <div className="flex flex-wrap gap-2">
+        {options.map(({value,text}) => <button key={value} type="button" className="min-h-12 rounded-full px-3 trackora-option-btn text-sm" aria-pressed={value===filter} onClick={()=>select(value)}>{text} · {rows[value].length}</button>)}
+      </div>}
+      {filter==='review' && <p className="text-sm trackora-modal-muted">{label('Devices under maintenance without an active ticket.','أجهزة قيد الصيانة دون تذكرة نشطة.')}</p>}
+      <label className="flex items-center gap-2 trackora-field min-h-12 rounded-3xl px-4">
+        <Search className="size-5 shrink-0" aria-hidden="true" />
+        <input type="search" className="bg-transparent min-w-0 flex-1 min-h-12 text-sm" aria-label={label('Search repairs','البحث في الصيانة')} placeholder={label('Tag, serial, issue or technician','الرقم أو المشكلة أو الفني')} value={query} onChange={event=>{setQuery(event.target.value);setLimit(40);}} />
+      </label>
+      {!matches.length && <p role="status" className="trackora-card rounded-3xl p-6 text-center text-sm">{term ? label('No matches.','لا توجد نتائج.') : filter==='devices' ? label('No devices available. Check in assigned equipment first.','لا توجد أجهزة متاحة. استرجع الأجهزة المسلّمة أولًا.') : filter==='active' ? label('No active repairs.','لا توجد تذاكر صيانة نشطة.') : label('No records here yet.','لا توجد سجلات هنا بعد.')}</p>}
+      <ul className="space-y-2">{matches.slice(0,limit).map(({asset,ticket})=><li key={asset.id + ':' + (ticket?.id || '')}>
+        <button type="button" className="trackora-card w-full text-start flex gap-3 items-center rounded-3xl p-4" onClick={()=>onOpen(asset)}>
+          <span className="flex-1 min-w-0 space-y-1 break-words">
+            <span className="flex items-center justify-between flex-wrap gap-2 text-sm font-semibold text-[var(--m3-primary)]"><bdi>{asset.tag}</bdi>{ticket && <span>{repairStatus(ticket.status,isRtl)}</span>}</span>
+            <span className="block font-semibold">{ticket?.issue || [asset.manufacturer,asset.model].join(' ')}</span>
+            {ticket ? <span className="block text-sm trackora-modal-muted">{ticket.technician || label('Unassigned','غير مسندة')} · <bdi>{formatCurrency(ticket.cost,currency)}</bdi> · <bdi>{ticket.resolvedDate || ticket.date}</bdi></span> : <span className="block text-sm trackora-modal-muted"><bdi>{asset.serialNumber}</bdi></span>}
+          </span>
+          <ChevronRight className={isRtl ? 'size-5 rotate-180 shrink-0' : 'size-5 shrink-0'} aria-hidden="true" />
+        </button>
+      </li>)}</ul>
+      {matches.length>limit && <button type="button" className="trackora-btn-tonal rounded-full px-4 min-h-12" onClick={()=>setLimit(limit+40)}>{label('Show more','عرض المزيد')}</button>}
     </div>
   </section>;
 }
@@ -565,6 +633,7 @@ interface MoreViewProps {
   onExportData: () => Promise<boolean>;
   onResetData: () => void;
   onUpdateAsset?: (asset: ITAsset) => void;
+  onOpenRepair: (asset: ITAsset) => void;
   onLoan: OpenLoan;
   onCommitHandover: (assets: ITAsset[]) => void;
 }
@@ -586,11 +655,12 @@ export const MoreView: React.FC<MoreViewProps> = ({
   onExportData, inventory, onImportAssets, onTemplate, onMoveLocation,
   onResetData,
   onUpdateAsset,
+  onOpenRepair,
   onLoan,
   onCommitHandover,
 }) => {
   const { t, language, setLanguage, isRtl } = useLanguage();
-  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations' | 'reminders' | 'consumables' | 'loans'>('menu');
+  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations' | 'reminders' | 'consumables' | 'loans' | 'repairs'>('menu');
   const [languagesOpen, setLanguagesOpen] = useState(false);
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const [currencySearch, setCurrencySearch] = useState('');
@@ -639,6 +709,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
   if (subView === 'consumables') return <ConsumablesPanel key={stockKey} items={stock.items} unavailable={stock.unavailable} save={saveStock} onBack={() => setSubView('menu')} isRtl={isRtl} />;
   if (subView === 'reminders') return <RemindersPanel inventory={inventory} licenses={licenses} onBack={() => setSubView('menu')} isRtl={isRtl} />;
   if (subView === 'locations') return <LocationsPanel key={authUser?.uid ? 'account.' + authUser.uid : 'guest'} accountId={authUser?.uid || null} inventory={inventory} onMove={onMoveLocation} onBack={() => setSubView('menu')} isRtl={isRtl} />;
+  if (subView === 'repairs') return <RepairQueue inventory={inventory} currency={currencyCode} onOpen={onOpenRepair} onBack={()=>setSubView('menu')} />;
   if (subView === 'loans') return <LoansPanel inventory={inventory} onLoan={onLoan} onBack={() => setSubView('menu')} isRtl={isRtl} />;
 
   if (subView === 'licenses') {
@@ -716,6 +787,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         <MenuGroup title={isRtl ? 'العمليات' : 'Operations'}>
           <MenuAction icon={Users} title={t('navPeople')} subtitle={t('peopleDirectory')} isRtl={isRtl} onClick={() => setSubView('people')} />
           <MenuAction icon={UserCheck} title={t('equipmentLoan')} subtitle={isRtl ? 'إعارات ومتابعة إرجاع الأجهزة المؤقتة' : 'Temporary equipment loans & return tracking'} isRtl={isRtl} onClick={() => setSubView('loans')} />
+          <MenuAction icon={Wrench} title={isRtl ? 'تذاكر الصيانة' : 'Repair tickets'} subtitle={isRtl ? 'الأعطال والفنيون وتكاليف الإصلاح' : 'Issues, technicians and repair costs'} isRtl={isRtl} onClick={() => setSubView('repairs')} />
           <MenuAction icon={MapPin} title={isRtl ? 'المواقع والنقل' : 'Locations & transfers'} subtitle={isRtl ? 'الفروع والطوابق ونقل الأجهزة' : 'Branches, rooms and equipment moves'} isRtl={isRtl} onClick={() => setSubView('locations')} />
           <MenuAction icon={Package} title={isRtl ? 'المواد الاستهلاكية' : 'Consumables'} subtitle={isRtl ? 'الكميات وحركة المخزون' : 'Stock levels and movements'} badge={lowStockCount ? (isRtl ? lowStockCount + ' منخفض' : lowStockCount + ' low') : undefined} isRtl={isRtl} onClick={() => setSubView('consumables')} />
           <MenuAction icon={KeyRound} title={t('tabLicenses')} isRtl={isRtl} onClick={() => setSubView('licenses')} />
@@ -1023,7 +1095,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </MenuGroup>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.6
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.7
         </p>
 
         {/* Currency Change Confirmation Modal */}

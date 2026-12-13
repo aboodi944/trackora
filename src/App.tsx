@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 
 import { User } from 'firebase/auth';
-import { ITAsset, SoftwareLicense, PricingTier, MaintenanceLog, Department, SyncPhase, SyncStatusInfo } from './types/asset';
+import { ITAsset, SoftwareLicense, PricingTier, RepairInput, Department, SyncPhase, SyncStatusInfo } from './types/asset';
 import { AndroidFrame } from './components/AndroidFrame';
 import { FirstRunGuide } from './components/FirstRunGuide';
 import { TopBar } from './components/TopBar';
@@ -17,7 +17,7 @@ import { AssetsListView } from './components/AssetsListView';
 import { MoreView } from './components/MoreView';
 
 import { SignatureModal, LoanDialog, activeLoan, applyLoanChange, localDay, validLoanDay, type LoanChange, type LoanAction, type OpenLoan } from './components/SignatureModal';
-import { AssetDetailModal } from './components/AssetDetailModal';
+import { AssetDetailModal, applyRepair, pendingRepair } from './components/AssetDetailModal';
 import { AssetFormModal } from './components/AssetFormModal';
 
 import { MonetizationModal } from './components/MonetizationModal';
@@ -202,6 +202,7 @@ function MainAppContent() {
   const [targetAssetForHandover, setTargetAssetForHandover] = useState<ITAsset | null>(null);
 
   const [selectedAsset, setSelectedAsset] = useState<ITAsset | null>(null);
+  const [startInRepairs, setStartInRepairs] = useState(false);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -866,7 +867,8 @@ function MainAppContent() {
   };
 
   // Handlers
-  const handleSelectAsset = (asset: ITAsset) => {
+  const handleSelectAsset = (asset: ITAsset, repairs = false) => {
+    setStartInRepairs(repairs);
     setSelectedAsset(asset);
     setIsDetailOpen(true);
   };
@@ -890,6 +892,9 @@ function MainAppContent() {
       const live = assetsRef.current.find(item => item.id === editingAsset.id);
       if (!live || live.deleted || live.version !== editingAsset.version || live.updatedAt !== editingAsset.updatedAt) {
         window.alert(staleMessage); return;
+      }
+      if (pendingRepair(live) && ((formData.status && formData.status !== live.status) || formData.assignedUser)) {
+        window.alert(isRtl ? 'أغلق تذكرة الصيانة قبل تغيير الحالة أو تسليم الجهاز.' : 'Resolve the repair ticket before changing status or assigning the device.'); return;
       }
       if (activeLoan(live) && formData.status && formData.status !== live.status) {
         window.alert(isRtl ? 'أعد الجهاز المعار قبل تغيير حالته.' : 'Return the loan before changing device status.'); return;
@@ -957,6 +962,7 @@ function MainAppContent() {
     const now = Date.now();
     const target = assetsRef.current.find((a) => a.id === id);
     if (!target) return;
+    if (pendingRepair(target)) { window.alert(isRtl ? 'أغلق تذكرة الصيانة أولًا.' : 'Resolve the open repair ticket first.'); return; }
     if (activeLoan(target)) { window.alert(isRtl ? 'أعد الجهاز المعار أولاً.' : 'Return this loan before deleting the device.'); return; }
 
     const baseVersion = target.version || 1;
@@ -1079,34 +1085,25 @@ function MainAppContent() {
     setTargetAssetForHandover(null);
   };
 
-  const handleAddMaintenance = (assetId: string, logData: Omit<MaintenanceLog, 'id'>) => {
-    playBeep('success');
-    const now = Date.now();
-    const newLog: MaintenanceLog = stripUndefinedDeep({
-      id: generateStableId('ast').replace(/^ast-/, 'mnt-'),
-      ...logData,
-    });
-
-    const target = assetsRef.current.find((a) => a.id === assetId);
-    if (!target) return;
-    const baseVersion = target.version || 1;
-    const updated: ITAsset = normalizeAssetForSync(
-      {
-        ...target,
-        maintenanceHistory: [newLog, ...target.maintenanceHistory],
-        version: baseVersion + 1,
-        updatedAt: now,
-        updatedByDevice: deviceId,
-      },
-      deviceId,
-      now
-    );
-
-    setAssets((prev) => prev.map((a) => (a.id === assetId ? updated : a)));
-    if (selectedAsset && selectedAsset.id === assetId) {
-      setSelectedAsset(updated);
+  const handleRepair = (original: ITAsset, input: RepairInput) => {
+    const current = assetsRef.current.find(item => item.id === original.id);
+    if (!current || current.deleted || original.ownerUid !== current.ownerUid ||
+        (current.ownerUid || null) !== (authUser?.uid || null) || !workspaceReady ||
+        current.version !== original.version || current.updatedAt !== original.updatedAt ||
+        current.status !== original.status || current.updatedByDevice !== original.updatedByDevice) {
+      throw Error(staleMessage);
     }
-    queueAssetMutation(updated, baseVersion, 'upsert');
+    const now = Date.now();
+    const baseVersion = current.version || 1;
+    const ticketId = input.ticketId || generateStableId('ast').replace(/^ast-/, 'mnt-');
+    const next = applyRepair(current, input, ticketId, localDay(), isRtl);
+    const updated = normalizeAssetForSync({ ...next, version: baseVersion + 1, updatedAt: now, updatedByDevice: deviceId }, deviceId, now);
+    if (new Blob([JSON.stringify(updated)]).size > 980000) {
+      throw Error(isRtl ? 'حجم السجل يتجاوز حد المزامنة. لم يتم الحفظ.' : 'This record exceeds the sync size limit. Repair was not saved.');
+    }
+    commitInventory(assetsRef.current.map(item => item.id === updated.id ? updated : item), [{updated, baseVersion}]);
+    setSelectedAsset(updated);
+    playBeep('success');
   };
 
   const handleUpdateAssetFromPeople = (asset: ITAsset) => {
@@ -1160,7 +1157,7 @@ function MainAppContent() {
     for (const next of requested) {
       const current = assetsRef.current.find(asset => asset.id === next.id);
       const baseVersion = current?.version || 1;
-      if (!current || current.deleted || activeLoan(current) || (current.ownerUid || null) !== (authUser?.uid || null) || current.status !== 'available' || current.assignedUser || current.assignedEmail || next.version !== baseVersion + 1 || ids.has(next.id)) {
+      if (!current || current.deleted || pendingRepair(current) || activeLoan(current) || (current.ownerUid || null) !== (authUser?.uid || null) || current.status !== 'available' || current.assignedUser || current.assignedEmail || next.version !== baseVersion + 1 || ids.has(next.id)) {
         throw new Error(isRtl ? 'تغيرت حالة أحد الأجهزة. راجع الاختيار مجدداً.' : 'A device changed or is no longer available. Review the selection and retry.');
       }
       if (current.custodyHistory.length >= 100) {
@@ -1530,6 +1527,7 @@ function MainAppContent() {
               onExportData={()=>handleExportData()} inventory={visibleAssets} onMoveLocation={handleMoveLocation} onImportAssets={importAssets} onTemplate={()=>handleExportData(true)}
               onResetData={handleResetData}
               onUpdateAsset={handleUpdateAssetFromPeople}
+              onOpenRepair={asset => handleSelectAsset(asset, true)}
               onLoan={openLoan}
               onCommitHandover={handleCommitPeopleHandover}
             />
@@ -1579,7 +1577,8 @@ function MainAppContent() {
         onPrintLabel={handleOpenPrint}
         onEdit={handleOpenEditModal}
         onDelete={handleDeleteAsset}
-        onAddMaintenance={handleAddMaintenance}
+        startInRepairs={startInRepairs}
+        onRepair={handleRepair}
       />
 
       <AssetFormModal currencyCode={currencyCode} 

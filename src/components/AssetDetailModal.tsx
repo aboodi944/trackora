@@ -16,7 +16,7 @@ import {
   Check,
   AlertTriangle,
 } from 'lucide-react';
-import { ITAsset, MaintenanceLog } from '../types/asset';
+import { ITAsset, MaintenanceLog, RepairInput } from '../types/asset';
 import {
   calculateDepreciation,
   formatCurrency,
@@ -25,6 +25,159 @@ import {
 } from '../utils/assetCalculations';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useFocusTrap } from '../utils/useFocusTrap';
+
+export function pendingRepair(asset: ITAsset) {
+  return asset.maintenanceHistory.find(ticket => ticket.status === 'open' || ticket.status === 'in_progress');
+}
+
+export function repairEligible(asset: ITAsset) {
+  return !asset.deleted && !asset.assignedUser && !asset.assignedEmail && !activeLoan(asset) &&
+    (asset.status === 'available' || asset.status === 'maintenance');
+}
+
+export function applyRepair(asset: ITAsset, input: RepairInput, newId: string, today: string, rtl: boolean): ITAsset {
+  const fail = (en: string, ar: string): never => { throw new Error(rtl ? ar : en); };
+  const history = asset.maintenanceHistory;
+  const existing = input.ticketId ? history.find(item => item.id === input.ticketId) : undefined;
+  const completedLog = !input.ticketId && input.status === 'resolved';
+  const issue = existing?.issue || input.issue.trim();
+  const technician = input.technician.trim();
+  const note = input.note.trim();
+  const amount = input.cost.trim().replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 1632)).replace(/[٫,]/, '.');
+  if (asset.deleted || (input.ticketId && (!existing || existing.status === 'resolved')) ||
+      (!existing && !completedLog && pendingRepair(asset))) {
+    fail('This ticket changed. Reopen the device.', 'تغيّرت التذكرة. أعد فتح الجهاز.');
+  }
+  if (!completedLog && !repairEligible(asset)) {
+    fail('Check the device back into stock before starting a repair.', 'أعد الجهاز إلى المخزون قبل بدء الصيانة.');
+  }
+  if (!existing && history.length >= 100) fail('Repair history is full. Existing records were preserved.', 'سجل الصيانة ممتلئ. تم الاحتفاظ بالسجلات السابقة.');
+  if (!issue) fail('Describe the issue.', 'اكتب وصف المشكلة.');
+  if (!['open','in_progress','resolved'].includes(input.status) || (existing?.status === 'in_progress' && input.status === 'open')) {
+    fail('Choose a valid ticket status.', 'اختر حالة تذكرة صالحة.');
+  }
+  if (input.status === 'in_progress' && !technician) fail('Assign a technician to start work.', 'عيّن فنيًا لبدء العمل.');
+  if (existing && input.status === 'resolved' && !note) fail('Describe the completed repair.', 'اكتب تفاصيل الإصلاح المنجز.');
+  if (amount && !/^\d{1,10}(?:\.\d{1,3})?$/.test(amount)) fail('Enter a non-negative cost with up to three decimals.', 'أدخل تكلفة موجبة أو صفرًا بثلاث منازل عشرية كحد أقصى.');
+  const cost = Number(amount || '0');
+  if (existing && existing.cost === cost && existing.technician === technician && existing.status === input.status && !note) {
+    fail('Change a field or add a note.', 'عدّل أحد الحقول أو أضف ملاحظة.');
+  }
+  const event = { date: today, status: input.status, technician, cost, note };
+  const previous = existing?.activity || (existing ? [{ date: existing.date, status: existing.status,
+    technician: existing.technician, cost: existing.cost, note: existing.notes || '' }] : []);
+  const ticket: MaintenanceLog = {
+    ...existing, id: existing?.id || newId, issue, technician, cost, status: input.status,
+    date: existing?.date || today, activity: [...previous, event],
+    ...(input.status === 'resolved' ? { resolvedDate: today } : {}),
+  };
+  const maintenanceHistory = existing ? history.map(item => item.id === ticket.id ? ticket : item) : [ticket, ...history];
+  let status = asset.status;
+  if (!completedLog) {
+    const canRelease = input.status === 'resolved' && input.release && maintenanceHistory.every(item => item.status === 'resolved');
+    status = canRelease ? 'available' : 'maintenance';
+  }
+  return { ...asset, maintenanceHistory, status };
+}
+
+export function repairStatus(status: MaintenanceLog['status'], rtl: boolean) {
+  if (status === 'resolved') return rtl ? 'تم الإصلاح' : 'Resolved';
+  if (status === 'in_progress') return rtl ? 'قيد الإصلاح' : 'In progress';
+  return rtl ? 'مفتوحة' : 'Open';
+}
+
+function Repairs({ asset, currency, onSave }: {
+  asset: ITAsset;
+  currency: string;
+  onSave: (original: ITAsset, input: RepairInput) => void;
+}) {
+  const { isRtl } = useLanguage();
+  const label = (en: string, ar: string) => isRtl ? ar : en;
+  const [draft, setDraft] = useState<RepairInput | null>(null);
+  const [original, setOriginal] = useState<ITAsset | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const open = pendingRepair(asset);
+  const eligible = repairEligible(asset);
+  const damage = asset.custodyHistory[0]?.loanDetails;
+  const begin = (ticket?: MaintenanceLog, completed = false) => {
+    setOriginal(asset);
+    setNotice('');
+    setError('');
+    setDraft({ticketId: ticket?.id, issue: ticket?.issue || '', technician: ticket?.technician || '',
+      cost: ticket ? String(ticket.cost) : '', status: ticket?.status || (completed ? 'resolved' : 'open'), note: '', release: false});
+  };
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!draft || !original) return;
+    try {
+      onSave(original, draft);
+      setNotice(label('Repair saved.', 'تم حفظ الصيانة.'));
+      setDraft(null);
+      setOriginal(null);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : label('Could not save repair.', 'تعذّر حفظ الصيانة.'));
+    }
+  };
+  const field = 'trackora-field mt-1 block w-full min-h-12 rounded-2xl px-3 py-2 text-sm';
+  const button = 'min-h-12 px-4 rounded-full font-semibold text-sm';
+  const finished = draft?.status === 'resolved';
+  const editing = original?.maintenanceHistory.find(item => item.id === draft?.ticketId);
+  const choices: MaintenanceLog['status'][] = editing?.status === 'in_progress' ? ['in_progress', 'resolved'] : ['open', 'in_progress', 'resolved'];
+  if (draft) return <form onSubmit={submit} className="space-y-4 text-sm">
+    <h3 className="text-lg font-semibold">{editing ? label('Update ticket','تحديث التذكرة') : finished ? label('Log completed work','تسجيل إصلاح سابق') : label('New repair ticket','تذكرة صيانة جديدة')}</h3>
+    {editing ? <p className="break-words font-semibold">{editing.issue}</p> : <label className="block">{label('Issue','المشكلة')} *
+      <textarea required maxLength={300} rows={2} className={field} value={draft.issue} onChange={e=>setDraft({...draft,issue:e.target.value})} />
+    </label>}
+    {editing && <fieldset><legend className="mb-2">{label('Ticket status','حالة التذكرة')}</legend>
+      <div className="flex flex-wrap gap-2">{choices.map(status => <button key={status} type="button" aria-pressed={draft.status===status}
+        className={button + ' trackora-option-btn'} onClick={()=>setDraft({...draft,status,release:false})}>{repairStatus(status,isRtl)}</button>)}</div>
+    </fieldset>}
+    <label className="block">{label('Technician','الفني')} {draft.status==='in_progress' && '*'}
+      <input className={field} maxLength={120} value={draft.technician} required={draft.status==='in_progress'} onChange={e=>setDraft({...draft,technician:e.target.value})} />
+    </label>
+    <label className="block">{label('Total repair cost','إجمالي تكلفة الصيانة')} · {currency}
+      <input dir="ltr" className={field} maxLength={14} inputMode="decimal" value={draft.cost} onChange={e=>setDraft({...draft,cost:e.target.value})} />
+    </label>
+    <label className="block">{finished ? label('Work completed','العمل المنجز') : label('Work notes','ملاحظات العمل')} {finished && editing && '*'}
+      <textarea className={field} maxLength={1000} rows={3} required={Boolean(finished && editing)} value={draft.note} onChange={e=>setDraft({...draft,note:e.target.value})} />
+    </label>
+    {finished && editing && <label className="flex min-h-12 gap-3 items-center"><input type="checkbox" className="size-5" checked={draft.release} onChange={e=>setDraft({...draft,release:e.target.checked})} />
+      {label('Tested and ready to return to stock','تم اختبار الجهاز وهو جاهز للإرجاع للمخزون')}</label>}
+    {!editing && !finished && <p className="trackora-modal-muted">{label('Opening this ticket marks the device under repair.', 'سيتم وضع الجهاز قيد الصيانة عند فتح التذكرة.')}</p>}
+    {error && <p role="alert" className="text-[var(--m3-error)]">{error}</p>}
+    <div className="flex flex-wrap justify-end gap-2">
+      <button type="button" className={button + ' trackora-btn-surface'} onClick={()=>setDraft(null)}>{label('Cancel','إلغاء')}</button>
+      <button type="submit" className={button + ' trackora-btn-primary'}>{editing && finished ? label('Resolve ticket','إغلاق التذكرة') : label('Save repair','حفظ الصيانة')}</button>
+    </div>
+  </form>;
+  return <section className="space-y-3 text-sm">
+    <div className="flex flex-wrap gap-2 items-center justify-between">
+      <h3 className="text-lg font-semibold">{label('Repairs','الصيانة')}</h3>
+      {!open && eligible && <button type="button" className={button + ' trackora-btn-primary'} onClick={()=>begin()}>{label('New ticket','تذكرة جديدة')}</button>}
+    </div>
+    {notice && <p role="status" className="text-[var(--m3-primary)]">{notice}</p>}
+    {!eligible && <p className="trackora-modal-muted">{label('To open a ticket, first return the device to stock.', 'لفتح تذكرة، أعد الجهاز إلى المخزون أولًا.')}</p>}
+    {asset.status==='maintenance' && damage?.returnCondition==='Damaged' && damage.returnNotes && <p className="break-words trackora-modal-card p-3 rounded-2xl">{label('Damage reported','التلف المسجّل')} · {damage.returnNotes}</p>}
+    {asset.maintenanceHistory.length === 0 && <p className="py-4 trackora-modal-muted">{label('No repair history yet.', 'لا توجد صيانة سابقة.')}</p>}
+    {asset.maintenanceHistory.map(item => <article className="trackora-modal-card p-4 rounded-3xl space-y-2 break-words" key={item.id}>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><strong className="text-[var(--m3-primary)]">{repairStatus(item.status,isRtl)}</strong><bdi>{item.date}</bdi></div>
+      <h4 className="font-semibold text-base">{item.issue}</h4>
+      <p>{item.technician || label('Unassigned','غير مسندة')} · <bdi>{formatCurrency(item.cost,currency)}</bdi></p>
+      {item.notes && <p>{item.notes}</p>}
+      {item.resolvedDate && <p>{label('Closed','أُغلقت')} · <bdi>{item.resolvedDate}</bdi></p>}
+      {item.activity?.length ? <details><summary className="cursor-pointer py-3 font-semibold">{label('Activity','سجل التحديثات')} ({item.activity.length})</summary>
+        {item.activity.map((entry,index)=><div className="py-2 border-t border-[var(--m3-outline-variant)]" key={index}>
+          <p><bdi>{entry.date}</bdi> · {repairStatus(entry.status,isRtl)}</p>
+          <p>{entry.technician || label('Unassigned','غير مسندة')} · <bdi>{formatCurrency(entry.cost,currency)}</bdi></p>
+          {entry.note && <p>{entry.note}</p>}
+        </div>)}
+      </details> : null}
+      {item.status!=='resolved' && eligible && <button className={button + ' trackora-btn-tonal w-full'} type="button" onClick={()=>begin(item)}>{label('Update ticket','تحديث التذكرة')}</button>}
+    </article>)}
+    <button className={button + ' trackora-btn-surface'} type="button" onClick={()=>begin(undefined,true)}>{label('Log completed work','تسجيل إصلاح سابق')}</button>
+  </section>;
+}
 
 interface AssetDetailModalProps {
   isOpen: boolean;
@@ -36,7 +189,8 @@ interface AssetDetailModalProps {
   onPrintLabel: (asset: ITAsset) => void;
   onEdit: (asset: ITAsset) => void;
   onDelete: (id: string) => void;
-  onAddMaintenance: (assetId: string, log: Omit<MaintenanceLog, 'id'>) => void;
+  startInRepairs?: boolean;
+  onRepair: (asset: ITAsset, input: RepairInput) => void;
 }
 
 export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
@@ -49,16 +203,12 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
   onPrintLabel,
   onEdit,
   onDelete,
-  onAddMaintenance,
+  startInRepairs,
+  onRepair,
 }) => {
   const { t, isRtl } = useLanguage();
   const [activeTab, setActiveTab] = useState<'overview' | 'specs' | 'custody' | 'maintenance'>('overview');
 
-  const [showMntForm, setShowMntForm] = useState(false);
-  const [mntIssue, setMntIssue] = useState('');
-  const [mntCost, setMntCost] = useState('0');
-  const [mntTech, setMntTech] = useState('');
-  const [mntNotes, setMntNotes] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -66,8 +216,12 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
 
   useEffect(() => {
     setConfirmingDelete(false);
-    setShowMntForm(false);
-  }, [asset?.id, isOpen]);
+    setActiveTab(startInRepairs ? 'maintenance' : 'overview');
+  }, [asset?.id, isOpen, startInRepairs]);
+
+  useEffect(() => {
+    if (isOpen) dialogRef.current?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView({block:'nearest', inline:'nearest'});
+  }, [activeTab, isOpen]);
 
   if (!isOpen || !asset) return null;
 
@@ -75,24 +229,6 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
   const statusInfo = getStatusDetails(asset.status);
   const hasWarranty = Boolean(asset.warrantyExpires && !Number.isNaN(new Date(asset.warrantyExpires).getTime()));
   const warranty = hasWarranty ? getDaysUntilWarranty(asset.warrantyExpires) : null;
-
-  const handleCreateMaintenance = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!mntIssue.trim()) return;
-    onAddMaintenance(asset.id, {
-      date: new Date().toISOString().split('T')[0],
-      issue: mntIssue.trim(),
-      technician: mntTech.trim(),
-      cost: parseFloat(mntCost) || 0,
-      status: 'resolved',
-      notes: mntNotes.trim(),
-    });
-    setMntIssue('');
-    setMntCost('0');
-    setMntTech('');
-    setMntNotes('');
-    setShowMntForm(false);
-  };
 
   return (
     <div
@@ -438,107 +574,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
           )}
 
           {activeTab === 'maintenance' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold trackora-modal-title text-sm">
-                  {t('maintenanceTickets')}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowMntForm((prev) => !prev)}
-                  className="min-h-[48px] px-4 rounded-full trackora-btn-tonal text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <Wrench className="w-4 h-4" aria-hidden="true" />
-                  <span>{showMntForm ? t('cancel') : t('logRepairRma')}</span>
-                </button>
-              </div>
-
-              {showMntForm && (
-                <form
-                  onSubmit={handleCreateMaintenance}
-                  className="trackora-modal-card p-4 rounded-3xl space-y-3"
-                >
-                  <span className="text-sm font-semibold trackora-modal-title block">
-                    {t('recordServiceIncident')}
-                  </span>
-                  <div>
-                    <label htmlFor="mnt-issue" className="text-xs trackora-modal-muted block mb-1">
-                      {t('issueDescription')} *
-                    </label>
-                    <input
-                      id="mnt-issue"
-                      type="text"
-                      placeholder={t('issuePlaceholder')}
-                      value={mntIssue}
-                      onChange={(e) => setMntIssue(e.target.value)}
-                      required
-                      className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="mnt-cost" className="text-xs trackora-modal-muted block mb-1">
-                        {t('repairCost')}
-                      </label>
-                      <input
-                        id="mnt-cost"
-                        type="number"
-                        value={mntCost}
-                        onChange={(e) => setMntCost(e.target.value)}
-                        className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm tabular-nums"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="mnt-tech" className="text-xs trackora-modal-muted block mb-1">
-                        {t('servicingTech')}
-                      </label>
-                      <input
-                        id="mnt-tech"
-                        type="text"
-                        placeholder={t('techPlaceholder')}
-                        value={mntTech}
-                        onChange={(e) => setMntTech(e.target.value)}
-                        className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm"
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    className="w-full min-h-[48px] trackora-btn-primary text-sm font-semibold rounded-full"
-                  >
-                    {t('saveMaintenance')}
-                  </button>
-                </form>
-              )}
-
-              {asset.maintenanceHistory.length > 0 ? (
-                <div className="space-y-2.5">
-                  {asset.maintenanceHistory.map((m) => (
-                    <div key={m.id} className="trackora-modal-card p-4 rounded-3xl space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-semibold trackora-modal-title text-sm select-text">
-                          {m.issue}
-                        </span>
-                        <span className="tabular-nums text-[var(--m3-tone-success-text)] font-bold text-sm shrink-0">
-                          {formatCurrency(m.cost, currencyCode)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs trackora-modal-muted">
-                        <span className="select-text">{m.technician || '—'}</span>
-                        <span className="tabular-nums">{m.date}</span>
-                      </div>
-                      {m.notes && (
-                        <p className="text-xs trackora-modal-muted italic select-text">{m.notes}</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8 trackora-modal-muted trackora-modal-card rounded-3xl">
-                  {t('noMaintenanceHistory')}
-                </div>
-              )}
-            </div>
+            <Repairs key={asset.id} asset={asset} currency={currencyCode} onSave={onRepair} />
           )}
         </div>
 
@@ -582,7 +618,11 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
               </button>
 
               <div className="flex items-center gap-2">
-                {asset.status === 'available' ? (
+                {(asset.status === 'maintenance' || pendingRepair(asset)) ? (
+                  <button type="button" className="min-h-12 px-4 rounded-full trackora-btn-tonal text-sm font-semibold inline-flex items-center gap-2" onClick={()=>setActiveTab('maintenance')}>
+                    <Wrench className="size-4" aria-hidden="true" />{isRtl ? 'الصيانة' : 'Repairs'}
+                  </button>
+                ) : asset.status === 'available' ? (
                   <button
                     type="button"
                     onClick={() => onCheckOut(asset)}

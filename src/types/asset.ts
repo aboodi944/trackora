@@ -32,6 +32,26 @@ export interface MaintenanceLog {
   cost: number;
   status: 'open' | 'in_progress' | 'resolved';
   notes?: string;
+  resolvedDate?: string;
+  activity?: RepairEvent[];
+}
+
+export interface RepairEvent {
+  date: string;
+  technician: string;
+  cost: number;
+  status: MaintenanceLog['status'];
+  note: string;
+}
+
+export interface RepairInput {
+  ticketId?: string;
+  issue: string;
+  technician: string;
+  cost: string;
+  status: MaintenanceLog['status'];
+  note: string;
+  release: boolean;
 }
 
 export interface LoanExtension {
