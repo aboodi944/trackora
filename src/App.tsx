@@ -1071,33 +1071,45 @@ function MainAppContent() {
     queueAssetMutation(updated, baseVersion, 'upsert');
   };
 
-  const handleCompleteAudit = (verifiedTagIds: string[], location: string) => {
-    const now = Date.now();
-    const today = new Date(now).toISOString().split('T')[0];
-    const modified: { updated: ITAsset; baseVersion: number }[] = [];
-
-    setAssets((prev) =>
-      prev.map((a) => {
-        if (!a.deleted && verifiedTagIds.includes(a.tag)) {
-          const baseVersion = a.version || 1;
-          const updated: ITAsset = {
-            ...a,
-            lastAuditedDate: today,
-            location: location || a.location,
-            version: baseVersion + 1,
-            updatedAt: now,
-            updatedByDevice: deviceId,
-          };
-          modified.push({ updated, baseVersion });
-          return updated;
-        }
-        return a;
-      })
-    );
-
-    for (const item of modified) {
-      queueAssetMutation(item.updated, item.baseVersion, 'upsert');
+  const commitInventory = (next: ITAsset[], changes:{updated:ITAsset; baseVersion:number}[]) => {
+    if (!changes.length) return;
+    const uid=authUser?.uid??null;
+    if(uid!==activeUidRef.current || flushingRef.current)throw Error('Sync in progress. Please retry.');
+    const scope=uid||LOCAL_WORKSPACE_SCOPE;
+    const prior=loadOutbox(undefined,scope);
+    const byKey=new Map(prior.map(op=>[op.opKey,op]));
+    for(const {updated,baseVersion} of changes){
+      const opKey='asset:'+updated.id;
+      const previous=byKey.get(opKey);
+      byKey.set(opKey,{opKey,entityType:'asset',entityId:updated.id,action:'upsert',payload:uid?{...updated,ownerUid:uid}:updated,baseVersion:previous?.baseVersion??baseVersion,queuedAt:Date.now(),retryCount:0});
     }
+    const pending=Array.from(byKey.values());
+    if(!saveOutbox(pending,undefined,scope))throw Error('Insufficient storage. Try a smaller batch.');
+    const ok=uid?saveAccountWorkspace(uid,next,licensesRef.current):saveLocalUnownedWorkspace(next,licensesRef.current);
+    if(!ok){saveOutbox(prior,undefined,scope);throw Error('Insufficient storage. Try a smaller batch.');}
+    assetsRef.current=next;setAssets(next);setPendingCount(pending.length);
+    if(uid && authUser?.emailVerified && isOnline)void runOutboxFlush(uid,true);
+  };
+  const importAssets = (rows:Partial<ITAsset>[]) => {
+    const used=new Set(assetsRef.current.filter(a=>!a.deleted).flatMap(a=>[a.tag,a.serialNumber]).map(v=>v.trim().toUpperCase()).filter(Boolean));
+    const fresh=rows.map(row=>{
+      if(!row.tag||!row.serialNumber||used.has(row.tag.trim().toUpperCase())||used.has(row.serialNumber.trim().toUpperCase()))throw Error('Inventory changed. Reopen the file to check duplicates.');
+      used.add(row.tag.trim().toUpperCase());used.add(row.serialNumber.trim().toUpperCase());
+      return normalizeAssetForSync({...row,id:generateStableId('ast'),version:1,updatedByDevice:deviceId,updatedAt:Date.now(),ownerUid:authUser?.uid,deleted:false,maintenanceHistory:[],custodyHistory:[]} as ITAsset,deviceId);
+    });
+    commitInventory([...fresh,...assetsRef.current],fresh.map(updated=>({updated,baseVersion:0})));
+  };
+  const handleCompleteAudit = (verifiedTagIds:string[], location:string) => {
+    const verified = new Set(verifiedTagIds);
+    const modified:{updated:ITAsset;baseVersion:number}[]=[];
+    const now=Date.now();
+    const next=assetsRef.current.map(a=>{
+      if(a.deleted || !verified.has(a.tag) || (location && a.location!==location)) return a;
+      const baseVersion=a.version||1;
+      const updated={...a,lastAuditedDate:new Date(now).toISOString().slice(0,10),version:baseVersion+1,updatedAt:now,updatedByDevice:deviceId};
+      modified.push({updated,baseVersion});return updated;
+    });
+    commitInventory(next,modified);
   };
 
   const handleUpdateAssetLocation = (tag: string, newLocation: string) => {
@@ -1186,7 +1198,7 @@ function MainAppContent() {
     playBeep('success');
   };
 
-  const handleExportData = async (): Promise<boolean> => {
+  const handleExportData = async (template=false): Promise<boolean> => {
     const ExcelJS = (await import('exceljs')).default;
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'Trackora Enterprise';
@@ -1218,7 +1230,8 @@ function MainAppContent() {
     headerRow.font = { bold: true, color: { argb: 'FFFFFF' } };
     headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '0B57D0' } };
 
-    visibleAssets.forEach((a) => {
+    if(template){for(const col of ['tag','serialNumber'])assetsSheet.getColumn(col).numFmt='@';}
+    if(!template) visibleAssets.forEach((a) => {
       const row = assetsSheet.addRow({
         id: a.id,
         tag: a.tag,
@@ -1261,7 +1274,7 @@ function MainAppContent() {
     licHeader.font = { bold: true, color: { argb: 'FFFFFF' } };
     licHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '0B57D0' } };
 
-    visibleLicenses.forEach((l) => {
+    if(!template) visibleLicenses.forEach((l) => {
       const row = licensesSheet.addRow({
         id: l.id,
         name: l.name,
@@ -1287,16 +1300,17 @@ function MainAppContent() {
       sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
       sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B57D0' } };
     }
-    for (const a of visibleAssets) {
+    if(!template) for (const a of visibleAssets) {
       const ids = [String(a.tag ?? ''), String(a.serialNumber ?? '')];
       auditSheet.addRow([...ids, a.location || '', a.lastAuditedDate || '']);
       for (const record of a.custodyHistory || []) {
         custodySheet.addRow([...ids, record.assignedTo || '', record.department || '', record.assignedDate || '', record.conditionAtHandover || '']);
       }
     }
+    if(template)for(const sheet of [licensesSheet,custodySheet,auditSheet])workbook.removeWorksheet(sheet.id);
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const name = `trackora_enterprise_fleet_${Date.now()}.xlsx`;
+    const name = template ? 'Trackora-Assets.xlsx' : `trackora_enterprise_fleet_${Date.now()}.xlsx`;
 
     if (isNativeAndroid()) {
       const base64 = btoa(new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), ''));
@@ -1401,7 +1415,7 @@ function MainAppContent() {
               assets={visibleAssets}
               onCompleteAudit={handleCompleteAudit}
               onUpdateAssetLocation={handleUpdateAssetLocation}
-              onOpenScanner={() => setIsScannerOpen(true)}
+              scope={authUser?.uid || LOCAL_WORKSPACE_SCOPE}
             />
 </React.Suspense>
           )}
@@ -1419,7 +1433,7 @@ function MainAppContent() {
               onAddLicense={handleAddLicense}
               onOpenMonetization={() => setIsMonetizationOpen(true)}
               onOpenDriveModal={openDriveBackup}
-              onExportData={handleExportData}
+              onExportData={()=>handleExportData()} inventory={visibleAssets} onImportAssets={importAssets} onTemplate={()=>handleExportData(true)}
               onResetData={handleResetData}
             />
           )}

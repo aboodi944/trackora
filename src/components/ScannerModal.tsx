@@ -21,6 +21,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { useFocusTrap } from '../utils/useFocusTrap';
 
 interface ScannerModalProps {
+  onAuditScan?: (text: string) => string;
   isOpen: boolean;
   onClose: () => void;
   assets: ITAsset[];
@@ -32,7 +33,7 @@ interface ScannerModalProps {
 
 export const ScannerModal: React.FC<ScannerModalProps> = ({
   isOpen,
-  onClose,
+  onClose, onAuditScan,
   assets,
   onSelectAsset,
   onQuickCheckIn,
@@ -55,6 +56,8 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
   const controlsRef = useRef<IScannerControls | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const auditScan = useRef(onAuditScan);
+  auditScan.current = onAuditScan;
   const assetsRef = useRef<ITAsset[]>(assets);
 
   useFocusTrap(isOpen, dialogRef, onClose);
@@ -90,6 +93,11 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
     const cleanTag = tagInput.trim().toUpperCase();
     if (!cleanTag) return;
 
+    if (auditScan.current) {
+      setLastDecodedText(auditScan.current(tagInput.trim()));
+      setManualInput('');
+      return;
+    }
     setLastDecodedText(tagInput.trim());
 
     const match = assetsRef.current.find(

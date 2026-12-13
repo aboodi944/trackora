@@ -53,7 +53,7 @@ service cloud.firestore {
     }
 
     function isValidAssetCategory(cat) {
-      return cat in ['laptop', 'desktop', 'server', 'network', 'monitor', 'mobile', 'peripheral'];
+      return cat is string && cat.size() > 0 && cat.size() <= 48 && cat != 'all';
     }
 
     function isValidAssetStatus(st) {

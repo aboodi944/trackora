@@ -13,7 +13,7 @@ export type AssetCategory =
   | 'network' 
   | 'monitor' 
   | 'mobile' 
-  | 'peripheral';
+  | 'peripheral' | (string & {});
 
 export type Department = 
   | 'Engineering' 
@@ -22,7 +22,7 @@ export type Department =
   | 'Finance & Legal' 
   | 'IT & Infrastructure' 
   | 'Executive' 
-  | 'Operations';
+  | 'Operations' | (string & {});
 
 export interface MaintenanceLog {
   id: string;

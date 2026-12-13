@@ -14,20 +14,25 @@ import confetti from 'canvas-confetti';
 import { useLanguage } from '../i18n/LanguageContext';
 import { triggerNativeHaptic } from '../utils/nativeAndroid';
 
+const AuditCamera = React.lazy(() => import('./ScannerModal').then(m=>({default:m.ScannerModal})));
+type AuditReport = { date:string; location:string; verified:string[]; missing:string[]; mismatches:string[] };
 interface AuditsViewProps {
   assets: ITAsset[];
   onCompleteAudit: (verifiedTagIds: string[], location: string) => void;
   onUpdateAssetLocation: (tag: string, newLocation: string) => void;
-  onOpenScanner: () => void;
+  scope: string;
 }
 
 export const AuditsView: React.FC<AuditsViewProps> = ({
   assets,
   onCompleteAudit,
   onUpdateAssetLocation,
-  onOpenScanner,
+  scope,
 }) => {
   const { t, isRtl } = useLanguage();
+  const [camera,setCamera] = useState(false);
+  const key = 'trackora.audit.history.'+scope;
+  const [reports,setReports] = useState<AuditReport[]>(()=>{try { const rows=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(rows)?rows:[];} catch{return [];} });
   const locations = useMemo(
     () => Array.from(new Set(assets.map((a) => a.location).filter(Boolean))),
     [assets]
@@ -57,19 +62,21 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
 
   const handleScanTag = (tagInput: string) => {
     const cleanTag = tagInput.trim().toUpperCase();
-    if (!cleanTag) return;
+    if (!cleanTag || isFinished) return '';
     setScanError(null);
 
-    const matchedAsset = assets.find(
+    const matches = assets.filter(
       (a) => a.tag.toUpperCase() === cleanTag || a.serialNumber.toUpperCase() === cleanTag
     );
 
+    const matchedAsset = matches.length === 1 ? matches[0] : undefined;
     if (!matchedAsset) {
       playBeep('error');
-      setScanError(`${cleanTag}: ${t('unregisteredTag')}`);
-      return;
+      const msg = matches.length ? (isRtl?'رمز مكرر':'Ambiguous identifier') : t('unregisteredTag');
+      setScanError(cleanTag+' · '+msg); return cleanTag+' · '+msg;
     }
 
+    if (scannedTags.has(matchedAsset.tag)) return matchedAsset.tag+' · '+(isRtl?'مسجل مسبقاً':'Already counted');
     if (!activeLocation || matchedAsset.location === activeLocation) {
       playBeep('success');
       setScannedTags((prev) => new Set([...prev, matchedAsset.tag]));
@@ -85,16 +92,26 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     }
 
     setInputTag('');
+    return matchedAsset.tag+' · '+(activeLocation && matchedAsset.location !== activeLocation ? (isRtl?'موقع مختلف':'Wrong location') : (isRtl?'تم التحقق':'Verified'));
   };
 
   const handleReconcileMismatch = (tag: string) => {
-    if (!activeLocation) return;
-    onUpdateAssetLocation(tag, activeLocation);
+    if (!activeLocation || isFinished || !window.confirm((isRtl?'نقل الأصل؟ ':'Move asset? ')+tag+' → '+activeLocation)) return;
+    try {onUpdateAssetLocation(tag,activeLocation);}catch(err){setScanError(err instanceof Error?err.message:'Move failed');return;}
     setMismatchTags((prev) => prev.filter((m) => m.tag !== tag));
     playBeep('success');
   };
 
   const handleFinishSession = () => {
+    if (isFinished) return;
+    const verified = expectedAssets.filter(a=>scannedTags.has(a.tag)).map(a=>a.tag);
+    const report = {date:new Date().toISOString(),location:activeLocation,verified,missing:expectedAssets.filter(a=>!scannedTags.has(a.tag)).map(a=>a.tag),mismatches:mismatchTags.map(m=>m.tag+' · '+m.originalLocation)};
+    const next = [report,...reports];
+    try {localStorage.setItem(key,JSON.stringify(next));} catch {setScanError(isRtl?'تعذر حفظ التقرير':'Report could not be saved. Check storage.');return;}
+    try {onCompleteAudit(verified,activeLocation);}catch(err){
+      localStorage.setItem(key,JSON.stringify(reports));setScanError(err instanceof Error?err.message:'Audit could not be saved');return;
+    }
+    setReports(next);
     setIsFinished(true);
     playBeep('success');
     const prefersReducedMotion =
@@ -107,7 +124,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
         origin: { y: 0.65 },
       });
     }
-    onCompleteAudit(Array.from(scannedTags), activeLocation);
+
   };
 
   const verifiedCount = expectedAssets.filter((a) => scannedTags.has(a.tag)).length;
@@ -119,6 +136,11 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
       dir={isRtl ? 'rtl' : 'ltr'}
     >
       <div className="mx-auto max-w-5xl space-y-4">
+        {camera && <React.Suspense fallback={<p>…</p>}><AuditCamera isOpen assets={assets} onClose={()=>setCamera(false)} onAuditScan={handleScanTag} onSelectAsset={()=>{}} onQuickCheckIn={()=>{}} onQuickCheckOut={()=>{}} onAddNewWithSerial={()=>{}} /></React.Suspense>}
+        {reports.length>0 && <details className="trackora-card rounded-3xl p-4"><summary className="cursor-pointer font-semibold">{isRtl?'سجل الجرد على هذا الجهاز':'Audit history on this device'} ({reports.length})</summary>
+          {reports.map(r=><details key={r.date} className="py-3 text-sm break-words"><summary className="cursor-pointer">{new Date(r.date).toLocaleString()} · {r.location || (isRtl?'الكل':'All')} · {r.verified.length}/{r.verified.length+r.missing.length}</summary>
+          <p>{isRtl?'مفقود':'Missing'} · {r.missing.join(', ') || '—'}</p><p>{isRtl?'موقع مختلف':'Location mismatch'} · {r.mismatches.join(', ') || '—'}</p><p>{isRtl?'تم التحقق':'Verified'} · {r.verified.join(', ') || '—'}</p></details>)}
+        </details>}
         {/* Audit Zone Selector & Live Counters */}
         <section className="trackora-card rounded-3xl p-4 space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -134,9 +156,9 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
               type="button"
               onClick={() => {
                 void triggerNativeHaptic('tap');
-                onOpenScanner();
+                if (!isFinished) setCamera(true);
               }}
-              aria-label={t('scanWithCamera')}
+              disabled={isFinished} aria-label={t('scanWithCamera')}
               className="min-h-[48px] trackora-btn-tonal rounded-full px-4 py-2 text-xs font-semibold flex items-center gap-1.5 shrink-0"
             >
               <Camera className="w-4 h-4" aria-hidden="true" />
@@ -259,7 +281,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
                     onClick={() => handleReconcileMismatch(m.tag)}
                     className="min-h-[48px] px-4 py-2 rounded-full trackora-btn-tonal text-xs font-semibold shrink-0"
                   >
-                    Update
+                    {isRtl?'نقل':'Move'}
                   </button>
                 </div>
               ))}
@@ -273,7 +295,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
             <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">
               {t('expected')} ({expectedAssets.length})
             </h3>
-            {scannedTags.size > 0 && (
+            {(isFinished || scannedTags.size > 0) && (
               <button
                 type="button"
                 onClick={handleResetSession}
@@ -352,7 +374,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
           <button
             type="button"
             onClick={handleFinishSession}
-            disabled={isFinished}
+            disabled={isFinished || !expectedAssets.length}
             className="w-full min-h-[48px] rounded-full trackora-btn-primary px-6 py-3 text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <CheckCircle2 className="w-5 h-5" aria-hidden="true" />

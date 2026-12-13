@@ -18,14 +18,91 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
-import { PricingTier, SoftwareLicense, SyncStatusInfo } from '../types/asset';
+import { PricingTier, SoftwareLicense, SyncStatusInfo, ITAsset } from '../types/asset';
 import { LicensesView } from './LicensesView';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LANGUAGES } from '../i18n/translations';
 import { isNativeAndroid, triggerNativeHaptic } from '../utils/nativeAndroid';
 import { ISO_CURRENCIES, CurrencyInfo } from '../utils/currency';
 
+
+type Intake = { rows:Partial<ITAsset>[]; errors:string[]; currency:string };
+function parseInventoryCSV(text:string):string[][] {
+  const rows:string[][]=[]; let row:string[]=[], value='', quoted=false;
+  for(let i=0;i<text.length;i++) {
+    const c=text[i];
+    if(c==='"') {
+      if(quoted && text[i+1]==='"'){value+='"';i++;}
+      else if(quoted || !value) quoted=!quoted;
+      else throw Error('Invalid quotation marks');
+    } else if(!quoted && c===','){row.push(value);value='';}
+    else if(!quoted && (c==='\n'||c==='\r')) {
+      if(c==='\r' && text[i+1]==='\n')i++;
+      rows.push([...row,value]);row=[];value='';
+    } else value+=c;
+    if(rows.length>2001 || row.length>100)throw Error('Use up to 2,000 rows and 100 columns');
+  }
+  if(quoted)throw Error('Unclosed CSV field');
+  if(value || row.length)rows.push([...row,value]);return rows;
+}
+function reviewInventory(data:string[][],existing:ITAsset[],currency:string):Intake {
+  const headers=(data[0]||[]).map(s=>s.trim().toLowerCase());
+  if(data.length>2001||headers.length>100)throw Error('Use up to 2,000 rows and 100 columns');
+  for(const h of headers){const m=h.match(/^(?:cost|purchase cost|residual value)\s*\(([a-z]{3})\)$/);if(m && m[1].toUpperCase()!==currency)throw Error('Currency mismatch · '+currency);}
+  const keys=headers.map(h=>h.replace(/\s*\([a-z]{3}\)$/,'').replace(/[ _.-]/g,''));
+  const index=(...names:string[])=>{const cols=keys.map((h,i)=>names.includes(h)?i:-1).filter(i=>i>=0);if(cols.length>1)throw Error('Duplicate column · '+names[0]);return cols[0]??-1;};
+  const fields={tag:index('assettag','tag','barcode','assetbarcodetag'),serialNumber:index('serialnumber','serial','sn','serialno'),manufacturer:index('manufacturer','brand','make'),model:index('model','modelname'),category:index('category','type'),status:index('status'),location:index('location','room'),department:index('department','dept'),assignedUser:index('assigneduser','assignedto'),notes:index('notes'),purchaseDate:index('purchasedate'),warrantyExpires:index('warrantyexpires','warrantyexpiry'),purchaseCost:index('cost','purchasecost','purchaseprice'),residualValue:index('residualvalue','salvagevalue'),lifespanMonths:index('lifespan','lifespanmonths')};
+  for(const k of ['tag','serialNumber','manufacturer','model','category'] as const)if(fields[k]<0)throw Error('Missing column · '+k);
+  const used=new Set(existing.filter(a=>!a.deleted).flatMap(a=>[a.tag,a.serialNumber]).map(s=>s.trim().toUpperCase()).filter(Boolean));
+  const rows:Partial<ITAsset>[]=[],errors:string[]=[];
+  data.slice(1).forEach((r,i)=>{
+    if(!r.some(x=>x?.trim()))return;
+    try {
+      if(r.length>headers.length)throw Error('Extra columns');
+      const field=(k:keyof typeof fields,max:number,required=false)=>{const v=(r[fields[k]]||'').trim();if((required&&!v)||v.length>max||v.includes('\u0000'))throw Error(k);return v;};
+      const tag=field('tag',80,true),serialNumber=field('serialNumber',128,true),category=field('category',48,true);
+      if(category.toLowerCase()==='all')throw Error('Reserved category');
+      if(used.has(tag.toUpperCase())||used.has(serialNumber.toUpperCase()))throw Error('Duplicate tag or serial · '+tag);
+      const status=(field('status',40)||'available').toLowerCase().replace(/\s+/g,'_') as ITAsset['status'];
+      if(!['available','in_use','reserved','retired','maintenance','missing'].includes(status))throw Error('Status');
+      const date=(k:'purchaseDate'|'warrantyExpires')=>{const v=field(k,10);if(v&&(!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))throw Error(k+' · YYYY-MM-DD');return v;};
+      const num=(k:'purchaseCost'|'residualValue'|'lifespanMonths',fallback=0)=>{const v=field(k,18);if(!v)return fallback;if(!/^\d+(\.\d+)?$/.test(v)||Number(v)>Number.MAX_SAFE_INTEGER)throw Error(k);return Number(v);};
+      const purchaseCost=num('purchaseCost'),residualValue=num('residualValue'),lifespanMonths=num('lifespanMonths',36);
+      if(residualValue>purchaseCost||!Number.isInteger(lifespanMonths)||lifespanMonths<1||lifespanMonths>600)throw Error('Value or lifespan');
+      rows.push({tag,serialNumber,category:['laptop','desktop','server','network','monitor','mobile','peripheral'].includes(category.toLowerCase())?category.toLowerCase():category,status,manufacturer:field('manufacturer',120,true),model:field('model',160,true),location:field('location',200),department:field('department',80)||undefined,assignedUser:field('assignedUser',160)||undefined,notes:field('notes',4000)||undefined,purchaseDate:date('purchaseDate')||new Date().toISOString().slice(0,10),warrantyExpires:date('warrantyExpires'),purchaseCost,residualValue,lifespanMonths});
+      used.add(tag.toUpperCase());used.add(serialNumber.toUpperCase());
+    } catch(err){errors.push('#'+(i+2)+' · '+(err instanceof Error?err.message:'Invalid row'));}
+  });
+  if(!rows.length && !errors.length)throw Error('No asset rows');
+  return {rows,errors,currency};
+}
+async function readInventory(file:File):Promise<string[][]>{
+  if(file.size>5*1024*1024)throw Error('Maximum file size 5 MB');
+  if(/\.csv$/i.test(file.name))return parseInventoryCSV((await file.text()).replace(/^\uFEFF/,''));
+  if(!/\.xlsx$/i.test(file.name))throw Error('Choose XLSX or CSV');
+  const ExcelJS=(await import('exceljs')).default;
+  const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(await file.arrayBuffer());
+  const sheet=workbook.getWorksheet('Assets')||workbook.worksheets[0];
+  if(!sheet||sheet.rowCount>2001||sheet.columnCount>100)throw Error('Use up to 2,000 rows and 100 columns');
+  const data:string[][]=[];
+  for(let i=1;i<=sheet.rowCount;i++){
+    const row=sheet.getRow(i), values:string[]=[];
+    for(let j=1;j<=row.cellCount;j++){
+      const c=row.getCell(j),v=c.value;
+      if(v instanceof Date)values.push(v.toISOString().slice(0,10));
+      else if(v!==null && typeof v==='object')throw Error('Use plain values in '+c.address);
+      else if(typeof v==='number' && /^0{2,}$/.test(c.numFmt||''))values.push(String(v).padStart(Math.min(128,c.numFmt.length),'0'));
+      else values.push(String(v??''));
+    }
+    data.push(values);
+  }
+  return data;
+}
+
 interface MoreViewProps {
+  inventory:ITAsset[];
+  onImportAssets:(rows:Partial<ITAsset>[])=>void;
+  onTemplate:()=>Promise<boolean>;
   authUser: User | null;
   syncStatus: SyncStatusInfo;
   licenses: SoftwareLicense[];
@@ -57,7 +134,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
   onAddLicense,
   onOpenMonetization,
   onOpenDriveModal,
-  onExportData,
+  onExportData, inventory, onImportAssets, onTemplate,
   onResetData,
 }) => {
   const { t, language, setLanguage, isRtl } = useLanguage();
@@ -66,6 +143,9 @@ export const MoreView: React.FC<MoreViewProps> = ({
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const [currencySearch, setCurrencySearch] = useState('');
   const [pendingCurrencyToConfirm, setPendingCurrencyToConfirm] = useState<CurrencyInfo | null>(null);
+  const [intake,setIntake]=useState<Intake|null>(null);
+  const [feedback,setFeedback]=useState('');
+  const [reading,setReading]=useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
 
@@ -248,6 +328,30 @@ export const MoreView: React.FC<MoreViewProps> = ({
               />
             </button>
 
+            <details className="px-4 py-3">
+              <summary className="cursor-pointer min-h-12 py-3 text-sm font-semibold text-[var(--m3-primary)]">{isRtl?'استيراد الأصول':'Import assets'} · Excel / CSV</summary>
+              <div className="space-y-3 py-2 text-sm">
+                <p>{isRtl?'الحقول المطلوبة هي الرمز والرقم التسلسلي والشركة والطراز والفئة. يتم تخطي التكرار.':'Required columns · Asset Tag, Serial Number, Manufacturer, Model, Category. Use text for IDs. Only new assets are added.'}</p>
+                <p className="text-xs">{isRtl?'القيم الافتراضية للتاريخ والعمر والحالة والسعر هي اليوم و٣٦ شهراً ومتاح وصفر':'Blank fields default to today for purchase date, 36 months for lifespan, available for status and zero for costs.'} · {currencyCode} · 2,000 {isRtl?'صف':'rows'} · 5 MB</p>
+                <button type="button" className="trackora-btn-tonal rounded-full min-h-12 px-4" onClick={async()=>{try {if(!await onTemplate())setFeedback(t('backupExportFailed'));}catch{setFeedback(t('backupExportFailed'));}}}>{isRtl?'تنزيل القالب':'Download template'}</button>
+                <label className="block font-medium">{isRtl?'اختر ملفاً':'Choose spreadsheet'}<input type="file" className="block w-full py-3 text-sm" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={reading} onChange={async e=>{
+                  const file=e.target.files?.[0];e.target.value='';if(!file)return;
+                  setReading(true);setIntake(null);setFeedback('');
+                  try {setIntake(reviewInventory(await readInventory(file),inventory,currencyCode));}
+                  catch(err){setFeedback(err instanceof Error?err.message:'Invalid file');}finally{setReading(false);}
+                }}/></label>
+                <p role="status">{reading?(isRtl?'جارٍ التحليل…':'Checking file…'):feedback}</p>
+                {intake && <div className="space-y-3 rounded-2xl bg-[var(--m3-surface-container)] p-3">
+                  <b>{intake.rows.length} {isRtl?'جاهز':'ready'} · {intake.errors.length} {isRtl?'مستبعد':'skipped'} · {intake.currency}</b>
+                  <div className="max-h-60 overflow-auto text-xs break-words" tabIndex={0}>
+                    {intake.errors.map((err,i)=><p className="py-1 text-[var(--m3-error)]" key={i}>{err}</p>)}
+                    {intake.rows.map(a=><p key={a.tag} className="border-b py-2">{a.tag} · {a.serialNumber} · {a.manufacturer} {a.model} · {a.category} · {a.location} · {a.purchaseCost} {intake.currency}</p>)}
+                  </div>
+                  <button type="button" className="min-h-12 trackora-btn-primary px-4 rounded-full disabled:opacity-50" disabled={!intake.rows.length||currencyCode!==intake.currency} onClick={()=>{try{onImportAssets(intake.rows);setFeedback((isRtl?'تمت الإضافة · ':'Added · ')+intake.rows.length);setIntake(null);}catch(err){setFeedback(err instanceof Error?err.message:'Import failed');}}}>{isRtl?'إضافة الأصول':'Add new assets'} ({intake.rows.length})</button>
+                  <button type="button" className="min-h-12 px-4" onClick={()=>{setIntake(null);setFeedback('');}}>{isRtl?'إلغاء':'Cancel'}</button>
+                </div>}
+              </div>
+            </details>
             {!isNativeAndroid() && (
               <button
                 type="button"
@@ -540,7 +644,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </section>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.6.1
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.7.0
         </p>
 
         {/* Currency Change Confirmation Modal */}
