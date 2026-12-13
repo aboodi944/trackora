@@ -865,7 +865,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </section>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.2
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.3
         </p>
 
         {/* Currency Change Confirmation Modal */}

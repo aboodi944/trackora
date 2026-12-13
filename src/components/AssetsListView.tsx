@@ -26,6 +26,75 @@ import { triggerNativeHaptic } from '../utils/nativeAndroid';
 const ESTIMATED_ROW_HEIGHT = 76;
 const VIRTUAL_OVERSCAN = 6;
 
+type InventoryColumn = 'tag' | 'model' | 'serialNumber' | 'location' | 'status' | 'value';
+
+function DesktopInventory({ assets, currencyCode, onSelectAsset, isRtl }: {
+  assets: ITAsset[];
+  currencyCode: string;
+  onSelectAsset: (asset: ITAsset) => void;
+  isRtl: boolean;
+}) {
+  const [sort, setSort] = useState<{ column: InventoryColumn; descending: boolean }>({ column: 'tag', descending: false });
+  const [page, setPage] = useState(0);
+  const locale = isRtl ? 'ar' : 'en';
+  const label = (english: string, arabic: string) => isRtl ? arabic : english;
+  const columns: { id: InventoryColumn; title: string }[] = [
+    { id: 'tag', title: label('Asset tag', 'رمز الأصل') },
+    { id: 'model', title: label('Equipment', 'الجهاز') },
+    { id: 'serialNumber', title: label('Serial number', 'الرقم التسلسلي') },
+    { id: 'location', title: label('Location', 'الموقع') },
+    { id: 'status', title: label('Status', 'الحالة') },
+    { id: 'value', title: label('Book value', 'القيمة الدفترية') },
+  ];
+  const statusLabels: Record<AssetStatus, string> = {
+    available: label('Available', 'متاح'), in_use: label('In use', 'قيد الاستخدام'),
+    reserved: label('Reserved', 'محجوز'), retired: label('Retired', 'مستبعد'),
+    maintenance: label('Maintenance', 'صيانة'), missing: label('Missing', 'مفقود'),
+  };
+  const rows = useMemo(() => {
+    const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' });
+    return assets.map(asset => ({ asset, model: [asset.manufacturer, asset.model].filter(Boolean).join(' '), value: calculateDepreciation(asset).currentBookValue })).sort((a, b) => {
+      if (sort.column === 'value') {
+        const order = a.value - b.value;
+        return (sort.descending ? -order : order) || collator.compare(a.asset.tag, b.asset.tag);
+      }
+      const left = sort.column === 'model' ? a.model : a.asset[sort.column];
+      const right = sort.column === 'model' ? b.model : b.asset[sort.column];
+      const order = collator.compare(left || '', right || '');
+      return (sort.descending ? -order : order) || collator.compare(a.asset.tag, b.asset.tag);
+    });
+  }, [assets, sort, locale]);
+  const pageSize = 30;
+  const lastPage = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
+  const currentPage = Math.min(page, lastPage);
+  const start = currentPage * pageSize;
+  const end = Math.min(start + pageSize, rows.length);
+  return <div className="trackora-card rounded-3xl">
+    <div className="overflow-x-auto rounded-t-3xl">
+      <table className="w-full min-w-[850px] border-collapse text-start text-sm" aria-label={label('Equipment inventory', 'جرد الأجهزة')}>
+        <thead className="bg-[var(--m3-surface-container)] text-[var(--m3-on-surface)]">
+          <tr>{columns.map(column => <th key={column.id} scope="col" aria-sort={sort.column === column.id ? (sort.descending ? 'descending' : 'ascending') : 'none'} className="px-3 text-start">
+            <button type="button" className="flex min-h-12 items-center gap-2 whitespace-nowrap font-semibold hover:underline" onClick={() => {
+              setSort(previous => ({ column: column.id, descending: previous.column === column.id && !previous.descending }));
+              setPage(0);
+            }}>{column.title}<span aria-hidden="true">{sort.column === column.id ? (sort.descending ? '↓' : '↑') : '↕'}</span></button>
+          </th>)}</tr>
+        </thead>
+        <tbody>{rows.slice(start, end).map(({ asset, model, value }) => <tr key={asset.id} className="border-b border-[var(--m3-outline-variant)] hover:bg-[var(--m3-surface-container)]">
+          <th scope="row" className="px-3 text-start"><button type="button" className="min-h-12 font-mono font-semibold text-[var(--m3-primary)] hover:underline" onClick={() => onSelectAsset(asset)}>{asset.tag || label('Open asset', 'فتح الأصل')}</button></th>
+          <td className="px-3 py-2">{model || '—'}</td><td className="px-3 py-2 font-mono" dir="ltr">{asset.serialNumber || '—'}</td>
+          <td className="px-3 py-2">{asset.location || '—'}</td><td className="px-3 py-2 whitespace-nowrap">{statusLabels[asset.status] || asset.status}</td>
+          <td className="px-3 py-2 whitespace-nowrap tabular-nums">{formatCurrency(value, currencyCode)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <div className="flex items-center justify-between gap-3 border-t border-[var(--m3-outline-variant)] px-4 py-2">
+      <p role="status" className="text-sm">{start + 1}–{end} / {rows.length}</p>
+      <div className="flex gap-2"><button type="button" className="trackora-btn-tonal min-h-12 rounded-full px-4 disabled:opacity-40" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>{label('Previous', 'السابق')}</button><button type="button" className="trackora-btn-tonal min-h-12 rounded-full px-4 disabled:opacity-40" disabled={currentPage >= lastPage} onClick={() => setPage(currentPage + 1)}>{label('Next', 'التالي')}</button></div>
+    </div>
+  </div>;
+}
+
 interface AssetsListViewProps {
   assets: ITAsset[];
   currencyCode?: string;
@@ -309,7 +378,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto px-4 py-4 pb-6"
       >
-        <div className="mx-auto max-w-5xl">
+        <div className="mx-auto max-w-screen-2xl">
           {filteredAssets.length === 0 ? (
             <div className="trackora-card rounded-3xl p-8 text-center space-y-3 mt-2">
               <div className="w-12 h-12 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center mx-auto">
@@ -335,7 +404,9 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
               )}
             </div>
           ) : (
-            <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
+            <>
+              <div className="hidden lg:block"><DesktopInventory key={JSON.stringify([searchQuery, selectedCategory, selectedStatus, selectedWarrantyFilter])} assets={filteredAssets} currencyCode={currencyCode} onSelectAsset={onSelectAsset} isRtl={isRtl} /></div>
+              <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden lg:hidden">
               {topSpacerHeight > 0 && <div style={{ height: topSpacerHeight }} aria-hidden="true" />}
               {visibleSlice.map((asset) => {
                 const statusInfo = getStatusDetails(asset.status);
@@ -391,7 +462,8 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
                 );
               })}
               {bottomSpacerHeight > 0 && <div style={{ height: bottomSpacerHeight }} aria-hidden="true" />}
-            </div>
+              </div>
+            </>
           )}
         </div>
       </div>
