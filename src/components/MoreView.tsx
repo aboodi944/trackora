@@ -612,6 +612,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                   <button type="button" className="min-h-12 px-4" onClick={()=>{setIntake(null);setFeedback('');}}>{isRtl?'إلغاء':'Cancel'}</button>
                 </div>}
               </div>
+            </details>
           {!isNativeAndroid() && <MenuAction icon={Download} title={t('exportBackup')} isRtl={isRtl} onClick={async () => {
             setStatusMessage(null);
             try { setStatusMessage(await onExportData() ? t('backupExported') : t('backupExportFailed')); }
@@ -877,6 +878,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                   </button>
                 </div>
               </div>
+            )}
         </MenuGroup>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
