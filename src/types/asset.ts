@@ -34,6 +34,23 @@ export interface MaintenanceLog {
   notes?: string;
 }
 
+export interface LoanExtension {
+  extendedAt: string;
+  oldDate: string;
+  newDate: string;
+  reason: string;
+}
+
+export interface LoanDetails {
+  isLoan: boolean;
+  returnByDate: string; // YYYY-MM-DD
+  extensions?: LoanExtension[];
+  returnSignatureDataUrl?: string;
+  returnCondition?: 'Brand New' | 'Excellent' | 'Good' | 'Fair' | 'Damaged';
+  returnNotes?: string;
+  returnedAt?: string;
+}
+
 export interface CustodyRecord {
   id: string;
   assignedTo: string;
@@ -44,6 +61,7 @@ export interface CustodyRecord {
   signatureDataUrl?: string; // Digital signature
   conditionAtHandover: 'Brand New' | 'Excellent' | 'Good' | 'Fair';
   notes?: string;
+  loanDetails?: LoanDetails;
 }
 
 export interface SyncMetadata {

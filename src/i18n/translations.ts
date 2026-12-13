@@ -323,6 +323,12 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     employeeUpdated: 'Employee updated.',
     equipmentReturned: 'Equipment returned to stock successfully.',
     handoverCompleted: 'Handover completed and signed successfully.',
+    equipmentLoan: 'Equipment Loans',
+    isTemporaryLoan: 'Temporary equipment loan',
+    returnByDate: 'Return-by Date',
+    loanErrorDate: 'Return-by date must be today or later.',
+    extendLoan: 'Extend Loan',
+    returnLoan: 'Return Equipment',
   },
   
   ar: {
@@ -630,6 +636,12 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     employeeUpdated: 'تم تحديث بيانات الموظف.',
     equipmentReturned: 'تم إرجاع الأجهزة إلى المخزون بنجاح.',
     handoverCompleted: 'تم إتمام التسليم والتوقيع بنجاح.',
+    equipmentLoan: 'إعارات الأجهزة',
+    isTemporaryLoan: 'إعارة مؤقتة للأجهزة',
+    returnByDate: 'تاريخ الإرجاع المحدد',
+    loanErrorDate: 'تاريخ الإرجاع يجب أن يكون اليوم أو لاحقاً.',
+    extendLoan: 'تمديد الإعارة',
+    returnLoan: 'إرجاع الجهاز',
   },
 
   es: {

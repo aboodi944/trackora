@@ -1,3 +1,4 @@
+import { activeLoan, LoanHistory, LoanSignature, localDay, validLoanDay, type OpenLoan } from './SignatureModal';
 import React, { useState, useMemo } from 'react';
 import {
   Users,
@@ -34,6 +35,7 @@ function selectEquipmentForKit(kit: EquipmentKit, available: ITAsset[]) {
 }
 
 interface PeopleViewProps {
+  onLoan: OpenLoan;
   onCommitHandover: (assets: ITAsset[]) => void;
   assets: ITAsset[];
   onUpdateAsset: (updated: ITAsset) => void;
@@ -53,6 +55,7 @@ const DEPARTMENT_CHOICES: Department[] = [
 export const PeopleView: React.FC<PeopleViewProps> = ({
   assets,
   onUpdateAsset,
+  onLoan,
   onCommitHandover,
   authUserUid,
 }) => {
@@ -78,9 +81,10 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
   const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
   const [handoverCondition, setHandoverCondition] = useState<'Brand New' | 'Excellent' | 'Good' | 'Fair'>('Excellent');
   const [handoverNotes, setHandoverNotes] = useState('');
-  const [isDrawing, setIsDrawing] = useState(false);
+  const [temporary, setTemporary] = useState(false);
+  const [due, setDue] = useState('');
   const [signatureDataUrl, setSignatureDataUrl] = useState('');
-  const signatureCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const selectedVersions = React.useRef(new Map<string, number>());
 
   // Return modal state
   const [isReturnOpen, setIsReturnOpen] = useState(false);
@@ -161,20 +165,22 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
         entry.assignedAssets.push(asset);
       }
 
-      // Custody history for return records
-      if (asset.custodyHistory) {
-        for (const rec of asset.custodyHistory) {
-          const recEmail = (rec.employeeEmail || '').trim().toLowerCase();
-          const recName = (rec.assignedTo || '').trim();
-          if ((email && recEmail === email) || (name && recName.toLowerCase() === name.toLowerCase())) {
-            if (rec.returnedDate) {
-              entry.returnHistory.push({ asset, record: rec });
-            }
-          }
-        }
+    }
+    // A returned device may now have a different custodian or none at all.
+    for (const asset of assets) {
+      if (asset.deleted) continue;
+      for (const record of asset.custodyHistory || []) {
+        if (!record.returnedDate) continue;
+        const key = (record.employeeEmail || record.assignedTo || '').trim().toLowerCase();
+        if (!key) continue;
+        if (!map.has(key)) map.set(key, {
+          profile: { id: key, name: record.assignedTo || key, workEmail: record.employeeEmail || '',
+            department: record.department, createdAt: record.assignedDate },
+          assignedAssets: [], returnHistory: [],
+        });
+        map.get(key)?.returnHistory.push({ asset, record });
       }
     }
-
     return Array.from(map.values());
   }, [assets, customEmployees]);
 
@@ -227,6 +233,7 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
       setSelectedAssetIds([]);
       return;
     }
+    selectedVersions.current = new Map(availableAssets.filter(asset=>chosen.includes(asset.id)).map(asset=>[asset.id,asset.version || 1]));
     setSelectedAssetIds(chosen);
     setKitMessage(label('Review the devices selected for this kit before signing.', 'راجع الأجهزة المحددة للمجموعة قبل التوقيع.'));
   };
@@ -261,17 +268,19 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
   const handleExecuteHandover = () => {
     if (!selectedEmployeeData || !selectedAssetIds.length) return;
     const { profile } = selectedEmployeeData;
-    const now = new Date().toISOString().slice(0, 10);
-    const canvas = signatureCanvasRef.current;
-    const sig = signatureDataUrl || (canvas ? canvas.toDataURL('image/png') : '');
+    const now = localDay();
+    if (temporary && !validLoanDay(due)) {
+      setHandoverError(label('Choose today or a later return date.', 'اختر اليوم أو تاريخًا لاحقًا للإرجاع.')); return;
+    }
+    const sig = signatureDataUrl;
 
     const expected = selectedAssetIds.map(id => availableAssets.find(asset => asset.id === id));
-    if (expected.some(asset => !asset)) {
+    if (expected.some(asset => !asset || selectedVersions.current.get(asset.id) !== (asset.version || 1))) {
       setHandoverError(label('A selected device is unavailable. Review the selection.', 'أحد الأجهزة المحددة غير متاح. راجع الاختيار.'));
       return;
     }
-    if (activeKit && !signatureDataUrl) {
-      setHandoverError(label('Sign the handover before assigning this kit.', 'وقّع التسليم قبل تعيين هذه المجموعة.'));
+    if ((activeKit || temporary) && !signatureDataUrl) {
+      setHandoverError(t('signaturePrompt'));
       return;
     }
     const updates: ITAsset[] = [];
@@ -284,6 +293,7 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
         department: profile.department,
         assignedDate: now,
         signatureDataUrl: sig,
+        ...(temporary ? {loanDetails: {isLoan:true, returnByDate:due}} : {}),
         conditionAtHandover: handoverCondition,
         notes: handoverNotes.trim() || undefined,
       };
@@ -318,7 +328,7 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
 
     for (const assetId of assetsToReturnIds) {
       const asset = assets.find((a) => a.id === assetId);
-      if (!asset) continue;
+      if (!asset || activeLoan(asset) || !selectedEmployeeData.assignedAssets.some(item=>item.id===asset.id)) continue;
 
       // Update active custody record with returnedDate
       const updatedHistory = (asset.custodyHistory || []).map((rec, idx) => {
@@ -495,6 +505,9 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                     setKitMessage('');
                     setActiveKit(false);
                     setSignatureDataUrl('');
+                    setTemporary(false);
+                    setDue('');
+                    selectedVersions.current.clear();
                     setIsHandoverOpen(true);
                   }}
                   className="min-h-[44px] px-4 rounded-full trackora-btn-primary text-xs font-semibold flex items-center gap-1.5"
@@ -508,7 +521,7 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                     type="button"
                     onClick={() => {
                       void triggerNativeHaptic('tap');
-                      setAssetsToReturnIds(selectedEmployeeData.assignedAssets.map((a) => a.id));
+                      setAssetsToReturnIds(selectedEmployeeData.assignedAssets.filter(a => !activeLoan(a)).map(a => a.id));
                       setIsReturnOpen(true);
                     }}
                     className="min-h-[44px] px-4 rounded-full trackora-btn-surface text-xs font-semibold flex items-center gap-1.5"
@@ -526,7 +539,7 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                 </h4>
                 <div className="space-y-2">
                   {selectedEmployeeData.assignedAssets.map((asset) => (
-                    <div key={asset.id} className="rounded-2xl border border-[var(--m3-outline-variant)] p-3.5 flex items-center justify-between gap-3 bg-[var(--m3-surface)]">
+                    <div key={asset.id} className="rounded-2xl border border-[var(--m3-outline-variant)] p-3.5 flex flex-wrap items-center justify-between gap-3 bg-[var(--m3-surface)]">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-8 h-8 rounded-xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center shrink-0">
                           <Laptop className="w-4 h-4" aria-hidden="true" />
@@ -540,6 +553,7 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                           </div>
                         </div>
                       </div>
+                      {activeLoan(asset) && <button type="button" className="trackora-btn-tonal min-h-12 px-3 rounded-full" onClick={()=>onLoan(asset,'return')}>{label('Return loan','إرجاع الإعارة')}</button>}
                       <button
                         type="button"
                         onClick={() => {
@@ -577,7 +591,7 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                           <span className="text-[var(--m3-on-surface-variant)] ml-2">{asset.manufacturer} {asset.model}</span>
                         </div>
                         <div className="text-[11px] text-[var(--m3-on-surface-variant)] font-mono">
-                          Returned: {record.returnedDate}
+                          {record.loanDetails?.isLoan ? <LoanHistory loan={record.loanDetails} /> : record.returnedDate}
                         </div>
                       </div>
                     ))}
@@ -685,7 +699,7 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                   <button type="button" className="trackora-btn-tonal mt-2 min-h-12 rounded-full px-4 disabled:opacity-50" disabled={!kitName.trim() || !selectedAssetIds.length} onClick={saveSelectionAsKit}>{label('Save selected devices as kit', 'حفظ الأجهزة المحددة كمجموعة')}</button>
                 </details>
                 <p role="status">{kitMessage}</p>
-                {handoverError && <p role="alert" className="mb-2 text-[var(--m3-error)]">{handoverError}</p>}
+
                 <label className="block font-semibold mb-1.5">{t('selectAssetsToAssign')} ({availableAssets.length} available)</label>
                 <div className="max-h-48 overflow-y-auto space-y-1.5 border border-[var(--m3-outline-variant)] rounded-2xl p-2 bg-[var(--m3-surface)]">
                   {availableAssets.map((asset) => {
@@ -696,7 +710,10 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                           type="checkbox"
                           checked={checked}
                           onChange={(e) => {
-                            if (e.target.checked) setSelectedAssetIds([...selectedAssetIds, asset.id]);
+                            if (e.target.checked) {
+                          selectedVersions.current.set(asset.id, asset.version || 1);
+                          setSelectedAssetIds([...selectedAssetIds, asset.id]);
+                        }
                             else setSelectedAssetIds(selectedAssetIds.filter((id) => id !== asset.id));
                           }}
                           className="w-4 h-4 rounded text-[var(--m3-primary)]"
@@ -734,48 +751,15 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold mb-1">{t('signaturePrompt')}</label>
-                <div className="h-32 border border-[var(--m3-outline-variant)] rounded-2xl bg-white relative overflow-hidden">
-                  <canvas
-                    ref={signatureCanvasRef}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      const canvas = signatureCanvasRef.current;
-                      if (!canvas) return;
-                      const ctx = canvas.getContext('2d');
-                      if (!ctx) return;
-                      const rect = canvas.getBoundingClientRect();
-                      canvas.width = rect.width * 2;
-                      canvas.height = rect.height * 2;
-                      ctx.scale(2, 2);
-                      ctx.strokeStyle = '#000';
-                      ctx.lineWidth = 2;
-                      ctx.beginPath();
-                      ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
-                      setIsDrawing(true);
-                    }}
-                    onPointerMove={(e) => {
-                      if (!isDrawing) return;
-                      e.preventDefault();
-                      const canvas = signatureCanvasRef.current;
-                      if (!canvas) return;
-                      const ctx = canvas.getContext('2d');
-                      if (!ctx) return;
-                      const rect = canvas.getBoundingClientRect();
-                      ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
-                      ctx.stroke();
-                    }}
-                    onPointerUp={() => {
-                      setIsDrawing(false);
-                      if (signatureCanvasRef.current) {
-                        setSignatureDataUrl(signatureCanvasRef.current.toDataURL('image/png'));
-                      }
-                    }}
-                    className="w-full h-full cursor-crosshair touch-none"
-                  />
-                </div>
-              </div>
+              <label className="flex min-h-12 items-center gap-3 text-sm font-semibold">
+                <input type="checkbox" checked={temporary} onChange={event=>setTemporary(event.target.checked)} />
+                {label('Temporary loan','إعارة مؤقتة')}
+              </label>
+              {temporary && <label className="block text-sm">{label('Return by','موعد الإرجاع')}
+                <input type="date" min={localDay()} value={due} onChange={event=>setDue(event.target.value)} className="trackora-field block w-full min-h-12 rounded-2xl px-3" />
+              </label>}
+              <LoanSignature label={t('signaturePrompt')} clear={t('clearSignature')} onChange={setSignatureDataUrl} />
+              {handoverError && <p role="alert" className="text-sm text-[var(--m3-error)]">{handoverError}</p>}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -808,6 +792,9 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
 
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {selectedEmployeeData.assignedAssets.map((asset) => {
+                if (activeLoan(asset)) return <button key={asset.id} type="button" className="trackora-btn-tonal min-h-12 rounded-2xl w-full px-3" onClick={()=>{setIsReturnOpen(false); onLoan(asset,'return');}}>
+                  {asset.tag} · {label('Sign return','توقيع الإرجاع')}
+                </button>;
                 const checked = assetsToReturnIds.includes(asset.id);
                 return (
                   <label key={asset.id} className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-[var(--m3-surface)] cursor-pointer">

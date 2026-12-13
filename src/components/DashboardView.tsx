@@ -1,3 +1,4 @@
+import { activeLoan, useLocalDay } from './SignatureModal';
 import React, { useState, useMemo } from 'react';
 import {
   ScanBarcode,
@@ -12,8 +13,9 @@ import {
   Smartphone,
   HardDrive,
   BarChart3,
+  UserCheck,
 } from 'lucide-react';
-import { ITAsset, SoftwareLicense, AssetCategory } from '../types/asset';
+import { ITAsset, SoftwareLicense, AssetCategory, CustodyRecord } from '../types/asset';
 import {
   calculateDepreciation,
   formatCurrency,
@@ -44,6 +46,7 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
   onViewAllAssets,
 }) => {
   const { t, isRtl } = useLanguage();
+  const todayStr = useLocalDay();
   const [metricsExpanded, setMetricsExpanded] = useState(false);
 
   const {
@@ -56,6 +59,7 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
     utilizationRate,
     expiringWarranties,
     recentAssets,
+    loanReminders,
   } = useMemo(() => {
     let originalCost = 0;
     let bookValue = 0;
@@ -91,8 +95,30 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
       utilizationRate: rate,
       expiringWarranties: expiring,
       recentAssets: assets.slice(0, 4),
+      loanReminders: (() => {
+        const list: Array<{ asset: ITAsset; custody: CustodyRecord; days: number }> = [];
+        const dayMs = 86400000;
+
+        const startMs = Date.parse(todayStr + 'T00:00:00Z');
+
+        for (let i = 0; i < assets.length; i++) {
+          const a = assets[i];
+          if (a.deleted) continue;
+          for (const c of a.custodyHistory) {
+            if (!c.loanDetails?.isLoan || activeLoan(a)?.id !== c.id) continue;
+            const due = c.loanDetails.returnByDate;
+            if (!due) continue;
+            const dueMs = Date.parse(due + 'T00:00:00Z');
+            const days = Number.isFinite(dueMs) ? Math.round((dueMs - startMs) / dayMs) : 0;
+            if (days <= 7) {
+              list.push({ asset: a, custody: c, days });
+            }
+          }
+        }
+        return list.sort((a, b) => a.days - b.days);
+      })(),
     };
-  }, [assets]);
+  }, [assets, todayStr]);
 
   const renderCategoryIcon = (category: AssetCategory) => {
     switch (category) {
@@ -247,6 +273,39 @@ export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
                   </button>
                 );
               })}
+            </div>
+          </section>
+        )}
+
+        {/* Equipment Loan Reminders */}
+        {loanReminders.length > 0 && (
+          <section
+            aria-label={t('equipmentLoan')}
+            className="rounded-3xl trackora-tone-cobalt border border-[var(--m3-outline-variant)] p-4 space-y-2.5"
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold">
+              <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                {t('equipmentLoan')} ({loanReminders.length})
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              {loanReminders.slice(0, 3).map(({ asset, custody, days }) => (
+                <button
+                  key={asset.id + ':' + custody.id}
+                  type="button"
+                  onClick={() => onSelectAsset(asset)}
+                  className="w-full min-h-[48px] px-3 py-2 rounded-2xl bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] flex items-center justify-between gap-2 text-start hover:bg-[var(--m3-surface-container-high)] transition-colors"
+                >
+                  <span className="text-xs font-medium truncate">
+                    {asset.tag} · {custody.assignedTo}
+                  </span>
+                  <span className="text-xs font-semibold shrink-0 tabular-nums">
+                    {days < 0 ? <span className="text-[var(--m3-error)]">{isRtl ? 'متأخر منذ ' + Math.abs(days) + ' يوم' : Math.abs(days) + 'd overdue'}</span> : days === 0 ? (isRtl ? 'موعد الإرجاع اليوم' : 'Due today') : isRtl ? 'متبقٍ ' + days + ' يوم' : days + 'd left'}
+                  </span>
+                </button>
+              ))}
             </div>
           </section>
         )}

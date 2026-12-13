@@ -1,7 +1,7 @@
 // Use the asset department when available and allow handover to a new team.
 import React, { useRef, useState, useEffect } from 'react';
 import { X, Check, RotateCcw, PenTool, ShieldCheck, Laptop, AlertCircle } from 'lucide-react';
-import { ITAsset, Department } from '../types/asset';
+import { ITAsset, Department, LoanDetails } from '../types/asset';
 import { playBeep } from '../utils/audio';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useFocusTrap } from '../utils/useFocusTrap';
@@ -17,6 +17,7 @@ interface SignatureModalProps {
     condition: 'Brand New' | 'Excellent' | 'Good' | 'Fair';
     signatureDataUrl: string;
     notes?: string;
+    loanDetails?: LoanDetails;
   }) => void;
 }
 
@@ -57,6 +58,8 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
   const [department, setDepartment] = useState<Department>('');
   const [condition, setCondition] = useState<'Brand New' | 'Excellent' | 'Good' | 'Fair'>('Excellent');
   const [notes, setNotes] = useState('');
+  const [isLoan, setIsLoan] = useState(false);
+  const [returnByDate, setReturnByDate] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -66,6 +69,8 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
     setEmployeeName('');
     setEmployeeEmail('');
     setNotes('');
+    setIsLoan(false);
+    setReturnByDate('');
     setFormError(null);
 
     const timer = setTimeout(() => {
@@ -114,7 +119,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
     ctx.beginPath();
     ctx.moveTo(x, y);
     setIsDrawing(true);
-    setHasSignature(true);
+
   };
 
   const draw = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -128,6 +133,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
     const { x, y } = getCoordinates(e);
     ctx.lineTo(x, y);
     ctx.stroke();
+    setHasSignature(true);
   };
 
   const stopDrawing = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -159,18 +165,35 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
       nameInputRef.current?.focus();
       return;
     }
+
+    if (isLoan) {
+      if (!validLoanDay(returnByDate)) {
+        setFormError(t('loanErrorDate'));
+        return;
+      }
+      if (!hasSignature) {
+        setFormError(t('signaturePrompt'));
+        return;
+      }
+    }
     const canvas = canvasRef.current;
     const signatureDataUrl = hasSignature && canvas ? canvas.toDataURL('image/png') : '';
 
-    playBeep('success');
-    onConfirmHandover({
+    try {
+      onConfirmHandover({
       assignedTo: employeeName.trim(),
       employeeEmail: employeeEmail.trim(),
       department: department.trim(),
       condition,
       signatureDataUrl,
       notes: notes.trim() || undefined,
-    });
+      loanDetails: isLoan ? { isLoan: true, returnByDate } : undefined,
+      });
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : t('loanErrorDate'));
+      return;
+    }
+    playBeep('success');
     onClose();
   };
 
@@ -344,6 +367,33 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
             />
           </div>
 
+          {/* Temporary Equipment Loan Option */}
+          <div className="trackora-modal-card p-3.5 rounded-3xl space-y-3">
+            <label className="flex items-center gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isLoan}
+                onChange={(e) => setIsLoan(e.target.checked)}
+                className="w-4 h-4 rounded text-[var(--m3-primary)]"
+              />
+              <span className="font-semibold trackora-modal-title">{t('isTemporaryLoan')}</span>
+            </label>
+            {isLoan && (
+              <div>
+                <label htmlFor="return-by-date" className="block text-xs font-semibold trackora-modal-title mb-1.5">
+                  {t('returnByDate')} *
+                </label>
+                <input
+                  id="return-by-date" min={localDay()}
+                  type="date"
+                  value={returnByDate}
+                  onChange={(e) => setReturnByDate(e.target.value)}
+                  className="w-full min-h-[48px] rounded-2xl px-3.5 py-2 text-sm trackora-field"
+                />
+              </div>
+            )}
+          </div>
+
           {/* Legal Handover Notice */}
           <div className="trackora-modal-card p-3.5 rounded-3xl text-xs space-y-1">
             <span className="font-semibold trackora-modal-title block">{t('custodyTitle')}</span>
@@ -408,3 +458,188 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
     </div>
   );
 };
+
+export function localDay(date = new Date()) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return [date.getFullYear(), month, day].join('-');
+}
+
+export function validLoanDay(value: string, today = localDay()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < today) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function useLocalDay() {
+  const [today, setToday] = useState(localDay);
+  useEffect(() => {
+    const refresh = () => setToday(localDay());
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  return today;
+}
+
+export function activeLoan(asset: ITAsset) {
+  const record = asset.custodyHistory?.[0];
+  if (asset.deleted || record?.returnedDate || !record?.loanDetails?.isLoan || record.loanDetails.returnedAt) return undefined;
+  return record;
+}
+
+export type LoanAction = 'extend' | 'return';
+export type OpenLoan = (asset: ITAsset, action: LoanAction) => void;
+export type LoanChange = { action: 'extend'; date: string; reason: string } |
+  { action: 'return'; condition: NonNullable<LoanDetails['returnCondition']>; notes: string; signature: string };
+
+export function applyLoanChange(asset: ITAsset, change: LoanChange, today = localDay()): ITAsset {
+  const record = activeLoan(asset);
+  const loan = record?.loanDetails;
+  if (!record || !loan || asset.status !== 'in_use') throw Error('stale');
+  const history = asset.custodyHistory.slice(1);
+  if (change.action === 'extend') {
+    if (!validLoanDay(change.date, today) || change.date <= loan.returnByDate || !change.reason.trim()) throw Error('extension');
+    const entry = { oldDate: loan.returnByDate, newDate: change.date, reason: change.reason.trim(), extendedAt: today };
+    const loanDetails = { ...loan, returnByDate: change.date, extensions: [...(loan.extensions || []), entry] };
+    return { ...asset, custodyHistory: [{ ...record, loanDetails }, ...history] };
+  }
+  const damaged = change.condition === 'Damaged';
+  if (!change.condition || !change.signature || (damaged && !change.notes.trim())) throw Error('return');
+  const loanDetails = { ...loan, returnedAt: today, returnCondition: change.condition,
+    returnSignatureDataUrl: change.signature, returnNotes: change.notes.trim() || undefined };
+  return { ...asset, status: damaged ? 'maintenance' : 'available', assignedUser: undefined,
+    assignedEmail: undefined, department: undefined,
+    custodyHistory: [{ ...record, returnedDate: today, loanDetails }, ...history] };
+}
+
+export function LoanSignature({ label, clear, onChange }: {
+  label: string;
+  clear: string;
+  onChange: (data: string) => void;
+}) {
+  const pad = React.useRef<HTMLCanvasElement>(null);
+  const pen = React.useRef<{ id: number; x: number; y: number } | null>(null);
+  const ink = React.useRef(false);
+  const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = event.currentTarget;
+    const rect = canvas.getBoundingClientRect();
+    return { id: event.pointerId, x: (event.clientX - rect.left) * canvas.width / rect.width,
+      y: (event.clientY - rect.top) * canvas.height / rect.height };
+  };
+  const finish = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (pen.current?.id !== event.pointerId) return;
+    pen.current = null;
+    onChange(ink.current ? event.currentTarget.toDataURL('image/png') : '');
+  };
+  return <div>
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-sm font-semibold">{label}</span>
+      <button type="button" className="min-h-12 px-3 text-[var(--m3-primary)]" onClick={() => {
+        const canvas = pad.current;
+        if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+        pen.current = null;
+        ink.current = false;
+        onChange('');
+      }}>{clear}</button>
+    </div>
+    <canvas ref={pad} width={640} height={256} aria-label={label}
+      className="block w-full touch-none rounded-2xl border bg-white" style={{backgroundColor:'#fff'}}
+      onPointerDown={event => {
+        if (!event.isPrimary) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pen.current = point(event);
+      }}
+      onPointerMove={event => {
+        const prev = pen.current;
+        if (!prev || prev.id !== event.pointerId) return;
+        const next = point(event);
+        if (Math.hypot(next.x - prev.x, next.y - prev.y) < 2) return;
+        const ctx = event.currentTarget.getContext('2d');
+        if (!ctx) return;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#17243b';
+        ctx.beginPath();
+        ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(next.x, next.y);
+        ctx.stroke();
+        pen.current = next;
+        ink.current = true;
+      }} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} />
+  </div>;
+}
+
+const conditionLabels = { 'Brand New': 'جديد', Excellent: 'ممتاز', Good: 'جيد', Fair: 'مقبول', Damaged: 'تالف' };
+export function LoanHistory({ loan }: { loan?: LoanDetails }) {
+  const { isRtl } = useLanguage();
+  if (!loan?.isLoan) return null;
+  return <div className="mt-2 space-y-1 text-sm break-words text-[var(--m3-on-surface)]">
+    <p>{isRtl ? 'موعد الإرجاع' : 'Return by'} <bdi>{loan.returnByDate}</bdi></p>
+    {loan.extensions?.map((entry, i) => <p key={i}>
+      {isRtl ? 'تم التمديد في' : 'Extended on'} <bdi>{entry.extendedAt}</bdi> · <bdi>{entry.oldDate} → {entry.newDate}</bdi> · {entry.reason}
+    </p>)}
+    {loan.returnedAt && <p>{isRtl ? 'أُعيد في' : 'Returned'} <bdi>{loan.returnedAt}</bdi> · {isRtl && loan.returnCondition ? conditionLabels[loan.returnCondition] : loan.returnCondition}</p>}
+    {loan.returnNotes && <p>{loan.returnNotes}</p>}
+    {loan.returnSignatureDataUrl && <details><summary className="py-3 cursor-pointer">{isRtl ? 'توقيع الإرجاع' : 'Return signature'}</summary>
+      <img className="w-full max-w-60 rounded-lg" style={{backgroundColor:'#fff'}} src={loan.returnSignatureDataUrl} alt={isRtl ? 'توقيع الإرجاع' : 'Return signature'} />
+    </details>}
+  </div>;
+}
+
+export function LoanDialog({asset, action, onClose, onSave}: {
+  asset: ITAsset; action: LoanAction; onClose: () => void; onSave: (change: LoanChange) => void;
+}) {
+  const { t, isRtl } = useLanguage();
+  const label = (en: string, ar: string) => isRtl ? ar : en;
+  const [date, setDate] = useState('');
+  const [notes, setNotes] = useState('');
+  const [signature, setSignature] = useState('');
+  const [condition, setCondition] = useState<LoanDetails['returnCondition']>();
+  const [error, setError] = useState('');
+  const root = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, root, onClose);
+  const loan = activeLoan(asset)?.loanDetails;
+  const extend = action === 'extend';
+  const submit = () => {
+    if (extend && (!validLoanDay(date) || date <= (loan?.returnByDate || '') || !notes.trim())) {
+      setError(label('Choose a later date and enter a reason.', 'اختر تاريخًا لاحقًا واكتب السبب.')); return;
+    }
+    if (!extend && (!condition || !signature || (condition === 'Damaged' && !notes.trim()))) {
+      setError(label('Select a condition, sign and describe any damage.', 'اختر الحالة ووقّع واذكر أي تلف.')); return;
+    }
+    try {
+      if (extend) onSave({action, date, reason: notes});
+      else if (condition) onSave({action, condition, notes, signature});
+    } catch (err) {
+      setError(err instanceof Error ? err.message : label('Unable to save.', 'تعذّر الحفظ.'));
+    }
+  };
+  return <div className="fixed inset-0 z-[150] flex items-end sm:items-center justify-center bg-[var(--m3-scrim)] pt-safe" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div ref={root} role="dialog" aria-modal="true" aria-labelledby="loan-title" className="trackora-modal-shell w-full max-w-lg max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-3xl overflow-hidden">
+      <div className="p-4 trackora-modal-bar"><h2 className="font-bold text-lg" id="loan-title">{extend ? t('extendLoan') : t('returnLoan')}</h2>
+        <p className="break-words">{asset.tag} · {asset.assignedUser}</p></div>
+      <div className="overflow-y-auto overscroll-contain p-4 space-y-4 text-sm">
+        <LoanHistory loan={loan} />
+        {extend ? <label className="block">{label('New return date', 'تاريخ الإرجاع الجديد')}
+          <input type="date" min={localDay()} value={date} onChange={e=>setDate(e.target.value)} className="block trackora-field w-full rounded-2xl px-3 min-h-12" />
+        </label> : <fieldset><legend className="mb-2">{label('Return condition', 'حالة الجهاز عند الإرجاع')}</legend>
+          <div className="flex flex-wrap gap-2">{(Object.keys(conditionLabels) as (keyof typeof conditionLabels)[]).map(key =>
+            <button key={key} type="button" className="trackora-option-btn min-h-12 rounded-full px-4" aria-pressed={key===condition} onClick={()=>setCondition(key)}>{isRtl ? conditionLabels[key] : key}</button>)}
+          </div></fieldset>}
+        <label className="block">{extend ? label('Reason for extension *','سبب التمديد *') : condition === 'Damaged' ? label('Damage notes *','تفاصيل التلف *') : label('Return notes','ملاحظات الإرجاع')}
+          <textarea className="trackora-field rounded-2xl block w-full mt-1 p-3" maxLength={1000} rows={2} value={notes} onChange={e=>setNotes(e.target.value)} />
+        </label>
+        {!extend && <LoanSignature label={label('Return signature *','توقيع الإرجاع *')} clear={t('clearSignature')} onChange={setSignature} />}
+      </div>
+      <div className="trackora-modal-bar p-4 pb-safe border-t">
+        {error && <p role="alert" className="text-sm mb-2 text-[var(--m3-error)]">{error}</p>}
+        <div className="flex justify-end gap-2"><button type="button" className="trackora-btn-surface rounded-full px-4 min-h-12" onClick={onClose}>{t('cancel')}</button>
+          <button type="button" className="trackora-btn-primary rounded-full px-4 min-h-12" onClick={submit}>{extend ? t('extendLoan') : label('Confirm return','تأكيد الإرجاع')}</button></div>
+      </div>
+    </div>
+  </div>;
+}

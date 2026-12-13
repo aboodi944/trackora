@@ -16,7 +16,7 @@ import { AssetsListView } from './components/AssetsListView';
 
 import { MoreView } from './components/MoreView';
 
-import { SignatureModal } from './components/SignatureModal';
+import { SignatureModal, LoanDialog, activeLoan, applyLoanChange, localDay, validLoanDay, type LoanChange, type LoanAction, type OpenLoan } from './components/SignatureModal';
 import { AssetDetailModal } from './components/AssetDetailModal';
 import { AssetFormModal } from './components/AssetFormModal';
 
@@ -196,6 +196,7 @@ function MainAppContent() {
   const [currentTab, setCurrentTab] = useState<TabType>('home');
 
   // Modals state
+  const [loanTask, setLoanTask] = useState<{asset: ITAsset; action: LoanAction} | null>(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isSignatureOpen, setIsSignatureOpen] = useState(false);
   const [targetAssetForHandover, setTargetAssetForHandover] = useState<ITAsset | null>(null);
@@ -282,7 +283,7 @@ function MainAppContent() {
     return subscribeAuthState((user) => {
       const prevUid = activeUidRef.current;
       if (prevUid !== (user?.uid ?? null)) {
-        setIsScannerOpen(false); setIsSignatureOpen(false); setTargetAssetForHandover(null);
+        setLoanTask(null); setIsScannerOpen(false); setIsSignatureOpen(false); setTargetAssetForHandover(null);
         setSelectedAsset(null); setIsDetailOpen(false); setIsFormOpen(false); setEditingAsset(null);
         setPrefillSerial(null); setPrintAsset(null); setIsPrintOpen(false); setIsDriveOpen(false);
       }
@@ -601,6 +602,7 @@ function MainAppContent() {
       if (isDriveOpen) { setIsDriveOpen(false); return true; }
       if (isMonetizationOpen) { setIsMonetizationOpen(false); return true; }
       if (isPrintOpen) { setIsPrintOpen(false); return true; }
+      if (loanTask) { setLoanTask(null); return true; }
       if (isFormOpen) { setIsFormOpen(false); return true; }
       if (isDetailOpen) { setIsDetailOpen(false); return true; }
       if (isSignatureOpen) { setIsSignatureOpen(false); return true; }
@@ -616,6 +618,7 @@ function MainAppContent() {
     isDriveOpen,
     isMonetizationOpen,
     isPrintOpen,
+    loanTask,
     isFormOpen,
     isDetailOpen,
     isSignatureOpen,
@@ -884,6 +887,13 @@ function MainAppContent() {
     playBeep('success');
     const now = Date.now();
     if (editingAsset) {
+      const live = assetsRef.current.find(item => item.id === editingAsset.id);
+      if (!live || live.deleted || live.version !== editingAsset.version || live.updatedAt !== editingAsset.updatedAt) {
+        window.alert(staleMessage); return;
+      }
+      if (activeLoan(live) && formData.status && formData.status !== live.status) {
+        window.alert(isRtl ? 'أعد الجهاز المعار قبل تغيير حالته.' : 'Return the loan before changing device status.'); return;
+      }
       const baseVersion = editingAsset.version || 1;
       const updated: ITAsset = normalizeAssetForSync(
         {
@@ -947,6 +957,7 @@ function MainAppContent() {
     const now = Date.now();
     const target = assetsRef.current.find((a) => a.id === id);
     if (!target) return;
+    if (activeLoan(target)) { window.alert(isRtl ? 'أعد الجهاز المعار أولاً.' : 'Return this loan before deleting the device.'); return; }
 
     const baseVersion = target.version || 1;
     const tombstone: ITAsset = {
@@ -964,7 +975,35 @@ function MainAppContent() {
     queueAssetMutation(tombstone, baseVersion, 'delete');
   };
 
+  const staleMessage = isRtl ? 'تغيرت بيانات الجهاز. أعد فتحه للمراجعة.' : 'Device changed. Reopen it and review the details.';
+  const openLoan: OpenLoan = (asset, action) => {
+    setIsDetailOpen(false);
+    setSelectedAsset(null);
+    setLoanTask({ asset, action });
+  };
+  const saveLoan = (change: LoanChange) => {
+    if (!loanTask || loanTask.action !== change.action) throw Error(staleMessage);
+    const original = loanTask.asset;
+    const current = assetsRef.current.find(item => item.id === original.id);
+    if (!current || current.deleted || current.version !== original.version || current.updatedAt !== original.updatedAt ||
+        (current.ownerUid || null) !== (authUser?.uid || null) || current.ownerUid !== original.ownerUid ||
+        !activeLoan(current) || activeLoan(current)?.id !== activeLoan(original)?.id || current.status !== 'in_use') {
+      throw Error(staleMessage);
+    }
+    const baseVersion = current.version || 1;
+    const updated = normalizeAssetForSync({ ...applyLoanChange(current, change), version: baseVersion + 1,
+      updatedByDevice: deviceId, updatedAt: Date.now() }, deviceId);
+    commitInventory(assetsRef.current.map(item => item.id === current.id ? updated : item), [{ updated, baseVersion }]);
+    setLoanTask(null);
+    playBeep('success');
+  };
+
   const handleCheckInAsset = (asset: ITAsset) => {
+    const live = assetsRef.current.find(item => item.id === asset.id);
+    if (!live || live.deleted || live.version !== asset.version || live.status !== 'in_use' || live.updatedAt !== asset.updatedAt) {
+      window.alert(staleMessage); return;
+    }
+    if (activeLoan(live)) { openLoan(live, 'return'); return; }
     playBeep('success');
     const now = Date.now();
     const baseVersion = asset.version || 1;
@@ -996,9 +1035,11 @@ function MainAppContent() {
     department: Department;
     condition: 'Brand New' | 'Excellent' | 'Good' | 'Fair';
     signatureDataUrl: string;
+    loanDetails?: ITAsset['custodyHistory'][number]['loanDetails'];
     notes?: string;
   }) => {
-    if (!targetAssetForHandover) return;
+    if (!targetAssetForHandover) throw Error(staleMessage);
+    if (custodyData.loanDetails?.isLoan && (!validLoanDay(custodyData.loanDetails.returnByDate) || !custodyData.signatureDataUrl)) throw Error(staleMessage);
     const now = Date.now();
     const baseVersion = targetAssetForHandover.version || 1;
 
@@ -1007,7 +1048,8 @@ function MainAppContent() {
       assignedTo: custodyData.assignedTo,
       employeeEmail: custodyData.employeeEmail,
       department: custodyData.department,
-      assignedDate: new Date(now).toISOString().split('T')[0],
+      assignedDate: localDay(),
+      loanDetails: custodyData.loanDetails,
       signatureDataUrl: custodyData.signatureDataUrl,
       conditionAtHandover: custodyData.condition,
       ...(custodyData.notes ? { notes: custodyData.notes } : {}),
@@ -1030,15 +1072,9 @@ function MainAppContent() {
       now
     );
 
-    setAssets((prev) =>
-      prev.map((a) => (a.id === targetAssetForHandover.id ? updated : a))
-    );
-
-    if (selectedAsset && selectedAsset.id === targetAssetForHandover.id) {
-      setSelectedAsset(updated);
-    }
+    handleCommitPeopleHandover([updated]);
+    if (selectedAsset?.id === updated.id) setSelectedAsset(updated);
     setTargetAssetForHandover(null);
-    queueAssetMutation(updated, baseVersion, 'upsert');
   };
 
   const handleAddMaintenance = (assetId: string, logData: Omit<MaintenanceLog, 'id'>) => {
@@ -1074,7 +1110,10 @@ function MainAppContent() {
   const handleUpdateAssetFromPeople = (asset: ITAsset) => {
     const now = Date.now();
     const existing = assets.find((a) => a.id === asset.id);
-    const baseVersion = existing?.version || asset.version || 1;
+    if (!existing || activeLoan(existing) || existing.deleted || asset.version !== (existing.version || 1) + 1) {
+      window.alert(staleMessage); return;
+    }
+    const baseVersion = existing.version || 1;
     const normalized = normalizeAssetForSync(
       {
         ...asset,
@@ -1119,9 +1158,11 @@ function MainAppContent() {
     for (const next of requested) {
       const current = assetsRef.current.find(asset => asset.id === next.id);
       const baseVersion = current?.version || 1;
-      if (!current || current.deleted || current.status !== 'available' || current.assignedUser || current.assignedEmail || next.version !== baseVersion + 1 || ids.has(next.id)) {
+      if (!current || current.deleted || activeLoan(current) || (current.ownerUid || null) !== (authUser?.uid || null) || current.status !== 'available' || current.assignedUser || current.assignedEmail || next.version !== baseVersion + 1 || ids.has(next.id)) {
         throw new Error(isRtl ? 'تغيرت حالة أحد الأجهزة. راجع الاختيار مجدداً.' : 'A device changed or is no longer available. Review the selection and retry.');
       }
+      const record = next.custodyHistory[0];
+      if (record?.loanDetails?.isLoan && (!validLoanDay(record.loanDetails.returnByDate) || !record.signatureDataUrl)) throw Error(staleMessage);
       ids.add(next.id);
       const updated = normalizeAssetForSync({ ...next, updatedAt: now, updatedByDevice: deviceId }, deviceId, now);
       updates.set(next.id, { updated, baseVersion });
@@ -1484,6 +1525,7 @@ function MainAppContent() {
               onExportData={()=>handleExportData()} inventory={visibleAssets} onMoveLocation={handleMoveLocation} onImportAssets={importAssets} onTemplate={()=>handleExportData(true)}
               onResetData={handleResetData}
               onUpdateAsset={handleUpdateAssetFromPeople}
+              onLoan={openLoan}
               onCommitHandover={handleCommitPeopleHandover}
             />
           )}
@@ -1509,6 +1551,7 @@ function MainAppContent() {
       />
 </React.Suspense>}
 
+      {loanTask && <LoanDialog asset={loanTask.asset} action={loanTask.action} onClose={() => setLoanTask(null)} onSave={saveLoan} />}
       <SignatureModal
         isOpen={isSignatureOpen}
         onClose={() => {

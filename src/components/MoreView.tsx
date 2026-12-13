@@ -1,3 +1,4 @@
+import { activeLoan, LoanHistory, useLocalDay, type OpenLoan } from './SignatureModal';
 import React, { useState, useMemo } from 'react';
 import {
   KeyRound,
@@ -23,7 +24,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
-import { PricingTier, SoftwareLicense, SyncStatusInfo, ITAsset } from '../types/asset';
+import { PricingTier, SoftwareLicense, SyncStatusInfo, ITAsset, CustodyRecord } from '../types/asset';
 import { LicensesView } from './LicensesView';
 import { PeopleView } from './PeopleView';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -259,6 +260,141 @@ function RemindersPanel({ inventory, licenses, onBack, isRtl }: {
   </section>;
 }
 
+function LoansPanel({ inventory, onLoan, onBack, isRtl }: {
+  inventory: ITAsset[];
+  onLoan: OpenLoan;
+  onBack: () => void;
+  isRtl: boolean;
+}) {
+  const { t } = useLanguage();
+  const label = (english: string, arabic: string) => isRtl ? arabic : english;
+  const [filter, setFilter] = useState<'active' | 'overdue' | 'returned'>('active');
+  const todayStr = useLocalDay();
+  const loanRecords = useMemo(() => {
+    const list: Array<{ asset: ITAsset; custody: CustodyRecord; days: number }> = [];
+    const dayMs = 86400000;
+    const startMs = Date.parse(todayStr + 'T00:00:00Z');
+
+    for (const asset of inventory) {
+      if (asset.deleted) continue;
+      for (const c of asset.custodyHistory) {
+        if (!c.loanDetails?.isLoan || (!c.loanDetails.returnedAt && activeLoan(asset)?.id !== c.id)) continue;
+        const due = c.loanDetails.returnByDate || c.assignedDate;
+        const dueMs = Date.parse(due + 'T00:00:00Z');
+        const days = Number.isFinite(dueMs) ? Math.round((dueMs - startMs) / dayMs) : 0;
+        list.push({ asset, custody: c, days });
+      }
+    }
+    return list.sort((a,b) => a.days - b.days);
+  }, [inventory, todayStr]);
+
+  const activeLoans = loanRecords.filter(r => !r.custody.loanDetails?.returnedAt && r.days >= 0);
+  const overdueLoans = loanRecords.filter(r => !r.custody.loanDetails?.returnedAt && r.days < 0);
+  const returnedLoans = loanRecords.filter(r => Boolean(r.custody.loanDetails?.returnedAt));
+
+  const currentList = filter === 'overdue' ? overdueLoans : filter === 'returned' ? returnedLoans : activeLoans;
+
+  return (
+    <div className="flex-1 overflow-y-auto px-4 py-4 pb-6" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="mx-auto max-w-4xl space-y-4">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="min-h-[48px] px-3 -ms-2 rounded-full inline-flex items-center gap-2 text-sm font-semibold text-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)] transition-colors"
+          >
+            <ArrowLeft className={`w-5 h-5 ${isRtl ? 'rotate-180' : ''}`} aria-hidden="true" />
+            <span>{t('back')}</span>
+          </button>
+        </div>
+
+        <h1 className="text-2xl font-bold text-[var(--m3-on-surface)]">{t('equipmentLoan')}</h1>
+        <p className="text-xs text-[var(--m3-on-surface-variant)]">{label('Start a loan from a device handover or People.', 'ابدأ الإعارة من تسليم الجهاز أو من قائمة الموظفين.')}</p>
+
+        <div className="flex gap-2 flex-wrap">
+          <button
+            type="button"
+            aria-pressed={filter === 'active'}
+            onClick={() => setFilter('active')}
+            className="min-h-12 px-4 rounded-full text-xs font-semibold trackora-option-btn"
+          >
+            {label('Active Loans', 'الإعارات النشطة')} ({activeLoans.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={filter === 'overdue'}
+            onClick={() => setFilter('overdue')}
+            className="min-h-12 px-4 rounded-full text-xs font-semibold trackora-option-btn"
+          >
+            {label('Overdue', 'متأخرة')} ({overdueLoans.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={filter === 'returned'}
+            onClick={() => setFilter('returned')}
+            className="min-h-12 px-4 rounded-full text-xs font-semibold trackora-option-btn"
+          >
+            {label('Returned History', 'سجل الإرجاع')} ({returnedLoans.length})
+          </button>
+        </div>
+
+        {currentList.length === 0 ? (
+          <div className="trackora-card rounded-3xl p-8 text-center space-y-2">
+            <p className="text-sm font-semibold text-[var(--m3-on-surface)]">{label('No equipment loans found in this view.', 'لا توجد إعارات أجهزة في هذا العرض.')}</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {currentList.map(({ asset, custody, days }) => {
+              const loan = custody.loanDetails;
+              if (!loan) return null;
+              
+              return (
+                <div key={asset.id + ':' + custody.id} className="trackora-card rounded-3xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3 break-words">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-[var(--m3-primary)]">{asset.tag}</span>
+                        <span className="text-xs text-[var(--m3-on-surface-variant)]">{asset.manufacturer} {asset.model}</span>
+                      </div>
+                      <div className="text-sm font-semibold text-[var(--m3-on-surface)] mt-1">
+                        {custody.assignedTo} ({custody.department})
+                      </div>
+                      <div className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
+                        {days < 0 && !loan.returnedAt && <span className="text-[var(--m3-error)]">{label('Overdue','متأخر')}</span>}
+                      </div>
+                    </div>
+
+                    {!loan.returnedAt && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onLoan(asset, 'extend')}
+                          className="trackora-btn-tonal min-h-12 px-3 rounded-full text-xs font-semibold"
+                        >
+                          {t('extendLoan')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onLoan(asset, 'return')}
+                          className="trackora-btn-primary min-h-12 px-3 rounded-full text-xs font-semibold"
+                        >
+                          {t('returnLoan')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <LoanHistory loan={loan} />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 type StockMovement = { change: number; at: string };
 type Consumable = { id: string; name: string; location: string; minimum: number; movements: StockMovement[] };
 
@@ -429,6 +565,7 @@ interface MoreViewProps {
   onExportData: () => Promise<boolean>;
   onResetData: () => void;
   onUpdateAsset?: (asset: ITAsset) => void;
+  onLoan: OpenLoan;
   onCommitHandover: (assets: ITAsset[]) => void;
 }
 
@@ -449,10 +586,11 @@ export const MoreView: React.FC<MoreViewProps> = ({
   onExportData, inventory, onImportAssets, onTemplate, onMoveLocation,
   onResetData,
   onUpdateAsset,
+  onLoan,
   onCommitHandover,
 }) => {
   const { t, language, setLanguage, isRtl } = useLanguage();
-  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations' | 'reminders' | 'consumables'>('menu');
+  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations' | 'reminders' | 'consumables' | 'loans'>('menu');
   const [languagesOpen, setLanguagesOpen] = useState(false);
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const [currencySearch, setCurrencySearch] = useState('');
@@ -501,6 +639,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
   if (subView === 'consumables') return <ConsumablesPanel key={stockKey} items={stock.items} unavailable={stock.unavailable} save={saveStock} onBack={() => setSubView('menu')} isRtl={isRtl} />;
   if (subView === 'reminders') return <RemindersPanel inventory={inventory} licenses={licenses} onBack={() => setSubView('menu')} isRtl={isRtl} />;
   if (subView === 'locations') return <LocationsPanel key={authUser?.uid ? 'account.' + authUser.uid : 'guest'} accountId={authUser?.uid || null} inventory={inventory} onMove={onMoveLocation} onBack={() => setSubView('menu')} isRtl={isRtl} />;
+  if (subView === 'loans') return <LoansPanel inventory={inventory} onLoan={onLoan} onBack={() => setSubView('menu')} isRtl={isRtl} />;
 
   if (subView === 'licenses') {
     return (
@@ -550,6 +689,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
 
           <PeopleView
             key={authUser?.uid ? "account." + authUser.uid : "guest"}
+            onLoan={onLoan}
             onCommitHandover={onCommitHandover}
             assets={inventory}
             onUpdateAsset={onUpdateAsset || (() => {})}
@@ -575,6 +715,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
 
         <MenuGroup title={isRtl ? 'العمليات' : 'Operations'}>
           <MenuAction icon={Users} title={t('navPeople')} subtitle={t('peopleDirectory')} isRtl={isRtl} onClick={() => setSubView('people')} />
+          <MenuAction icon={UserCheck} title={t('equipmentLoan')} subtitle={isRtl ? 'إعارات ومتابعة إرجاع الأجهزة المؤقتة' : 'Temporary equipment loans & return tracking'} isRtl={isRtl} onClick={() => setSubView('loans')} />
           <MenuAction icon={MapPin} title={isRtl ? 'المواقع والنقل' : 'Locations & transfers'} subtitle={isRtl ? 'الفروع والطوابق ونقل الأجهزة' : 'Branches, rooms and equipment moves'} isRtl={isRtl} onClick={() => setSubView('locations')} />
           <MenuAction icon={Package} title={isRtl ? 'المواد الاستهلاكية' : 'Consumables'} subtitle={isRtl ? 'الكميات وحركة المخزون' : 'Stock levels and movements'} badge={lowStockCount ? (isRtl ? lowStockCount + ' منخفض' : lowStockCount + ' low') : undefined} isRtl={isRtl} onClick={() => setSubView('consumables')} />
           <MenuAction icon={KeyRound} title={t('tabLicenses')} isRtl={isRtl} onClick={() => setSubView('licenses')} />
@@ -882,7 +1023,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </MenuGroup>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.5
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.6
         </p>
 
         {/* Currency Change Confirmation Modal */}
