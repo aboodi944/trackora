@@ -30,7 +30,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
   const [category, setCategory] = useState<SoftwareLicense['category']>('Productivity');
   const [totalSeats, setTotalSeats] = useState('10');
   const [usedSeats, setUsedSeats] = useState('0');
-  const [annualCost, setAnnualCost] = useState('0');
+  const [annualCost, setAnnualCost] = useState('');
   const [renewalDate, setRenewalDate] = useState('');
 
   const totalAnnualSpend = licenses.reduce((sum, l) => sum + (l.annualCost || 0), 0);
@@ -63,7 +63,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
     setCategory('Productivity');
     setTotalSeats('10');
     setUsedSeats('0');
-    setAnnualCost('0');
+    setAnnualCost('');
     setRenewalDate('');
   };
 
@@ -193,7 +193,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
                 {t('annualCostLabel')} ({currencyCode})
               </label>
               <input
-                id="lic-cost"
+                id="lic-cost" min="0" step="any" inputMode="decimal"
                 type="number"
                 value={annualCost}
                 onChange={(e) => setAnnualCost(e.target.value)}

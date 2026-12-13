@@ -280,6 +280,11 @@ function MainAppContent() {
   useEffect(() => {
     return subscribeAuthState((user) => {
       const prevUid = activeUidRef.current;
+      if (prevUid !== (user?.uid ?? null)) {
+        setIsScannerOpen(false); setIsSignatureOpen(false); setTargetAssetForHandover(null);
+        setSelectedAsset(null); setIsDetailOpen(false); setIsFormOpen(false); setEditingAsset(null);
+        setPrefillSerial(null); setPrintAsset(null); setIsPrintOpen(false); setIsDriveOpen(false);
+      }
       if (prevUid && (!user || user.uid !== prevUid)) {
         // Save the outgoing account's latest state cleanly in its own partition before switching
         saveAccountWorkspace(prevUid, assetsRef.current, licensesRef.current);
@@ -447,6 +452,11 @@ function MainAppContent() {
 
     const runAccountRestore = async () => {
       try {
+        // Live subscriptions already reconcile cached workspaces. Only bootstrap missing data explicitly.
+        if (assetsRef.current.length || licensesRef.current.length) {
+          syncCurrency(uid, getWorkspaceCurrency(uid));
+          return;
+        }
         const remote = await fetchRemoteCollectionsForAccount(uid, deviceId);
         if (cancelled || activeUidRef.current !== uid) return;
         const existing = remote.assets.length || remote.licenses.length || assetsRef.current.length || licensesRef.current.length;
@@ -1278,7 +1288,7 @@ function MainAppContent() {
       <div className="flex flex-1 min-h-0 overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
         <SideNavRail currentTab={currentTab} onSelectTab={setCurrentTab} />
 
-        <main key={currentTab} className="trackora-screen flex min-h-0 flex-1 flex-col overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
+        <main key={(authUser?.uid || 'guest') + ':' + currentTab} className="trackora-screen flex min-h-0 flex-1 flex-col overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
           {currentTab === 'home' && (
             <DashboardView currencyCode={currencyCode} 
               assets={visibleAssets}

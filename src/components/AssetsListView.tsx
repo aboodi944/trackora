@@ -106,7 +106,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
     { id: 'missing', label: t('statusMissing') },
   ];
 
-  const filteredAssets = assets.filter((asset) => {
+  const filteredAssets = useMemo(() => assets.filter((asset) => {
     const q = searchQuery.toLowerCase().trim();
     const matchesSearch =
       !q ||
@@ -125,8 +125,11 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
       (selectedWarrantyFilter === 'expiring_30' && isExpiringIn30(asset.warrantyExpires));
 
     return matchesSearch && matchesCategory && matchesStatus && matchesWarranty;
-  });
-
+  }), [assets, searchQuery, selectedCategory, selectedStatus, selectedWarrantyFilter]);
+  React.useLayoutEffect(() => {
+    if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+    setScrollTop(0);
+  }, [searchQuery, selectedCategory, selectedStatus, selectedWarrantyFilter]);
   const isVirtualized = filteredAssets.length > 25;
   const { visibleSlice, topSpacerHeight, bottomSpacerHeight } = useMemo(() => {
     if (!isVirtualized) {
@@ -136,7 +139,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
         bottomSpacerHeight: 0,
       };
     }
-    const startIndex = Math.max(0, Math.floor(scrollTop / ESTIMATED_ROW_HEIGHT) - VIRTUAL_OVERSCAN);
+    const startIndex = Math.max(0, Math.min(filteredAssets.length - Math.ceil(viewportHeight / ESTIMATED_ROW_HEIGHT), Math.floor(scrollTop / ESTIMATED_ROW_HEIGHT)) - VIRTUAL_OVERSCAN);
     const endIndex = Math.min(
       filteredAssets.length,
       Math.ceil((scrollTop + viewportHeight) / ESTIMATED_ROW_HEIGHT) + VIRTUAL_OVERSCAN
@@ -339,7 +342,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
                     key={asset.id}
                     type="button"
                     onClick={() => onSelectAsset(asset)}
-                    className="w-full min-h-[72px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
+                    className="w-full h-[76px] px-4 py-2 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
                   >
                     <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
                       {renderCategoryIcon(asset.category)}
