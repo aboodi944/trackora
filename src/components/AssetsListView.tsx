@@ -95,7 +95,11 @@ function DesktopInventory({ assets, currencyCode, onSelectAsset, isRtl }: {
   </div>;
 }
 
+type Attention = 'all' | 'overdue' | 'pickup' | 'repair' | 'audit';
+type SavedView = { name: string; query: string; category: AssetCategory | 'all'; status: AssetStatus | 'all'; warranty: 'all' | 'expired' | 'expiring_30'; attention: Attention };
+
 interface AssetsListViewProps {
+  workspaceId: string | null;
   assets: ITAsset[];
   currencyCode?: string;
   onSelectAsset: (asset: ITAsset) => void;
@@ -106,6 +110,7 @@ interface AssetsListViewProps {
 export const AssetsListView: React.FC<AssetsListViewProps> = ({
   assets,
   currencyCode = 'USD',
+  workspaceId,
   onSelectAsset,
   onOpenAddModal,
   onOpenScanner,
@@ -115,6 +120,53 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<AssetCategory | 'all'>('all');
   const [selectedStatus, setSelectedStatus] = useState<AssetStatus | 'all'>('all');
   const [selectedWarrantyFilter, setSelectedWarrantyFilter] = useState<'all' | 'expired' | 'expiring_30'>('all');
+
+  const label = (en: string, ar: string) => isRtl ? ar : en;
+  const storageKey = 'trackora.saved-asset-views.v1.' + (workspaceId ? 'account.' + workspaceId : 'guest');
+  const [attention, setAttention] = useState<Attention>('all');
+  const [viewName, setViewName] = useState('');
+  const [activeView, setActiveView] = useState('');
+  const [viewError, setViewError] = useState('');
+  const [views, setViews] = useState<SavedView[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+      return Array.isArray(saved) ? saved.filter(item => item && typeof item.name === 'string' && typeof item.query === 'string') : [];
+    } catch { return []; }
+  });
+  const persistViews = (next: SavedView[]) => {
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); setViews(next); setViewError(''); return true; }
+    catch { setViewError(label('Could not save views on this device.', 'تعذر حفظ طرق العرض على هذا الجهاز.')); return false; }
+  };
+  const saveView = () => {
+    const name = viewName.trim();
+    if (!name) return;
+    if (views.some(view => view.name.toLowerCase() === name.toLowerCase())) {
+      setViewError(label('A view with this name already exists.', 'توجد طريقة عرض بهذا الاسم.'));
+      return;
+    }
+    if (persistViews([...views, { name, query: searchQuery, category: selectedCategory, status: selectedStatus, warranty: selectedWarrantyFilter, attention }])) {
+      setActiveView(name);
+      setViewName('');
+    }
+  };
+  const applyView = (name: string) => {
+    const view = views.find(item => item.name === name);
+    setActiveView(name);
+    setSearchQuery(view?.query ?? '');
+    setSelectedCategory(view?.category ?? 'all');
+    setSelectedStatus(view?.status ?? 'all');
+    setSelectedWarrantyFilter(view?.warranty ?? 'all');
+    setAttention(view?.attention ?? 'all');
+  };
+  const localDate = new Date();
+  const localDay = [localDate.getFullYear(), String(localDate.getMonth() + 1).padStart(2, '0'), String(localDate.getDate()).padStart(2, '0')].join('-');
+  const attentionViews: { id: Attention; title: string }[] = [
+    { id: 'all', title: label('All assets', 'كل الأصول') },
+    { id: 'overdue', title: label('Overdue returns', 'إرجاعات متأخرة') },
+    { id: 'pickup', title: label('Pickups today', 'استلام اليوم') },
+    { id: 'repair', title: label('In repair', 'قيد الصيانة') },
+    { id: 'audit', title: label('Never audited', 'لم يتم الجرد') },
+  ];
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -197,12 +249,19 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
       (selectedWarrantyFilter === 'expired' && isWarrantyExpired(asset.warrantyExpires)) ||
       (selectedWarrantyFilter === 'expiring_30' && isExpiringIn30(asset.warrantyExpires));
 
-    return matchesSearch && matchesCategory && matchesStatus && matchesWarranty;
-  }), [assets, searchQuery, selectedCategory, selectedStatus, selectedWarrantyFilter]);
+    const matchesAttention = attention === 'all' ||
+      (attention === 'overdue' && asset.status === 'in_use' && !!asset.custodyHistory?.[0]?.loanDetails?.isLoan &&
+        !asset.custodyHistory[0].loanDetails.returnedAt && !asset.custodyHistory[0].returnedDate &&
+        !!asset.custodyHistory[0].loanDetails.returnByDate && asset.custodyHistory[0].loanDetails.returnByDate < localDay) ||
+      (attention === 'pickup' && asset.reservations?.some(booking => booking.state === 'booked' && booking.pickup === localDay)) ||
+      (attention === 'repair' && asset.status === 'maintenance') ||
+      (attention === 'audit' && asset.status !== 'retired' && !asset.lastAuditedDate);
+    return matchesSearch && matchesCategory && matchesStatus && matchesWarranty && matchesAttention;
+  }), [assets, searchQuery, selectedCategory, selectedStatus, selectedWarrantyFilter, attention, localDay]);
   React.useLayoutEffect(() => {
     if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
     setScrollTop(0);
-  }, [searchQuery, selectedCategory, selectedStatus, selectedWarrantyFilter]);
+  }, [searchQuery, selectedCategory, selectedStatus, selectedWarrantyFilter, attention, localDay]);
   const isVirtualized = filteredAssets.length > 25;
   const { visibleSlice, topSpacerHeight, bottomSpacerHeight } = useMemo(() => {
     if (!isVirtualized) {
@@ -299,6 +358,27 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
               <Plus className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
+
+          <details className="trackora-card rounded-2xl p-3">
+            <summary className="cursor-pointer min-h-10 font-semibold">{label('Saved views & needs attention', 'طرق العرض المحفوظة والمتابعة')}</summary>
+            <div className="flex flex-wrap gap-2 py-2" aria-label={label('Needs attention', 'المتابعة')}>
+              {attentionViews.map(view => <button key={view.id} type="button" aria-pressed={attention === view.id} className="trackora-option-btn min-h-12 rounded-full px-3 text-sm" onClick={() => { applyView(''); setAttention(view.id); }}>{view.title}</button>)}
+            </div>
+            <label className="block text-sm">{label('Saved views on this device', 'طرق العرض المحفوظة على هذا الجهاز')}
+              <select className="trackora-field block w-full rounded-xl min-h-12 px-3" value={activeView} onChange={event => applyView(event.target.value)}>
+                <option value="">{label('Choose a saved view', 'اختر طريقة عرض')}</option>
+                {views.map(view => <option key={view.name} value={view.name}>{view.name}</option>)}
+              </select>
+            </label>
+            <div className="flex flex-wrap items-end gap-2 mt-2">
+              <label className="flex-1 min-w-36 text-sm">{label('View name', 'اسم طريقة العرض')}
+                <input className="trackora-field block w-full rounded-xl min-h-12 px-3" value={viewName} maxLength={48} onChange={event => setViewName(event.target.value)} />
+              </label>
+              <button type="button" className="trackora-btn-tonal min-h-12 rounded-xl px-3" onClick={saveView} disabled={!viewName.trim()}>{label('Save current filters', 'حفظ التصفية الحالية')}</button>
+              {activeView && <button type="button" className="trackora-option-btn min-h-12 rounded-xl px-3" onClick={() => { if (persistViews(views.filter(view => view.name !== activeView))) setActiveView(''); }}>{label('Remove saved view', 'إزالة طريقة العرض')}</button>}
+            </div>
+            {viewError && <p role="alert" className="trackora-form-error mt-2">{viewError}</p>}
+          </details>
 
           {/* Category Filter Chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
@@ -405,7 +485,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
             </div>
           ) : (
             <>
-              <div className="hidden lg:block"><DesktopInventory key={JSON.stringify([searchQuery, selectedCategory, selectedStatus, selectedWarrantyFilter])} assets={filteredAssets} currencyCode={currencyCode} onSelectAsset={onSelectAsset} isRtl={isRtl} /></div>
+              <div className="hidden lg:block"><DesktopInventory key={JSON.stringify([searchQuery, selectedCategory, selectedStatus, selectedWarrantyFilter, attention, localDay])} assets={filteredAssets} currencyCode={currencyCode} onSelectAsset={onSelectAsset} isRtl={isRtl} /></div>
               <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden lg:hidden">
               {topSpacerHeight > 0 && <div style={{ height: topSpacerHeight }} aria-hidden="true" />}
               {visibleSlice.map((asset) => {

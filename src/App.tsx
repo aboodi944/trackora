@@ -1512,7 +1512,7 @@ function MainAppContent() {
           )}
 
           {currentTab === 'assets' && (
-            <AssetsListView currencyCode={currencyCode} 
+            <AssetsListView key={authUser ? 'account.' + authUser.uid : 'guest'} workspaceId={authUser?.uid ?? null} currencyCode={currencyCode} 
               assets={visibleAssets}
               onSelectAsset={handleSelectAsset}
               onOpenAddModal={() => handleOpenAddModal()}
