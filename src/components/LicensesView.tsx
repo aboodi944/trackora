@@ -29,9 +29,9 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
   useBackLayer(isAdding, 30, () => setIsAdding(false));
   const [name, setName] = useState('');
   const [vendor, setVendor] = useState('');
-  const [category, setCategory] = useState<SoftwareLicense['category']>('Productivity');
-  const [totalSeats, setTotalSeats] = useState('10');
-  const [usedSeats, setUsedSeats] = useState('0');
+  const [category, setCategory] = useState<SoftwareLicense['category'] | ''>('');
+  const [totalSeats, setTotalSeats] = useState('');
+  const [usedSeats, setUsedSeats] = useState('');
   const [annualCost, setAnnualCost] = useState('');
   const [renewalDate, setRenewalDate] = useState('');
 
@@ -41,20 +41,20 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    const parsedTotal = Math.max(0, parseInt(totalSeats, 10) || 10);
-    const parsedUsed = Math.min(parsedTotal, Math.max(0, parseInt(usedSeats, 10) || 0));
+    if (!name.trim() || !category) return;
+    const parsedTotal = Number(totalSeats);
+    const parsedUsed = Number(usedSeats);
+    if (!Number.isSafeInteger(parsedTotal) || !Number.isSafeInteger(parsedUsed) ||
+        parsedTotal < 1 || parsedUsed < 0 || parsedUsed > parsedTotal) return;
     const newLic: SoftwareLicense = {
       id: `lic-${Date.now()}`,
       name: name.trim(),
-      vendor: vendor.trim() || 'Independent Vendor',
+      vendor: vendor.trim(),
       category,
       totalSeats: parsedTotal,
       usedSeats: parsedUsed,
       annualCost: Math.max(0, parseFloat(annualCost) || 0),
-      renewalDate:
-        renewalDate ||
-        new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      renewalDate,
       licenseKey: '',
       assignedUsers: [],
     };
@@ -62,9 +62,9 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
     setIsAdding(false);
     setName('');
     setVendor('');
-    setCategory('Productivity');
-    setTotalSeats('10');
-    setUsedSeats('0');
+    setCategory('');
+    setTotalSeats('');
+    setUsedSeats('');
     setAnnualCost('');
     setRenewalDate('');
   };
@@ -127,7 +127,6 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
                 id="lic-name"
                 type="text"
                 dir="auto"
-                placeholder="Microsoft 365 E3"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -142,7 +141,6 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
                 id="lic-vendor"
                 type="text"
                 dir="auto"
-                placeholder="Microsoft"
                 value={vendor}
                 onChange={(e) => setVendor(e.target.value)}
                 className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm"
@@ -150,7 +148,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
             </div>
             <div className="sm:col-span-2">
               <span className="text-xs font-medium trackora-field-label block mb-1.5">
-                {t('categoryLabel')}
+                {t('categoryLabel')} *
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {LICENSE_CATEGORIES.map((cat) => (
@@ -168,10 +166,10 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
             </div>
             <div>
               <label htmlFor="lic-total" className="text-xs font-medium trackora-field-label block mb-1">
-                {t('purchasedSeatsLabel')}
+                {t('purchasedSeatsLabel')} *
               </label>
               <input
-                id="lic-total"
+                id="lic-total" min={1} max={Number.MAX_SAFE_INTEGER} required step={1}
                 type="number"
                 value={totalSeats}
                 onChange={(e) => setTotalSeats(e.target.value)}
@@ -183,7 +181,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
                 {t('usedSeatsLabel')}
               </label>
               <input
-                id="lic-used"
+                id="lic-used" min={0} max={Number(totalSeats) || 0} step={1}
                 type="number"
                 value={usedSeats}
                 onChange={(e) => setUsedSeats(e.target.value)}
@@ -207,11 +205,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
                 {t('renewalDateLabel')}
               </label>
               <input
-                id="lic-renewal"
-                type="text"
-                inputMode="numeric"
-                maxLength={10}
-                placeholder="YYYY-MM-DD"
+                id="lic-renewal" type="date"
                 value={renewalDate}
                 onChange={(e) => setRenewalDate(e.target.value)}
                 className="w-full min-h-[48px] trackora-field rounded-2xl px-3.5 py-2 text-sm font-mono tabular-nums"
@@ -227,7 +221,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
               {t('cancel')}
             </button>
             <button
-              type="submit"
+              type="submit" disabled={!category} 
               className="min-h-[48px] px-5 py-2 rounded-full trackora-btn-primary text-xs font-semibold"
             >
               {t('saveContract')}

@@ -400,9 +400,9 @@ function MainAppContent() {
         if (activeUidRef.current !== uid) return;
 
         setPendingCount(result.remainingCount);
-        setLastSyncedAt(
-          readInitialTimestamp(getLastSyncedStorageKey(uid)) || Date.now()
-        );
+        if (result.remainingCount === 0 && result.flushedCount > 0) {
+          setLastSyncedAt(readInitialTimestamp(getLastSyncedStorageKey(uid)) || Date.now());
+        }
         const storedConflicts = readInitialInt(getConflictCountStorageKey(uid));
         setConflictCount(storedConflicts);
 
@@ -493,7 +493,7 @@ function MainAppContent() {
           setSyncErrorMessage('Storage quota exceeded: Could not save restored cloud records to device.');
           return;
         }
-        setLastSyncedAt(Date.now());
+        if (remote.fromServer && !pending.length) setLastSyncedAt(Date.now());
       } catch (err: unknown) {
         if (!cancelled && activeUidRef.current === uid) {
           setSyncErrorMessage(err instanceof Error ? err.message : 'Could not restore cloud records.');
@@ -506,7 +506,7 @@ function MainAppContent() {
     const unsubscribeRemote = subscribeAccountCollections(uid, deviceId, {
       getLocalAssets: () => assetsRef.current,
       getLocalLicenses: () => licensesRef.current,
-      onAssetsMerged: (merged) => {
+      onAssetsMerged: (merged, confirmed) => {
         if (cancelled || activeUidRef.current !== uid) return;
         if (unchanged(assetsRef.current, merged)) return;
         assetsRef.current = merged;
@@ -523,6 +523,7 @@ function MainAppContent() {
           if (!updatedSel || updatedSel.deleted) return null;
           return updatedSel;
         });
+        if (!confirmed) return;
         setLastSyncedAt(Date.now());
         setSyncPhase((prev) =>
           prev === 'conflict'
@@ -532,7 +533,7 @@ function MainAppContent() {
             : 'synced'
         );
       },
-      onLicensesMerged: (merged) => {
+      onLicensesMerged: (merged, confirmed) => {
         if (cancelled || activeUidRef.current !== uid) return;
         if (unchanged(licensesRef.current, merged)) return;
         licensesRef.current = merged;
@@ -543,6 +544,7 @@ function MainAppContent() {
           setSyncErrorMessage('Storage quota exceeded: Could not save synced licenses to device.');
           return;
         }
+        if (!confirmed) return;
         setLastSyncedAt(Date.now());
         setSyncPhase((prev) =>
           prev === 'conflict'

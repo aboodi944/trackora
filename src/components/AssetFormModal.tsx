@@ -11,10 +11,14 @@ import {
   Calendar,
   Layers,
   ShieldCheck,
+  Sparkles,
+  Camera,
+  Upload,
 } from 'lucide-react';
 import { ITAsset, AssetCategory, AssetStatus, Department } from '../types/asset';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useFocusTrap } from '../utils/useFocusTrap';
+import { auth as labelAuth } from '../services/firebaseAuth';
 
 interface AssetFormModalProps {
   isOpen: boolean;
@@ -105,6 +109,93 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   const [department, setDepartment] = useState<Department | ''>('');
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Keep the preview opt-in. Packaged apps have no same-origin backend.
+  const canScanLabel = (import.meta as any).env.DEV && (import.meta as any).env.VITE_TRACKORA_LABEL_SCAN === 'enabled' &&
+    location.protocol === 'https:' && !!labelAuth.currentUser;
+  const [isScanningLabel, setIsScanningLabel] = useState(false);
+  const [selectedLabelImage, setSelectedLabelImage] = useState<string | null>(null);
+  const [labelMimeType, setLabelMimeType] = useState('image/jpeg');
+  const [isAnalyzingLabel, setIsAnalyzingLabel] = useState(false);
+  const [scanSuggestions, setScanSuggestions] = useState<any | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setScanError('Image size exceeds maximum allowed limit (5MB)');
+      return;
+    }
+    setLabelMimeType(file.type || 'image/jpeg');
+    setScanError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      setSelectedLabelImage(base64);
+      setScanSuggestions(null);
+    };
+    reader.onerror = () => {
+      setScanError('Failed to read image file');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAnalyzeLabel = async () => {
+    if (!canScanLabel || !selectedLabelImage || !labelAuth.currentUser) return;
+    if (!navigator.onLine) {
+      setScanError(t('offlineScanError'));
+      return;
+    }
+    setIsAnalyzingLabel(true);
+    setScanError(null);
+    try {
+      const user = labelAuth.currentUser;
+      const token = await user.getIdToken();
+      if (!token || labelAuth.currentUser?.uid !== user.uid) throw new Error(t('labelScanError'));
+      const res = await fetch('/api/scan-label', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          imageBase64: selectedLabelImage,
+          mimeType: labelMimeType,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || t('labelScanError'));
+      }
+      if (labelAuth.currentUser?.uid !== user.uid) return;
+      setScanSuggestions(data.data);
+    } catch (err: any) {
+      setScanError(err.message || t('labelScanError'));
+    } finally {
+      setIsAnalyzingLabel(false);
+    }
+  };
+
+  const handleApplySuggestions = () => {
+    if (!scanSuggestions) return;
+    if (!manufacturer && scanSuggestions.manufacturer) setManufacturer(scanSuggestions.manufacturer);
+    if (!model && scanSuggestions.model) setModel(scanSuggestions.model);
+    if (!serialNumber && scanSuggestions.serialNumber) setSerialNumber(scanSuggestions.serialNumber);
+    if (!category && scanSuggestions.category && ['laptop', 'desktop', 'server', 'network', 'monitor', 'mobile', 'peripheral'].includes(scanSuggestions.category)) {
+      setCategory(scanSuggestions.category as AssetCategory);
+    }
+    if (!processor && scanSuggestions.processor) setProcessor(scanSuggestions.processor);
+    if (!ram && scanSuggestions.ram) setRam(scanSuggestions.ram);
+    if (!storage && scanSuggestions.storage) setStorage(scanSuggestions.storage);
+    if (!operatingSystem && scanSuggestions.operatingSystem) setOperatingSystem(scanSuggestions.operatingSystem);
+
+    setIsScanningLabel(false);
+    setSelectedLabelImage(null);
+    setScanSuggestions(null);
+  };
 
   const initSessionRef = useRef<string | null>(null);
   const tagInputRef = useRef<HTMLInputElement | null>(null);
@@ -292,14 +383,26 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
             </h2>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('close')}
-          className="trackora-header-button shrink-0"
-        >
-          <X className="w-5 h-5" aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-2">
+          {canScanLabel && (
+          <button
+            type="button"
+            onClick={() => setIsScanningLabel(true)}
+            className="trackora-btn-tonal rounded-full px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 shrink-0"
+          >
+            <Sparkles className="w-4 h-4 text-[var(--m3-primary)]" aria-hidden="true" />
+            <span>{t('scanLabelWithAI')}</span>
+          </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('close')}
+            className="trackora-header-button shrink-0"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       {/* Single-Column Scrollable Form + Sticky Action Bar */}
@@ -834,9 +937,139 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
           </div>
         </footer>
       </form>
+
+      {/* Label Scan AI Modal */}
+      {canScanLabel && isScanningLabel && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+        >
+          <div
+            dir={isRtl ? 'rtl' : 'ltr'}
+            className="w-full max-w-lg rounded-3xl bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface)] p-6 space-y-4 shadow-xl border border-[var(--m3-outline-variant)] max-h-[90dvh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center">
+                  <Sparkles className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <h3 className="text-base font-bold">{t('scanLabelWithAI')}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setIsScanningLabel(false); setSelectedLabelImage(null); setScanSuggestions(null); setScanError(null); }}
+                className="trackora-header-button"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {scanError && (
+              <div role="alert" className="trackora-form-error rounded-2xl px-4 py-3 text-xs font-medium flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{scanError}</span>
+              </div>
+            )}
+
+            {!selectedLabelImage ? (
+              <div className="border-2 border-dashed border-[var(--m3-outline)] rounded-3xl p-8 text-center space-y-4">
+                <div className="w-12 h-12 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center mx-auto">
+                  <Camera className="w-6 h-6" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold">{isRtl ? 'التقاط أو اختيار صورة ملصق الجهاز' : 'Capture or select device label photo'}</p>
+                  <p className="text-xs text-[var(--m3-on-surface-variant)]">{isRtl ? 'استخدم كاميرا الجهاز أو ارفع صورة واضحة لملصق الباركود أو العتاد.' : 'Use your camera or upload a clear photo of the asset placard or barcode label.'}</p>
+                </div>
+                <label className="trackora-btn-primary inline-flex items-center gap-2 px-5 py-3 rounded-full text-xs font-semibold cursor-pointer">
+                  <Upload className="w-4 h-4" aria-hidden="true" />
+                  <span>{isRtl ? 'اختيار صورة الملصق' : 'Select Label Image'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={handleFileChange}
+                  />
+                </label>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="relative rounded-2xl overflow-hidden bg-black/10 h-48 flex items-center justify-center">
+                  <img
+                    src={`data:${labelMimeType};base64,${selectedLabelImage}`}
+                    alt="Label preview"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+
+                {!scanSuggestions && !isAnalyzingLabel && (
+                  <div className="flex gap-2 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLabelImage(null)}
+                      className="trackora-btn-surface min-h-[44px] px-4 rounded-full text-xs font-semibold"
+                    >
+                      {t('cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAnalyzeLabel}
+                      className="trackora-btn-primary min-h-[44px] px-5 rounded-full text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Sparkles className="w-4 h-4" aria-hidden="true" />
+                      <span>{t('analyzeLabel')}</span>
+                    </button>
+                  </div>
+                )}
+
+                {isAnalyzingLabel && (
+                  <div className="text-center py-6 space-y-2">
+                    <div className="w-8 h-8 border-3 border-[var(--m3-primary)] border-t-transparent rounded-full animate-spin mx-auto" />
+                    <p className="text-xs font-medium text-[var(--m3-on-surface-variant)]">{t('analyzingLabel')}</p>
+                  </div>
+                )}
+
+                {scanSuggestions && (
+                  <div className="space-y-3 border-t pt-4">
+                    <h4 className="text-xs font-bold text-[var(--m3-primary)]">{isRtl ? 'النتائج المستخرجة' : 'Extracted Label Data'}</h4>
+                    <div className="grid grid-cols-2 gap-2 text-xs bg-[var(--m3-surface-container)] p-3 rounded-2xl">
+                      <div><span className="text-[var(--m3-on-surface-variant)]">Manufacturer:</span> <span className="font-semibold">{scanSuggestions.manufacturer || '—'}</span></div>
+                      <div><span className="text-[var(--m3-on-surface-variant)]">Model:</span> <span className="font-semibold">{scanSuggestions.model || '—'}</span></div>
+                      <div><span className="text-[var(--m3-on-surface-variant)]">Serial:</span> <span className="font-semibold font-mono">{scanSuggestions.serialNumber || '—'}</span></div>
+                      <div><span className="text-[var(--m3-on-surface-variant)]">Category:</span> <span className="font-semibold">{scanSuggestions.category || '—'}</span></div>
+                      <div><span className="text-[var(--m3-on-surface-variant)]">CPU:</span> <span className="font-semibold">{scanSuggestions.processor || '—'}</span></div>
+                      <div><span className="text-[var(--m3-on-surface-variant)]">RAM:</span> <span className="font-semibold">{scanSuggestions.ram || '—'}</span></div>
+                    </div>
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => { setSelectedLabelImage(null); setScanSuggestions(null); }}
+                        className="trackora-btn-surface min-h-[44px] px-4 rounded-full text-xs font-semibold"
+                      >
+                        {t('cancel')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleApplySuggestions}
+                        className="trackora-btn-primary min-h-[44px] px-5 rounded-full text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <Check className="w-4 h-4" aria-hidden="true" />
+                        <span>{t('applyToBlankFields')}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
+
+
 
 
 

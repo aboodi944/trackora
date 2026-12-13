@@ -450,6 +450,34 @@ export function enqueuePendingOp<T extends ITAsset | SoftwareLicense>(
   return current;
 }
 
+// A queue key identifies the record, not the revision currently being uploaded.
+export function isCurrentUpload(sent: PendingSyncOp, scope: string, storage: StorageLike | null = getDefaultStorage()): boolean {
+  const current = loadOutbox(storage, scope).find(item => item.opKey === sent.opKey);
+  return JSON.stringify(current) === JSON.stringify(sent);
+}
+
+export function acknowledgeUpload(
+  sent: PendingSyncOp, scope: string, committedVersion: number | null,
+  storage: StorageLike | null = getDefaultStorage()
+): boolean {
+  const queue = loadOutbox(storage, scope);
+  const index = queue.findIndex(item => item.opKey === sent.opKey);
+  if (index < 0) return false;
+  const current = queue[index];
+  const exact = JSON.stringify(current) === JSON.stringify(sent);
+  if (exact) {
+    queue.splice(index, 1);
+  } else if (committedVersion !== null && committedVersion > sent.baseVersion &&
+      current.baseVersion === sent.baseVersion && current.payload.ownerUid === scope &&
+      sent.payload.ownerUid === scope && (current.payload.version ?? 0) > (sent.payload.version ?? 0)) {
+    // Only advance past our own write. A conflict must still be resolved against the original base.
+    queue[index] = { ...current, baseVersion: committedVersion, retryCount: 0,
+      lastAttemptAt: undefined, nextRetryAt: undefined, lastError: undefined };
+  } else return false;
+  if (!saveOutbox(queue, storage, scope)) throw new Error('Unable to save pending sync changes');
+  return exact;
+}
+
 export function removePendingOp(
   opKey: string,
   storage: StorageLike | null = getDefaultStorage(),

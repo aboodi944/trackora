@@ -25,7 +25,8 @@ import {
   mergeRemoteWithLocal,
   normalizeAssetForSync,
   normalizeLicenseForSync,
-  removePendingOp,
+  acknowledgeUpload,
+  isCurrentUpload,
   resolveConflictPreservingBoth,
   stripUndefinedDeep,
 } from './syncEngine';
@@ -373,6 +374,13 @@ export async function flushPendingOutbox(
   const now = Date.now();
 
   for (const op of ops) {
+    if (auth.currentUser?.uid !== uid) break;
+    if (!isCurrentUpload(op, uid)) continue;
+    if (op.payload.ownerUid && op.payload.ownerUid !== uid) {
+      lastError = 'Pending change belongs to another account';
+      incrementPendingRetry(op.opKey, undefined, uid, Date.now(), lastError);
+      continue;
+    }
     if (!options.forceRetry && op.nextRetryAt && op.nextRetryAt > now) {
       continue;
     }
@@ -382,10 +390,9 @@ export async function flushPendingOutbox(
     const docRef = doc(db, 'users', uid, subCol, op.entityId);
 
     try {
-      let reconciledPrimary: ITAsset | SoftwareLicense | null = null;
-      let createdConflictCopy: ITAsset | SoftwareLicense | null = null;
-
-      await runTransaction(db, async (tx) => {
+      const { reconciledPrimary, createdConflictCopy } = await runTransaction(db, async (tx) => {
+        if (auth.currentUser?.uid !== uid) throw new Error('Account changed');
+        let createdConflictCopy: ITAsset | SoftwareLicense | null = null;
         const snap = await tx.get(docRef);
         const remote = snap.exists()
           ? op.entityType === 'asset'
@@ -406,7 +413,7 @@ export async function flushPendingOutbox(
           deviceId
         );
 
-        reconciledPrimary = { ...resolution.primaryRecord, ownerUid: uid };
+        const reconciledPrimary = { ...resolution.primaryRecord, ownerUid: uid };
 
         // Read conflict doc BEFORE any writes if needed (Firestore tx invariant)
         const conflictRef =
@@ -442,9 +449,12 @@ export async function flushPendingOutbox(
             tx.set(conflictRef, conflictWrite);
           }
         }
+        return { reconciledPrimary, createdConflictCopy };
       });
 
-      if (reconciledPrimary && options.onPrimaryReconciled) {
+      if (auth.currentUser?.uid !== uid) break;
+      const current = acknowledgeUpload(op, uid, createdConflictCopy ? null : reconciledPrimary.version ?? null);
+      if (current && options.onPrimaryReconciled) {
         options.onPrimaryReconciled(op.entityType, reconciledPrimary);
       }
       if (createdConflictCopy) {
@@ -454,10 +464,11 @@ export async function flushPendingOutbox(
         }
       }
 
-      removePendingOp(op.opKey, undefined, uid);
       flushedCount += 1;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      if (auth.currentUser?.uid !== uid) break;
+      if (!isCurrentUpload(op, uid)) continue;
       lastError = message;
       incrementPendingRetry(op.opKey, undefined, uid, Date.now(), message);
 
@@ -508,8 +519,8 @@ export function subscribeAccountCollections(
   callbacks: {
     getLocalAssets: () => ITAsset[];
     getLocalLicenses: () => SoftwareLicense[];
-    onAssetsMerged: (merged: ITAsset[]) => void;
-    onLicensesMerged: (merged: SoftwareLicense[]) => void;
+    onAssetsMerged: (merged: ITAsset[], confirmed: boolean) => void;
+    onLicensesMerged: (merged: SoftwareLicense[], confirmed: boolean) => void;
     onSyncError: (errMsg: string) => void;
   }
 ): () => void {
@@ -528,7 +539,9 @@ export function subscribeAccountCollections(
       );
       const pending = loadOutbox(undefined, uid);
       const merged = mergeRemoteWithLocal('asset', callbacks.getLocalAssets(), remoteAssets, pending);
-      callbacks.onAssetsMerged(merged);
+      const confirmed = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites && pending.length === 0;
+      callbacks.onAssetsMerged(merged, confirmed);
+      if (!confirmed) return;
       try {
         localStorage.setItem(syncedKey, String(Date.now()));
       } catch {
@@ -552,7 +565,9 @@ export function subscribeAccountCollections(
       );
       const pending = loadOutbox(undefined, uid);
       const merged = mergeRemoteWithLocal('license', callbacks.getLocalLicenses(), remoteLicenses, pending);
-      callbacks.onLicensesMerged(merged);
+      const confirmed = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites && pending.length === 0;
+      callbacks.onLicensesMerged(merged, confirmed);
+      if (!confirmed) return;
       try {
         localStorage.setItem(syncedKey, String(Date.now()));
       } catch {

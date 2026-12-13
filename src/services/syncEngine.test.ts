@@ -10,6 +10,8 @@ import {
   StorageLike,
   SYNC_OUTBOX_KEY,
   activateAccountWorkspace,
+  acknowledgeUpload,
+  isCurrentUpload,
   clearLastStorageError,
   computeRetryBackoffMs,
   enqueuePendingOp,
@@ -732,3 +734,28 @@ describe('Trackora syncEngine', () => {
   });
 });
 
+
+
+describe('in-flight sync acknowledgements', () => {
+  for (const action of ['upsert','delete'] as const) {
+    it('retains a newer ' + action + ' even within one millisecond', () => {
+      const storage = createMemoryStorage();
+      const first = makeAsset({ownerUid:'a', version:2});
+      const newer = {...first, version:3, deleted:action === 'delete', model:'Edited'};
+      const [sent] = enqueuePendingOp('asset', first.id, 'upsert', first, 1, storage, 100, 'a');
+      enqueuePendingOp('asset', first.id, action, newer, 2, storage, 100, 'a');
+      expect(isCurrentUpload(sent,'a',storage)).toBe(false);
+      expect(acknowledgeUpload(sent,'a',null,storage)).toBe(false);
+      expect(loadOutbox(storage,'a')[0].baseVersion).toBe(1);
+      expect(acknowledgeUpload(sent,'a',2,storage)).toBe(false);
+      const [next] = loadOutbox(storage,'a');
+      expect(next.baseVersion).toBe(2);
+      expect(next.action).toBe(action);
+      expect((next.payload as ITAsset).model).toBe('Edited');
+      expect(acknowledgeUpload(next,'b',3,storage)).toBe(false);
+      expect(acknowledgeUpload(next,'a',3,storage)).toBe(true);
+      expect(acknowledgeUpload(sent,'a',2,storage)).toBe(false);
+      expect(loadOutbox(storage,'a')).toHaveLength(0);
+    });
+  }
+});

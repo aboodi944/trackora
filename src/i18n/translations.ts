@@ -329,6 +329,12 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     loanErrorDate: 'Return-by date must be today or later.',
     extendLoan: 'Extend Loan',
     returnLoan: 'Return Equipment',
+    scanLabelWithAI: 'Scan Label with AI',
+    analyzeLabel: 'Analyze Label',
+    analyzingLabel: 'Analyzing label with AI...',
+    applyToBlankFields: 'Apply to Blank Fields Only',
+    labelScanError: 'Failed to analyze label image. Please try another photo or enter manually.',
+    offlineScanError: 'You are offline. Connect to the internet to scan labels with AI.',
   },
   
   ar: {
@@ -642,6 +648,12 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     loanErrorDate: 'تاريخ الإرجاع يجب أن يكون اليوم أو لاحقاً.',
     extendLoan: 'تمديد الإعارة',
     returnLoan: 'إرجاع الجهاز',
+    scanLabelWithAI: 'مسح الملصق بالذكاء الاصطناعي',
+    analyzeLabel: 'تحليل الملصق',
+    analyzingLabel: 'جارٍ تحليل الملصق بالذكاء الاصطناعي...',
+    applyToBlankFields: 'تطبيق على الحقول الفارغة فقط',
+    labelScanError: 'تعذر تحليل صورة الملصق. جرب صورة أخرى أو أدخل البيانات يدوياً.',
+    offlineScanError: 'أنت غير متصل بالإنترنت. اتصل بالإنترنت لمسح الملصقات بالذكاء الاصطناعي.',
   },
 
   es: {
