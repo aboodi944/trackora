@@ -1,3 +1,4 @@
+import { useBackLayer, confirmDiscard } from '../utils/nativeAndroid';
 import { scheduled, overlap, canReserve, validLoanDay, localDay, activeLoan, LoanHistory, useLocalDay, type OpenLoan } from './SignatureModal';
 import React, { useState, useMemo } from 'react';
 import {
@@ -134,6 +135,7 @@ function LocationsPanel({ inventory, onMove, onBack, isRtl, accountId }: {
   });
   const [query, setQuery] = useState('');
   const [review, setReview] = useState<{ id: string; from: string; to: string } | null>(null);
+  useBackLayer(Boolean(selected), 30, () => review ? setReview(null) : setSelected(''));
   const groups = useMemo(() => {
     const byLocation = new Map<string, ITAsset[]>();
     for (const asset of inventory) {
@@ -291,6 +293,12 @@ function Reservations({inventory, syncStatus, onReserve, onPickup, onBack}: Rese
   const [limit,setLimit] = useState(40);
   const root = React.useRef<HTMLElement>(null);
   const go = (p:typeof page) => { setPage(p); setMessage(''); setError(''); setQuery(''); setLimit(40); root.current?.scrollTo(0,0); };
+  const back = () => {
+    if (page==='editor' && (recipient!==(editing?.recipient||'') || pickup!==(editing?.pickup||'') || due!==(editing?.due||'')) && !confirmDiscard(isRtl)) return;
+    if (page==='agenda'||page==='past') onBack();
+    else go(page==='editor'&&!editing?'devices':'agenda');
+  };
+  useBackLayer(true, 30, back);
   const devices = inventory.filter(a=>!a.deleted && !a.conflictCopyOf);
   const rows = devices.flatMap(a=>(a.reservations||[]).filter(r=>r && typeof r.pickup==='string' && typeof r.due==='string' && typeof r.recipient==='string').map(r=>({a,r})));
   const pending = (r:Reservation) => r.state==='booked' && r.due>=today;
@@ -327,7 +335,7 @@ function Reservations({inventory, syncStatus, onReserve, onPickup, onBack}: Rese
   return <section ref={root} className="flex-1 overflow-y-auto p-4 pb-10" dir={isRtl?'rtl':'ltr'}>
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <button className={button+' inline-flex items-center gap-2'} onClick={()=>list?onBack():go(page==='editor'&&!editing?'devices':'agenda')}><ArrowLeft aria-hidden="true" className={isRtl?'size-5 rotate-180':'size-5'}/>{t('back')}</button>
+        <button className={button+' inline-flex items-center gap-2'} onClick={back}><ArrowLeft aria-hidden="true" className={isRtl?'size-5 rotate-180':'size-5'}/>{t('back')}</button>
         {list && <button className={primary} onClick={()=>go('devices')}>{l('New reservation','حجز جديد')}</button>}
       </div>
       <h1 className="text-2xl font-bold">{list?l('Reservations','الحجوزات'):page==='devices'?l('Select a device','اختر جهازًا'):page==='cancel'?l('Cancel reservation?', 'إلغاء الحجز؟'):editing?l('Reschedule','تعديل الموعد'):l('New reservation','حجز جديد')}</h1>
@@ -417,6 +425,7 @@ function RepairQueue({ inventory, currency, onOpen, onBack }: {
     { value:'resolved', text:label('Resolved','مغلقة') },
   ];
   const select = (value: RepairFilter) => { setFilter(value); setQuery(''); setLimit(40); };
+  useBackLayer(filter==='devices', 30, () => select('active'));
   const term = query.toLowerCase().trim();
   const matches = rows[filter].filter(({asset,ticket}) => !term ||
     [asset.tag, asset.serialNumber, asset.manufacturer, asset.model, ticket?.technician, ticket?.issue].join(' ').toLowerCase().includes(term));
@@ -628,6 +637,7 @@ function ConsumablesPanel({ items, save, unavailable, onBack, isRtl }: {
   const [busy, setBusy] = useState(false);
   const submitting = React.useRef(false);
   const [onlyLow, setOnlyLow] = useState(false);
+  useBackLayer(Boolean(selected), 30, () => {setSelected(null);setAmount('');});
   const low = items.filter(item => stockQuantity(item) < item.minimum);
   const active = items.find(item => item.id === selected);
   const fieldClass = 'trackora-field mt-1 block min-h-12 w-full rounded-xl px-3';
@@ -798,6 +808,12 @@ export const MoreView: React.FC<MoreViewProps> = ({
   const [reading,setReading]=useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
+  useBackLayer(subView !== 'menu', 20, () => setSubView('menu'));
+  useBackLayer(Boolean(intake), 23, () => {setIntake(null);setFeedback('');});
+  useBackLayer(languagesOpen, 24, () => setLanguagesOpen(false));
+  useBackLayer(currencyPickerOpen, 25, () => {setCurrencyPickerOpen(false);setCurrencySearch('');});
+  useBackLayer(Boolean(pendingCurrencyToConfirm), 26, () => setPendingCurrencyToConfirm(null));
+  useBackLayer(confirmingReset, 27, () => setConfirmingReset(false));
 
   const currentCurrencyInfo = useMemo(() => {
     return ISO_CURRENCIES.find((c) => c.code === currencyCode) || {
@@ -1289,3 +1305,5 @@ export const MoreView: React.FC<MoreViewProps> = ({
 };
 
 // Equipment kits use the shared batch handover callback.
+
+

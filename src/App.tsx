@@ -28,7 +28,7 @@ import { registerPlugin } from '@capacitor/core';
 import {
   isNativeAndroid,
   initNativeAndroidShell,
-  registerAndroidBackHandler,
+  registerAndroidBackHandler, useBackLayer,
   registerAppResumeHandler,
 } from './utils/nativeAndroid';
 import {
@@ -194,6 +194,12 @@ function MainAppContent() {
 
   // Current active navigation tab
   const [currentTab, setCurrentTab] = useState<TabType>('home');
+  const tabTrail = useRef<TabType[]>([]);
+  const selectTab = (tab: TabType) => {
+    if (tab === currentTab) return;
+    tabTrail.current = tab === 'home' ? [] : [...tabTrail.current.filter(t => t !== tab && t !== currentTab), currentTab];
+    setCurrentTab(tab);
+  };
 
   // Modals state
   const [loanTask, setLoanTask] = useState<{asset: ITAsset; action: LoanAction} | null>(null);
@@ -285,6 +291,7 @@ function MainAppContent() {
     return subscribeAuthState((user) => {
       const prevUid = activeUidRef.current;
       if (prevUid !== (user?.uid ?? null)) {
+        tabTrail.current = [];
         setPickup(undefined); setLoanTask(null); setIsScannerOpen(false); setIsSignatureOpen(false); setTargetAssetForHandover(null);
         setSelectedAsset(null); setIsDetailOpen(false); setIsFormOpen(false); setEditingAsset(null);
         setPrefillSerial(null); setPrintAsset(null); setIsPrintOpen(false); setIsDriveOpen(false);
@@ -597,36 +604,19 @@ function MainAppContent() {
     }
   }, [isDetailOpen, selectedAsset]);
 
-  // Android hardware back handler
-  useEffect(() => {
-    return registerAndroidBackHandler(() => {
-      if (isAccountSheetOpen) { setIsAccountSheetOpen(false); return true; }
-      if (isDriveOpen) { setIsDriveOpen(false); return true; }
-      if (isMonetizationOpen) { setIsMonetizationOpen(false); return true; }
-      if (isPrintOpen) { setIsPrintOpen(false); return true; }
-      if (loanTask) { setLoanTask(null); return true; }
-      if (isFormOpen) { setIsFormOpen(false); return true; }
-      if (isDetailOpen) { setIsDetailOpen(false); return true; }
-      if (isSignatureOpen) { setPickup(undefined); setIsSignatureOpen(false); return true; }
-      if (isScannerOpen) { setIsScannerOpen(false); return true; }
-      if (currentTab !== 'home') {
-        setCurrentTab('home');
-        return true;
-      }
-      return false;
-    });
-  }, [
-    isAccountSheetOpen,
-    isDriveOpen,
-    isMonetizationOpen,
-    isPrintOpen,
-    loanTask,
-    isFormOpen,
-    isDetailOpen,
-    isSignatureOpen,
-    isScannerOpen,
-    currentTab,
-  ]);
+  // Root navigation keeps the last visited tabs, with Home as the start destination.
+  useEffect(() => registerAndroidBackHandler(), []);
+  useBackLayer(currentTab !== 'home', 10, () => setCurrentTab(tabTrail.current.pop() || 'home'));
+  useBackLayer(isScannerOpen, 50, () => setIsScannerOpen(false));
+  useBackLayer(isDetailOpen, 60, () => {setSelectedAsset(null); setIsDetailOpen(false);});
+  useBackLayer(isSignatureOpen, 70, () => {
+    setPickup(undefined);setTargetAssetForHandover(null);setIsSignatureOpen(false);
+  });
+  useBackLayer(Boolean(loanTask), 72, () => setLoanTask(null));
+  useBackLayer(isPrintOpen, 80, () => {setPrintAsset(null);setIsPrintOpen(false);});
+  useBackLayer(isMonetizationOpen, 82, () => setIsMonetizationOpen(false));
+  useBackLayer(isDriveOpen, 84, () => setIsDriveOpen(false));
+  useBackLayer(isAccountSheetOpen, 86, () => setIsAccountSheetOpen(false));
 
   const queueAssetMutation = (
     nextAsset: ITAsset,
@@ -1498,7 +1488,7 @@ function MainAppContent() {
       />
 
       <div className="flex flex-1 min-h-0 overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
-        <SideNavRail currentTab={currentTab} onSelectTab={setCurrentTab} />
+        <SideNavRail currentTab={currentTab} onSelectTab={selectTab} />
 
         <main ref={inventoryMain} style={{overscrollBehaviorY:'contain'}} key={(authUser?.uid || 'guest') + ':' + currentTab} className="trackora-screen relative mx-auto w-full max-w-[1440px] flex min-h-0 flex-1 flex-col overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
           {(pullDistance > 0 || refreshNotice || (refreshLock.current && syncPhase === 'syncing')) && (
@@ -1515,7 +1505,7 @@ function MainAppContent() {
               onOpenScanner={() => setIsScannerOpen(true)}
               onOpenAddModal={() => handleOpenAddModal()}
               onSelectAsset={handleSelectAsset}
-              onViewAllAssets={() => setCurrentTab('assets')}
+              onViewAllAssets={() => selectTab('assets')}
             />
           )}
 
@@ -1568,7 +1558,7 @@ function MainAppContent() {
       {/* Four-Destination Material 3 Bottom Navigation Bar (Phones) */}
       <BottomNav
         currentTab={currentTab}
-        onSelectTab={setCurrentTab}
+        onSelectTab={selectTab}
       />
 
       {/* Modals */}

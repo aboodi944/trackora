@@ -1,3 +1,4 @@
+import { useBackLayer, confirmDiscard } from '../utils/nativeAndroid';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
@@ -113,6 +114,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
+  const changed = useRef(false);
+  useBackLayer(isOpen, 75, () => { if (!changed.current || confirmDiscard(isRtl)) onClose(); });
   useFocusTrap(isOpen, dialogRef, onClose);
 
   useEffect(() => {
@@ -130,6 +133,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       return;
     }
     initSessionRef.current = sessionKey;
+    changed.current = false;
     setFormError(null);
 
     if (initialAsset) {
@@ -267,6 +271,8 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   return (
     <div
       ref={dialogRef}
+      onChangeCapture={() => { changed.current = true; }}
+      onClickCapture={e => { if ((e.target as Element).closest('button[aria-pressed],button[role="radio"]')) changed.current = true; }}
       tabIndex={-1}
       className="trackora-sheet-enter fixed inset-0 z-50 flex flex-col trackora-asset-modal pt-safe outline-none"
       dir={isRtl ? 'rtl' : 'ltr'}
@@ -831,4 +837,6 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
     </div>
   );
 };
+
+
 

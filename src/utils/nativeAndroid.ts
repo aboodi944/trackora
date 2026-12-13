@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -61,27 +62,39 @@ export async function triggerNativeHaptic(type: 'success' | 'warning' | 'error' 
   }
 }
 
-export function registerAndroidBackHandler(onBack: () => boolean): () => void {
-  if (!Capacitor.isNativePlatform()) {
-    return () => {};
-  }
+// One Capacitor subscription for the lifetime of the shell. The highest visible
+// layer wins, independent of React's effect mounting order or UI language.
+const layers = new Map<symbol, {priority: number; close: () => void}>();
+export function useBackLayer(active: boolean, priority: number, close: () => void) {
+  const latest = useRef(close);
+  useLayoutEffect(() => { latest.current = close; });
+  useLayoutEffect(() => {
+    if (!active) return;
+    const key = Symbol();
+    layers.set(key, { priority, close: () => latest.current() });
+    return () => { layers.delete(key); };
+  }, [active, priority]);
+}
 
+export function confirmDiscard(rtl: boolean) {
+  return window.confirm(rtl ? 'تجاهل التغييرات غير المحفوظة؟' : 'Discard unsaved changes?');
+}
+
+export function registerAndroidBackHandler(): () => void {
+  if (!isNativeAndroid()) return () => {};
   let removed = false;
-  const listenerPromise = CapApp.addListener('backButton', ({ canGoBack }) => {
-    const handled = onBack();
-    if (!handled) {
-      if (canGoBack) {
-        window.history.back();
-      } else {
-        CapApp.exitApp();
-      }
-    }
-  });
-
-  return () => {
+  const subscription = CapApp.addListener('backButton', () => {
     if (removed) return;
+    let top: {priority: number; close: () => void} | undefined;
+    for (const layer of layers.values()) {
+      if (!top || layer.priority >= top.priority) top = layer;
+    }
+    if (top) top.close();
+    else void CapApp.minimizeApp().catch(() => CapApp.exitApp());
+  });
+  return () => {
     removed = true;
-    listenerPromise.then((handle) => handle.remove()).catch(() => {});
+    void subscription.then(handle => handle.remove()).catch(() => {});
   };
 }
 

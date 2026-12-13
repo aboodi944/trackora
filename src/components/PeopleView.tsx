@@ -1,3 +1,4 @@
+import { useBackLayer, confirmDiscard } from '../utils/nativeAndroid';
 import { activeLoan, LoanHistory, LoanSignature, localDay, validLoanDay, type OpenLoan } from './SignatureModal';
 import React, { useState, useMemo } from 'react';
 import {
@@ -101,6 +102,13 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
   const [newDept, setNewDept] = useState<Department>('Engineering');
   const [newNotes, setNewNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  useBackLayer(!!selectedEmployeeEmail, 30, () => setSelectedEmployeeEmail(null));
+  useBackLayer(isAddModalOpen, 31, () => setIsAddModalOpen(false));
+  useBackLayer(isHandoverOpen, 32, () => {
+    if (!(selectedAssetIds.length || signatureDataUrl || handoverNotes) || confirmDiscard(isRtl)) setIsHandoverOpen(false);
+  });
+  useBackLayer(isReturnOpen, 33, () => setIsReturnOpen(false));
+  useBackLayer(isCustodyDocOpen, 34, () => setIsCustodyDocOpen(false));
 
   const storageKey = `trackora_acct_employees_v1_${authUserUid || 'local'}`;
 

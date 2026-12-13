@@ -1,3 +1,4 @@
+import { useBackLayer, confirmDiscard } from '../utils/nativeAndroid';
 import React, { useState, useMemo } from 'react';
 import {
   MapPin,
@@ -60,6 +61,11 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     setIsFinished(false);
   };
 
+  useBackLayer(camera, 51, () => setCamera(false));
+  useBackLayer(isFinished || !!selectedLocation || scannedTags.size>0 || !!inputTag, 30, () => {
+    if (!isFinished && (scannedTags.size || inputTag) && !confirmDiscard(isRtl)) return;
+    handleResetSession();setSelectedLocation('');setInputTag('');
+  });
   const handleScanTag = (tagInput: string) => {
     const cleanTag = tagInput.trim().toUpperCase();
     if (!cleanTag || isFinished) return '';

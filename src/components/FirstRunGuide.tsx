@@ -1,3 +1,4 @@
+import { useBackLayer } from '../utils/nativeAndroid';
 import { useState, useRef } from 'react';
 import { Home, Laptop, ClipboardCheck, LayoutGrid } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -49,6 +50,7 @@ export function FirstRunGuide() {
     setOpen(false);
   };
 
+  useBackLayer(open, 100, () => index ? setIndex(index-1) : finish());
   useFocusTrap(open, dialogRef, finish);
 
   if (!open) return null;

@@ -1,3 +1,4 @@
+import { useBackLayer, confirmDiscard } from '../utils/nativeAndroid';
 import { activeLoan, LoanHistory } from './SignatureModal';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -97,6 +98,7 @@ function Repairs({ asset, currency, onSave }: {
   const [original, setOriginal] = useState<ITAsset | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useBackLayer(!!draft, 62, () => { if (confirmDiscard(isRtl)) setDraft(null); });
   const open = pendingRepair(asset);
   const eligible = repairEligible(asset);
   const damage = asset.custodyHistory[0]?.loanDetails;
@@ -210,6 +212,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
   const [activeTab, setActiveTab] = useState<'overview' | 'specs' | 'custody' | 'maintenance'>('overview');
 
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  useBackLayer(isOpen && confirmingDelete, 63, () => setConfirmingDelete(false));
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useFocusTrap(isOpen && Boolean(asset), dialogRef, onClose);
@@ -652,3 +655,5 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
     </div>
   );
 };
+
+

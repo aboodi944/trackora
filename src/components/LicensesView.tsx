@@ -1,3 +1,4 @@
+import { useBackLayer } from '../utils/nativeAndroid';
 import React, { useState } from 'react';
 import { KeyRound, Plus, Users, Calendar } from 'lucide-react';
 import { SoftwareLicense } from '../types/asset';
@@ -25,6 +26,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
 }) => {
   const { t, isRtl } = useLanguage();
   const [isAdding, setIsAdding] = useState(false);
+  useBackLayer(isAdding, 30, () => setIsAdding(false));
   const [name, setName] = useState('');
   const [vendor, setVendor] = useState('');
   const [category, setCategory] = useState<SoftwareLicense['category']>('Productivity');
@@ -304,3 +306,5 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
     </div>
   );
 };
+
+

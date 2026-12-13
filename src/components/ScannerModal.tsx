@@ -1,3 +1,4 @@
+import { useBackLayer } from '../utils/nativeAndroid';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   X,
@@ -266,6 +267,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
     }
   };
 
+  useBackLayer(isOpen && !!(scannedAsset || unrecognizedTag), 52, handleScanNext);
   if (!isOpen) return null;
 
   const quickFleetAssets = assets.slice(0, 4);

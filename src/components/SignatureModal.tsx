@@ -1,3 +1,4 @@
+import { useBackLayer, confirmDiscard } from '../utils/nativeAndroid';
 // Use the asset department when available and allow handover to a new team.
 import React, { useRef, useState, useEffect } from 'react';
 import { X, Check, RotateCcw, PenTool, ShieldCheck, Laptop, AlertCircle } from 'lucide-react';
@@ -63,6 +64,9 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
   const [returnByDate, setReturnByDate] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
+  useBackLayer(isOpen && !!asset, 71, () => {
+    if (!(hasSignature || employeeEmail || notes || employeeName !== (booking?.kind==='employee'?booking.recipient:'')) || confirmDiscard(isRtl)) onClose();
+  });
   useEffect(() => {
     if (!isOpen) return;
     setDepartment(booking?.kind === 'department' ? booking.recipient : asset?.department || '');
@@ -645,6 +649,7 @@ export function LoanDialog({asset, action, onClose, onSave}: {
   const [condition, setCondition] = useState<LoanDetails['returnCondition']>();
   const [error, setError] = useState('');
   const root = useRef<HTMLDivElement>(null);
+  useBackLayer(true, 73, () => {if (!(notes || signature || date || condition) || confirmDiscard(isRtl)) onClose();});
   useFocusTrap(true, root, onClose);
   const loan = activeLoan(asset)?.loanDetails;
   const extend = action === 'extend';
