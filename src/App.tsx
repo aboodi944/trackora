@@ -1148,6 +1148,16 @@ function MainAppContent() {
     commitInventory(assetsRef.current.map(a=>a.id===target.id?updated:a),[{updated,baseVersion}]);
   };
 
+  const handleMoveLocation = (id: string, expectedLocation: string, destination: string) => {
+    const asset = assetsRef.current.find(item => item.id === id && !item.deleted);
+    if (!asset || (asset.location || '') !== expectedLocation) {
+      throw new Error(isRtl ? 'تغير موقع الجهاز. راجع الموقع قبل النقل.' : 'The asset location changed. Review it before transferring.');
+    }
+    const baseVersion = asset.version || 1;
+    const updated = { ...asset, location: destination, version: baseVersion + 1, updatedAt: Date.now(), updatedByDevice: deviceId };
+    commitInventory(assetsRef.current.map(item => item.id === id ? updated : item), [{ updated, baseVersion }]);
+  };
+
   const handleAddLicense = (lic: SoftwareLicense) => {
     playBeep('success');
     const now = Date.now();
@@ -1453,7 +1463,7 @@ function MainAppContent() {
               onAddLicense={handleAddLicense}
               onOpenMonetization={() => setIsMonetizationOpen(true)}
               onOpenDriveModal={openDriveBackup}
-              onExportData={()=>handleExportData()} inventory={visibleAssets} onImportAssets={importAssets} onTemplate={()=>handleExportData(true)}
+              onExportData={()=>handleExportData()} inventory={visibleAssets} onMoveLocation={handleMoveLocation} onImportAssets={importAssets} onTemplate={()=>handleExportData(true)}
               onResetData={handleResetData}
               onUpdateAsset={handleUpdateAssetFromPeople}
             />

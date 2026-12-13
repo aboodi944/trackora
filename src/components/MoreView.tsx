@@ -101,7 +101,89 @@ async function readInventory(file:File):Promise<string[][]>{
   return data;
 }
 
+function LocationsPanel({ inventory, onMove, onBack, isRtl }: {
+  inventory: ITAsset[];
+  onMove: (id: string, expectedLocation: string, destination: string) => void;
+  onBack: () => void;
+  isRtl: boolean;
+}) {
+  const label = (english: string, arabic: string) => isRtl ? arabic : english;
+  const [selected, setSelected] = useState('');
+  const [branch, setBranch] = useState('');
+  const [floor, setFloor] = useState('');
+  const [room, setRoom] = useState('');
+  const [notice, setNotice] = useState('');
+  const [query, setQuery] = useState('');
+  const [review, setReview] = useState<{ id: string; from: string; to: string } | null>(null);
+  const groups = useMemo(() => {
+    const byLocation = new Map<string, ITAsset[]>();
+    for (const asset of inventory) {
+      if (asset.deleted) continue;
+      const key = asset.location || '';
+      const group = byLocation.get(key);
+      if (group) group.push(asset);
+      else byLocation.set(key, [asset]);
+    }
+    return [...byLocation].sort(([a], [b]) => a.localeCompare(b));
+  }, [inventory]);
+  const active = inventory.find(asset => asset.id === selected && !asset.deleted);
+  const fields = [branch.trim(), floor.trim(), room.trim()];
+  const target = fields.join(' / ');
+  const valid = fields.every(field => field && !field.includes('/')) && target.length <= 200;
+  const search = query.trim().toLowerCase();
+  const unassigned = label('Unassigned', 'بلا موقع');
+  const choosing = Boolean(active);
+  function confirmMove() {
+    if (!review) return;
+    try {
+      onMove(review.id, review.from, review.to);
+      setReview(null);
+      setSelected('');
+      setNotice(label('Transfer saved.', 'تم حفظ النقل.'));
+    } catch (error) {
+      setReview(null);
+      setNotice(error instanceof Error ? error.message : label('Transfer failed.', 'تعذر النقل.'));
+    }
+  }
+  return <section className="flex-1 overflow-y-auto p-4" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div className="mx-auto max-w-4xl space-y-4">
+      <button type="button" onClick={onBack} className="trackora-btn-tonal min-h-12 rounded-full px-4">{label('Back', 'رجوع')}</button>
+      <h1 className="text-2xl font-bold">{label('Locations', 'المواقع')}</h1>
+      <label className="block">{label('Search locations or equipment', 'ابحث عن موقع أو جهاز')}
+        <input className="trackora-field mt-2 block min-h-12 w-full rounded-xl px-3" value={query} onChange={event => setQuery(event.target.value)} />
+      </label>
+      <p role="status">{notice}</p>
+      {active && <section className="trackora-card space-y-3 rounded-3xl p-4" aria-label={label('Transfer equipment', 'نقل الأجهزة')}>
+        <h2 className="font-semibold">{active.tag} · {active.manufacturer} {active.model}</h2>
+        <p>{label('Current location', 'الموقع الحالي')} · {active.location || unassigned}</p>
+        <div className="grid gap-2 md:grid-cols-3">
+          {([[label('Branch', 'الفرع'), branch, setBranch], [label('Floor', 'الطابق'), floor, setFloor], [label('Room', 'الغرفة'), room, setRoom]] as const).map(([name, value, update]) => <label key={name}>{name}<input className="trackora-field mt-1 block min-h-12 w-full rounded-xl px-3" maxLength={64} value={value} onChange={event => { update(event.target.value); setReview(null); }} /></label>)}
+        </div>
+        {!review && <button type="button" className="trackora-btn-primary min-h-12 rounded-full px-4 disabled:opacity-50" disabled={!valid || target === active.location} onClick={() => setReview({ id: active.id, from: active.location || '', to: target })}>{label('Review transfer', 'مراجعة النقل')}</button>}
+        {review && <div className="space-y-2 border-t pt-3">
+          <p>{label('From', 'من')} · {review.from || unassigned}</p><p>{label('To', 'إلى')} · {review.to}</p>
+          <button type="button" className="trackora-btn-primary min-h-12 rounded-full px-4" onClick={confirmMove}>{label('Confirm transfer', 'تأكيد النقل')}</button>
+        </div>}
+        <button type="button" className="min-h-12 px-4" onClick={() => { setSelected(''); setReview(null); }}>{label('Cancel', 'إلغاء')}</button>
+      </section>}
+      {!groups.length && <p>{label('Add an asset to start organizing equipment by location.', 'أضف جهازاً للبدء بتنظيم الأجهزة حسب الموقع.')}</p>}
+      {groups.map(([location, assets]) => {
+        const matches = assets.filter(asset => [location, asset.tag, asset.serialNumber, asset.model, asset.manufacturer].some(value => (value || '').toLowerCase().includes(search)));
+        if (!matches.length) return null;
+        return <details className="trackora-card rounded-2xl p-4" key={location} open={Boolean(search) || undefined}>
+          <summary className="cursor-pointer font-semibold">{location || unassigned} · {matches.length}</summary>
+          <ul className="mt-3 space-y-2">{matches.map(asset => <li key={asset.id} className="flex items-center justify-between gap-3 border-t py-2">
+            <span>{asset.tag} · {asset.manufacturer} {asset.model}</span>
+            <button type="button" className="trackora-btn-tonal min-h-12 shrink-0 rounded-full px-4" disabled={choosing} onClick={() => { setSelected(asset.id); setBranch(''); setFloor(''); setRoom(''); setNotice(''); }}>{label('Transfer', 'نقل')}</button>
+          </li>)}</ul>
+        </details>;
+      })}
+    </div>
+  </section>;
+}
+
 interface MoreViewProps {
+  onMoveLocation: (id: string, expectedLocation: string, destination: string) => void;
   inventory:ITAsset[];
   onImportAssets:(rows:Partial<ITAsset>[])=>void;
   onTemplate:()=>Promise<boolean>;
@@ -137,12 +219,12 @@ export const MoreView: React.FC<MoreViewProps> = ({
   onAddLicense,
   onOpenMonetization,
   onOpenDriveModal,
-  onExportData, inventory, onImportAssets, onTemplate,
+  onExportData, inventory, onImportAssets, onTemplate, onMoveLocation,
   onResetData,
   onUpdateAsset,
 }) => {
   const { t, language, setLanguage, isRtl } = useLanguage();
-  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people'>('menu');
+  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations'>('menu');
   const [languagesOpen, setLanguagesOpen] = useState(false);
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const [currencySearch, setCurrencySearch] = useState('');
@@ -174,6 +256,8 @@ export const MoreView: React.FC<MoreViewProps> = ({
         c.symbol.includes(q)
     );
   }, [currencySearch]);
+
+  if (subView === 'locations') return <LocationsPanel key={authUser?.uid || 'local'} inventory={inventory} onMove={onMoveLocation} onBack={() => setSubView('menu')} isRtl={isRtl} />;
 
   if (subView === 'licenses') {
     return (
@@ -409,6 +493,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                 </div>}
               </div>
             </details>
+            <button type="button" onClick={() => setSubView('locations')} className="min-h-12 w-full px-4 text-start font-semibold text-[var(--m3-primary)]">{isRtl ? 'المواقع ونقل الأجهزة' : 'Locations & equipment transfers'}</button>
             {!isNativeAndroid() && (
               <button
                 type="button"
@@ -701,7 +786,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </section>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.8.1
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.0
         </p>
 
         {/* Currency Change Confirmation Modal */}
