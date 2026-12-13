@@ -562,8 +562,10 @@ export function migrateOfflineRecordsForAccount(
   licenses: SoftwareLicense[],
   deviceId: string,
   storage: StorageLike | null = getDefaultStorage(),
-  now = Date.now()
+  now = Date.now(),
+  pending = loadOutbox(storage, uid)
 ): {
+  queueSaved: boolean;
   migratedAssets: ITAsset[];
   migratedLicenses: SoftwareLicense[];
   newlyQueuedCount: number;
@@ -595,48 +597,35 @@ export function migrateOfflineRecordsForAccount(
   }
   const migratedLicenses = Array.from(licenseMap.values());
 
+  const queue = [...pending];
+  const queued = new Set(queue.map(op => op.opKey));
   let newlyQueuedCount = 0;
+  const stage = (entityType: SyncEntityType, payload: ITAsset | SoftwareLicense) => {
+    const opKey = entityType + ':' + payload.id;
+    if (alreadyMigrated.has(opKey)) return;
+    alreadyMigrated.add(opKey);
+    // Preserve newer edits and tombstones already present in the account queue.
+    if (queued.has(opKey)) return;
+    queue.push({
+      opKey, entityType, entityId: payload.id, payload,
+      action: payload.deleted ? 'delete' : 'upsert',
+      baseVersion: 0, queuedAt: now, retryCount: 0,
+    });
+    queued.add(opKey);
+    newlyQueuedCount++;
+  };
+  migratedAssets.forEach(asset => stage('asset', asset));
+  migratedLicenses.forEach(license => stage('license', license));
 
-  for (const asset of migratedAssets) {
-    const opKey = `asset:${asset.id}`;
-    if (!alreadyMigrated.has(opKey)) {
-      enqueuePendingOp(
-        'asset',
-        asset.id,
-        asset.deleted ? 'delete' : 'upsert',
-        asset,
-        0,
-        storage,
-        now,
-        uid
-      );
-      alreadyMigrated.add(opKey);
-      newlyQueuedCount += 1;
-    }
+  // A failed batch must leave the original guest workspace available for retry.
+  if (queue.length && !saveOutbox(queue, storage, uid)) {
+    return { queueSaved: false, migratedAssets: [], migratedLicenses: [], newlyQueuedCount: 0 };
   }
-
-  for (const license of migratedLicenses) {
-    const opKey = `license:${license.id}`;
-    if (!alreadyMigrated.has(opKey)) {
-      enqueuePendingOp(
-        'license',
-        license.id,
-        license.deleted ? 'delete' : 'upsert',
-        license,
-        0,
-        storage,
-        now,
-        uid
-      );
-      alreadyMigrated.add(opKey);
-      newlyQueuedCount += 1;
-    }
-  }
-
   ledger[uid] = Array.from(alreadyMigrated);
   saveMigrationLedger(ledger, storage);
 
   return {
+    queueSaved: true,
     migratedAssets,
     migratedLicenses,
     newlyQueuedCount,
@@ -765,7 +754,7 @@ export function activateAccountWorkspace(
       queuedKeys.add(op.opKey);
     }
   }
-  saveOutbox(acctOutbox, storage, uid);
+
 
   // Also ensure any legacy assets/licenses not yet migrated on first v1.5.6 upgrade are included
   const existingIds = new Set(existingAcct.assets.map((a) => a.id));
@@ -793,8 +782,12 @@ export function activateAccountWorkspace(
     unownedLicensesToMigrate,
     deviceId,
     storage,
-    now
+    now,
+    acctOutbox
   );
+  if (!migration.queueSaved) {
+    return { ...existingAcct, newlyMigratedCount: 0, saveSuccess: false };
+  }
 
   // Merge Account `uid` existing records with newly migrated unowned local records (account cached records take precedence if ID collides)
   const assetMap = new Map<string, ITAsset>();

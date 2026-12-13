@@ -16,6 +16,7 @@ import {
   computeRetryBackoffMs,
   enqueuePendingOp,
   getLastStorageError,
+  getOutboxStorageKey,
   getNextRetryDelayMs,
   getOrCreateDeviceId,
   incrementPendingRetry,
@@ -758,4 +759,28 @@ describe('in-flight sync acknowledgements', () => {
       expect(loadOutbox(storage,'a')).toHaveLength(0);
     });
   }
+});
+
+it('retains guest data until the account queue can be persisted and retries once', () => {
+  const storage = createMemoryStorage();
+  const uid = 'migration-test';
+  saveLocalUnownedWorkspace([makeAsset({ownerUid: undefined})], [makeLicense({ownerUid: undefined})], storage);
+  const blocked = {
+    ...storage,
+    setItem(key: string, value: string) {
+      if (key === getOutboxStorageKey(uid)) throw new Error('Storage full');
+      storage.setItem(key, value);
+    },
+  };
+  const failed = activateAccountWorkspace(uid, 'phone', blocked);
+  expect(failed.saveSuccess).toBe(false);
+  expect(failed.newlyMigratedCount).toBe(0);
+  const guest = loadLocalUnownedWorkspace('phone', storage);
+  expect(guest.assets).toHaveLength(1);
+  expect(guest.licenses).toHaveLength(1);
+  const retry = activateAccountWorkspace(uid, 'phone', storage);
+  expect(retry.newlyMigratedCount).toBe(2);
+  expect(activateAccountWorkspace(uid, 'phone', storage).outbox).toHaveLength(2);
+  expect(activateAccountWorkspace('other', 'phone', storage).outbox).toHaveLength(0);
+  clearLastStorageError();
 });
