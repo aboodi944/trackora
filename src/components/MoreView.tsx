@@ -101,7 +101,10 @@ async function readInventory(file:File):Promise<string[][]>{
   return data;
 }
 
-function LocationsPanel({ inventory, onMove, onBack, isRtl }: {
+type TransferEntry = { tag: string; from: string; to: string; at: string };
+
+function LocationsPanel({ inventory, onMove, onBack, isRtl, accountId }: {
+  accountId: string | null;
   inventory: ITAsset[];
   onMove: (id: string, expectedLocation: string, destination: string) => void;
   onBack: () => void;
@@ -113,6 +116,13 @@ function LocationsPanel({ inventory, onMove, onBack, isRtl }: {
   const [floor, setFloor] = useState('');
   const [room, setRoom] = useState('');
   const [notice, setNotice] = useState('');
+  const historyKey = 'trackora.location-transfers.v1.' + (accountId ? 'account.' + accountId : 'guest');
+  const [history, setHistory] = useState<TransferEntry[]>(() => {
+    try {
+      const value = JSON.parse(localStorage.getItem(historyKey) || '[]');
+      return Array.isArray(value) ? value.filter(entry => entry && ['tag', 'from', 'to', 'at'].every(key => typeof entry[key] === 'string')) : [];
+    } catch { return []; }
+  });
   const [query, setQuery] = useState('');
   const [review, setReview] = useState<{ id: string; from: string; to: string } | null>(null);
   const groups = useMemo(() => {
@@ -139,7 +149,15 @@ function LocationsPanel({ inventory, onMove, onBack, isRtl }: {
       onMove(review.id, review.from, review.to);
       setReview(null);
       setSelected('');
-      setNotice(label('Transfer saved.', 'تم حفظ النقل.'));
+      const entry: TransferEntry = { tag: active?.tag || review.id, from: review.from, to: review.to, at: new Date().toISOString() };
+      const next = [entry, ...history];
+      setHistory(next);
+      try {
+        localStorage.setItem(historyKey, JSON.stringify(next));
+        setNotice(label('Transfer saved.', 'تم حفظ النقل.'));
+      } catch {
+        setNotice(label('Transfer saved. This device could not save its history entry.', 'تم حفظ النقل، وتعذر حفظه في سجل هذا الجهاز.'));
+      }
     } catch (error) {
       setReview(null);
       setNotice(error instanceof Error ? error.message : label('Transfer failed.', 'تعذر النقل.'));
@@ -166,6 +184,13 @@ function LocationsPanel({ inventory, onMove, onBack, isRtl }: {
         </div>}
         <button type="button" className="min-h-12 px-4" onClick={() => { setSelected(''); setReview(null); }}>{label('Cancel', 'إلغاء')}</button>
       </section>}
+      <details className="trackora-card rounded-2xl p-4">
+        <summary className="cursor-pointer font-semibold">{label('Transfer history on this device', 'سجل النقل على هذا الجهاز')} · {history.length}</summary>
+        {history.length ? <ol className="mt-2 space-y-2">{history.map((entry, index) => <li key={entry.at + ':' + index} className="border-t py-2 text-sm">
+          <p className="font-semibold">{entry.tag} · <time dateTime={entry.at}>{new Date(entry.at).toLocaleString(isRtl ? 'ar' : 'en')}</time></p>
+          <p>{label('From', 'من')} · {entry.from || unassigned}</p><p>{label('To', 'إلى')} · {entry.to}</p>
+        </li>)}</ol> : <p className="mt-2">{label('No transfers recorded here yet.', 'لم تُسجل أي عمليات نقل هنا بعد.')}</p>}
+      </details>
       {!groups.length && <p>{label('Add an asset to start organizing equipment by location.', 'أضف جهازاً للبدء بتنظيم الأجهزة حسب الموقع.')}</p>}
       {groups.map(([location, assets]) => {
         const matches = assets.filter(asset => [location, asset.tag, asset.serialNumber, asset.model, asset.manufacturer].some(value => (value || '').toLowerCase().includes(search)));
@@ -178,6 +203,54 @@ function LocationsPanel({ inventory, onMove, onBack, isRtl }: {
           </li>)}</ul>
         </details>;
       })}
+    </div>
+  </section>;
+}
+
+type DueItem = { id: string; name: string; date: string; kind: 'warranty' | 'license'; days: number };
+
+function getDateReminders(assets: ITAsset[], licenses: SoftwareLicense[], today: Date): DueItem[] {
+  const day = 86_400_000;
+  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const candidates = [
+    ...assets.filter(asset => !asset.deleted && asset.status !== 'retired').map(asset => ({ id: asset.id, name: [asset.tag, asset.manufacturer, asset.model].filter(Boolean).join(' · '), date: asset.warrantyExpires, kind: 'warranty' as const })),
+    ...licenses.filter(license => !license.deleted).map(license => ({ id: license.id, name: license.name, date: license.renewalDate, kind: 'license' as const })),
+  ];
+  const reminders: DueItem[] = [];
+  for (const item of candidates) {
+    if (!item.date || !/^\d{4}-\d{2}-\d{2}$/.test(item.date)) continue;
+    const timestamp = Date.parse(item.date + 'T00:00:00Z');
+    if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== item.date) continue;
+    reminders.push({ ...item, days: (timestamp - start) / day });
+  }
+  return reminders.sort((a, b) => a.days - b.days || a.name.localeCompare(b.name));
+}
+
+function RemindersPanel({ inventory, licenses, onBack, isRtl }: {
+  inventory: ITAsset[];
+  licenses: SoftwareLicense[];
+  onBack: () => void;
+  isRtl: boolean;
+}) {
+  const [windowDays, setWindowDays] = useState(30);
+  const [overdue, setOverdue] = useState(false);
+  const label = (english: string, arabic: string) => isRtl ? arabic : english;
+  const all = getDateReminders(inventory, licenses, new Date());
+  const visible = all.filter(item => overdue ? item.days < 0 : item.days >= 0 && item.days <= windowDays);
+  return <section className="flex-1 overflow-y-auto p-4" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div className="mx-auto max-w-4xl space-y-4">
+      <button type="button" onClick={onBack} className="trackora-btn-tonal min-h-12 rounded-full px-4">{label('Back', 'رجوع')}</button>
+      <h1 className="text-2xl font-bold">{label('Reminders', 'التذكيرات')}</h1>
+      <p>{label('Asset warranties and software license renewals.', 'ضمانات الأصول وتجديد تراخيص البرامج.')}</p>
+      <div className="flex flex-wrap gap-2">
+        {[7, 30, 90].map(days => <button type="button" key={days} aria-pressed={!overdue && windowDays === days} className="trackora-option-btn min-h-12 rounded-full px-4" onClick={() => { setWindowDays(days); setOverdue(false); }}>{days} {label('days', 'أيام')}</button>)}
+        <button type="button" aria-pressed={overdue} className="trackora-option-btn min-h-12 rounded-full px-4" onClick={() => setOverdue(true)}>{label('Past due', 'تجاوز الموعد')}</button>
+      </div>
+      {!visible.length && <p role="status">{label('No items in this date range.', 'لا توجد عناصر في هذه الفترة.')}</p>}
+      <ul className="space-y-2">{visible.map(item => <li key={item.kind + ':' + item.id} className="trackora-card flex flex-wrap items-center justify-between gap-2 rounded-2xl p-4">
+        <div><p className="font-semibold">{item.name}</p><p className="text-sm">{item.kind === 'warranty' ? label('Warranty expiry', 'انتهاء الضمان') : label('License renewal', 'تجديد الترخيص')}</p></div>
+        <div className="text-end"><time dateTime={item.date} dir="ltr">{item.date}</time><p className="text-sm">{item.days === 0 ? label('Today', 'اليوم') : item.days < 0 ? label(Math.abs(item.days) + ' days past due', 'تجاوز الموعد بـ ' + Math.abs(item.days) + ' أيام') : label('Due in ' + item.days + ' days', 'متبقٍ ' + item.days + ' أيام')}</p></div>
+      </li>)}</ul>
     </div>
   </section>;
 }
@@ -224,7 +297,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
   onUpdateAsset,
 }) => {
   const { t, language, setLanguage, isRtl } = useLanguage();
-  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations'>('menu');
+  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations' | 'reminders'>('menu');
   const [languagesOpen, setLanguagesOpen] = useState(false);
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const [currencySearch, setCurrencySearch] = useState('');
@@ -257,7 +330,8 @@ export const MoreView: React.FC<MoreViewProps> = ({
     );
   }, [currencySearch]);
 
-  if (subView === 'locations') return <LocationsPanel key={authUser?.uid || 'local'} inventory={inventory} onMove={onMoveLocation} onBack={() => setSubView('menu')} isRtl={isRtl} />;
+  if (subView === 'reminders') return <RemindersPanel inventory={inventory} licenses={licenses} onBack={() => setSubView('menu')} isRtl={isRtl} />;
+  if (subView === 'locations') return <LocationsPanel key={authUser?.uid ? 'account.' + authUser.uid : 'guest'} accountId={authUser?.uid || null} inventory={inventory} onMove={onMoveLocation} onBack={() => setSubView('menu')} isRtl={isRtl} />;
 
   if (subView === 'licenses') {
     return (
@@ -494,6 +568,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
               </div>
             </details>
             <button type="button" onClick={() => setSubView('locations')} className="min-h-12 w-full px-4 text-start font-semibold text-[var(--m3-primary)]">{isRtl ? 'المواقع ونقل الأجهزة' : 'Locations & equipment transfers'}</button>
+            <button type="button" onClick={() => setSubView('reminders')} className="min-h-12 w-full px-4 text-start font-semibold text-[var(--m3-primary)]">{isRtl ? 'التذكيرات' : 'Reminders'}</button>
             {!isNativeAndroid() && (
               <button
                 type="button"
@@ -786,7 +861,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </section>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.0
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.1
         </p>
 
         {/* Currency Change Confirmation Modal */}
