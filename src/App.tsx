@@ -1111,6 +1111,24 @@ function MainAppContent() {
     assetsRef.current=next;setAssets(next);setPendingCount(pending.length);
     if(uid && authUser?.emailVerified && isOnline)void runOutboxFlush(uid,true);
   };
+  const handleCommitPeopleHandover = (requested: ITAsset[]) => {
+    if (!requested.length) return;
+    const ids = new Set<string>();
+    const now = Date.now();
+    const updates = new Map<string, { updated: ITAsset; baseVersion: number }>();
+    for (const next of requested) {
+      const current = assetsRef.current.find(asset => asset.id === next.id);
+      const baseVersion = current?.version || 1;
+      if (!current || current.deleted || current.status !== 'available' || current.assignedUser || current.assignedEmail || next.version !== baseVersion + 1 || ids.has(next.id)) {
+        throw new Error(isRtl ? 'تغيرت حالة أحد الأجهزة. راجع الاختيار مجدداً.' : 'A device changed or is no longer available. Review the selection and retry.');
+      }
+      ids.add(next.id);
+      const updated = normalizeAssetForSync({ ...next, updatedAt: now, updatedByDevice: deviceId }, deviceId, now);
+      updates.set(next.id, { updated, baseVersion });
+    }
+    commitInventory(assetsRef.current.map(asset => updates.get(asset.id)?.updated || asset), [...updates.values()]);
+  };
+
   const importAssets = (rows:Partial<ITAsset>[]) => {
     const used=new Set(assetsRef.current.filter(a=>!a.deleted).flatMap(a=>[a.tag,a.serialNumber]).map(v=>v.trim().toUpperCase()).filter(Boolean));
     const fresh=rows.map(row=>{
@@ -1466,6 +1484,7 @@ function MainAppContent() {
               onExportData={()=>handleExportData()} inventory={visibleAssets} onMoveLocation={handleMoveLocation} onImportAssets={importAssets} onTemplate={()=>handleExportData(true)}
               onResetData={handleResetData}
               onUpdateAsset={handleUpdateAssetFromPeople}
+              onCommitHandover={handleCommitPeopleHandover}
             />
           )}
         </main>
@@ -1568,4 +1587,3 @@ export default function App() {
   );
 }
 
-// Equipment handovers are validated and queued together.
