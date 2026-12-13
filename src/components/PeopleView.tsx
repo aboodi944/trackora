@@ -20,7 +20,21 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { triggerNativeHaptic } from '../utils/nativeAndroid';
 import { CustodyDocumentModal } from './CustodyDocumentModal';
 
+type EquipmentKit = { id: string; name: string; categories: string[] };
+
+function selectEquipmentForKit(kit: EquipmentKit, available: ITAsset[]) {
+  const chosen: string[] = [];
+  const unavailable: string[] = [];
+  for (const category of kit.categories) {
+    const asset = available.find(item => item.category.toLowerCase() === category.toLowerCase() && !chosen.includes(item.id));
+    if (asset) chosen.push(asset.id);
+    else unavailable.push(category);
+  }
+  return { chosen, unavailable };
+}
+
 interface PeopleViewProps {
+  onCommitHandover: (assets: ITAsset[]) => void;
   assets: ITAsset[];
   onUpdateAsset: (updated: ITAsset) => void;
   authUserUid: string | null;
@@ -39,9 +53,22 @@ const DEPARTMENT_CHOICES: Department[] = [
 export const PeopleView: React.FC<PeopleViewProps> = ({
   assets,
   onUpdateAsset,
+  onCommitHandover,
   authUserUid,
 }) => {
   const { t, isRtl } = useLanguage();
+  const label = (english: string, arabic: string) => isRtl ? arabic : english;
+  const kitKey = 'trackora.equipment-kits.v1.' + (authUserUid ? 'account.' + authUserUid : 'guest');
+  const [kits, setKits] = useState<EquipmentKit[]>(() => {
+    try {
+      const value = JSON.parse(localStorage.getItem(kitKey) || '[]');
+      return Array.isArray(value) ? value.filter(item => item && typeof item.name === 'string' && typeof item.id === 'string' && Array.isArray(item.categories) && item.categories.every((category: unknown) => typeof category === 'string')) : [];
+    } catch { return []; }
+  });
+  const [kitName, setKitName] = useState('');
+  const [kitMessage, setKitMessage] = useState('');
+  const [handoverError, setHandoverError] = useState('');
+  const [activeKit, setActiveKit] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedEmployeeEmail, setSelectedEmployeeEmail] = useState<string | null>(null);
@@ -172,8 +199,37 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
   }, [employees, selectedEmployeeEmail]);
 
   const availableAssets = useMemo(() => {
-    return assets.filter((a) => !a.deleted && (a.status === 'available' || !a.assignedUser));
+    return assets.filter((a) => !a.deleted && a.status === 'available' && !a.assignedUser && !a.assignedEmail);
   }, [assets]);
+
+  const saveSelectionAsKit = () => {
+    const name = kitName.trim();
+    const selected = selectedAssetIds.map(id => availableAssets.find(asset => asset.id === id));
+    if (!name || !selected.length || selected.some(asset => !asset)) return;
+    if (kits.some(kit => kit.name.toLowerCase() === name.toLowerCase())) {
+      setKitMessage(label('A kit with this name already exists.', 'توجد مجموعة بهذا الاسم.'));
+      return;
+    }
+    const next = [...kits, { id: crypto.randomUUID(), name, categories: selected.map(asset => asset!.category) }];
+    try {
+      localStorage.setItem(kitKey, JSON.stringify(next));
+      setKits(next);
+      setKitName('');
+      setKitMessage(label('Kit saved on this device.', 'تم حفظ المجموعة على هذا الجهاز.'));
+    } catch { setKitMessage(label('Could not save this kit.', 'تعذر حفظ المجموعة.')); }
+  };
+  const applyEquipmentKit = (kit: EquipmentKit) => {
+    const { chosen, unavailable } = selectEquipmentForKit(kit, availableAssets);
+    setHandoverError('');
+    setActiveKit(true);
+    if (unavailable.length) {
+      setKitMessage(label('Kit unavailable. Missing categories: ', 'المجموعة غير متاحة. الفئات الناقصة: ') + unavailable.join(', '));
+      setSelectedAssetIds([]);
+      return;
+    }
+    setSelectedAssetIds(chosen);
+    setKitMessage(label('Review the devices selected for this kit before signing.', 'راجع الأجهزة المحددة للمجموعة قبل التوقيع.'));
+  };
 
   const handleCreateEmployee = (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,9 +265,17 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
     const canvas = signatureCanvasRef.current;
     const sig = signatureDataUrl || (canvas ? canvas.toDataURL('image/png') : '');
 
-    for (const assetId of selectedAssetIds) {
-      const asset = assets.find((a) => a.id === assetId);
-      if (!asset) continue;
+    const expected = selectedAssetIds.map(id => availableAssets.find(asset => asset.id === id));
+    if (expected.some(asset => !asset)) {
+      setHandoverError(label('A selected device is unavailable. Review the selection.', 'أحد الأجهزة المحددة غير متاح. راجع الاختيار.'));
+      return;
+    }
+    if (activeKit && !signatureDataUrl) {
+      setHandoverError(label('Sign the handover before assigning this kit.', 'وقّع التسليم قبل تعيين هذه المجموعة.'));
+      return;
+    }
+    const updates: ITAsset[] = [];
+    for (const asset of expected as ITAsset[]) {
 
       const newRecord: CustodyRecord = {
         id: 'cust_' + Math.random().toString(36).substring(2, 9),
@@ -234,9 +298,13 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
         version: (asset.version || 1) + 1,
         updatedAt: Date.now(),
       };
-      onUpdateAsset(updatedAsset);
+      updates.push(updatedAsset);
     }
-
+    try { onCommitHandover(updates); }
+    catch (error) {
+      setHandoverError(error instanceof Error ? error.message : label('Handover failed.', 'تعذر التسليم.'));
+      return;
+    }
     setIsHandoverOpen(false);
     setSelectedAssetIds([]);
     setHandoverNotes('');
@@ -422,6 +490,11 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
                   type="button"
                   onClick={() => {
                     void triggerNativeHaptic('tap');
+                    setSelectedAssetIds([]);
+                    setHandoverError('');
+                    setKitMessage('');
+                    setActiveKit(false);
+                    setSignatureDataUrl('');
                     setIsHandoverOpen(true);
                   }}
                   className="min-h-[44px] px-4 rounded-full trackora-btn-primary text-xs font-semibold flex items-center gap-1.5"
@@ -604,6 +677,15 @@ export const PeopleView: React.FC<PeopleViewProps> = ({
 
             <div className="space-y-3 overflow-y-auto flex-1 text-xs">
               <div>
+                <details className="trackora-card mb-3 rounded-2xl p-3">
+                  <summary className="cursor-pointer font-semibold">{label('Equipment kits', 'مجموعات الأجهزة')}</summary>
+                  <p className="my-2 text-xs">{label('Kits reuse the categories in your current selection and are stored on this device.', 'تستخدم المجموعات فئات الأجهزة المحددة وتُحفظ على هذا الجهاز.')}</p>
+                  <div className="space-y-2">{kits.map(kit => <button key={kit.id} type="button" className="trackora-btn-tonal block min-h-12 w-full rounded-xl px-3 text-start" onClick={() => applyEquipmentKit(kit)}>{kit.name} · {kit.categories.join(' + ')}</button>)}</div>
+                  <label className="mt-3 block">{label('New kit name', 'اسم المجموعة الجديدة')}<input className="trackora-field mt-1 block min-h-12 w-full rounded-xl px-3" maxLength={80} value={kitName} onChange={event => setKitName(event.target.value)} /></label>
+                  <button type="button" className="trackora-btn-tonal mt-2 min-h-12 rounded-full px-4 disabled:opacity-50" disabled={!kitName.trim() || !selectedAssetIds.length} onClick={saveSelectionAsKit}>{label('Save selected devices as kit', 'حفظ الأجهزة المحددة كمجموعة')}</button>
+                </details>
+                <p role="status">{kitMessage}</p>
+                {handoverError && <p role="alert" className="mb-2 text-[var(--m3-error)]">{handoverError}</p>}
                 <label className="block font-semibold mb-1.5">{t('selectAssetsToAssign')} ({availableAssets.length} available)</label>
                 <div className="max-h-48 overflow-y-auto space-y-1.5 border border-[var(--m3-outline-variant)] rounded-2xl p-2 bg-[var(--m3-surface)]">
                   {availableAssets.map((asset) => {
