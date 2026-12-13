@@ -153,10 +153,11 @@ export const CustodyDocumentModal: React.FC<CustodyDocumentModalProps> = ({
     if (isNativeAndroid()) {
       setIsProcessing(true);
       try {
-        await LabelPrint.printHtml({
+        const result = await LabelPrint.printHtml({
           html: htmlContent,
           jobName: `Trackora-Custody-${employeeName.replace(/\s+/g, '-')}`,
         });
+        if (!result.started) throw new Error(t('printFailed'));
         setFeedback({ type: 'status', text: t('printStarted') });
       } catch (err: unknown) {
         setFeedback({
@@ -176,7 +177,7 @@ export const CustodyDocumentModal: React.FC<CustodyDocumentModalProps> = ({
     }
   };
 
-  const handleSaveOrSharePdf = async () => {
+  const handleDownloadHtml = async () => {
     void triggerNativeHaptic('tap');
     setFeedback(null);
     setIsProcessing(true);
@@ -231,11 +232,11 @@ export const CustodyDocumentModal: React.FC<CustodyDocumentModalProps> = ({
             <button
               type="button"
               disabled={isProcessing}
-              onClick={handleSaveOrSharePdf}
+              onClick={handleDownloadHtml}
               className="min-h-[40px] px-3.5 rounded-full trackora-btn-surface text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
             >
               <Download className="w-4 h-4" aria-hidden="true" />
-              <span>{isRtl ? 'حفظ PDF' : 'Save PDF'}</span>
+              <span>{isRtl ? 'تنزيل HTML' : 'Download HTML'}</span>
             </button>
             <button
               type="button"
