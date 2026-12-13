@@ -523,8 +523,8 @@ describe('Trackora syncEngine', () => {
     expect(topBarTsx.includes('void onGoogleSignIn()')).toBe(true);
     expect(topBarTsx.includes('onCancelSignIn')).toBe(true);
     expect(topBarTsx.includes('showPersistentAuthErrorBar')).toBe(true);
-    expect(buildGradle.includes('versionCode 24')).toBe(true);
-    expect(buildGradle.includes('versionName "1.8.0"')).toBe(true);
+    expect(buildGradle.includes('versionCode 25')).toBe(true);
+    expect(buildGradle.includes('versionName "1.8.1"')).toBe(true);
   });
 
   it('filters warranty expired and expiring in 30 days accurately', () => {
@@ -719,6 +719,16 @@ describe('Trackora syncEngine', () => {
     expect(printModalTsx.includes('LabelPrint.printHtml(')).toBe(true);
     expect(printModalTsx.includes("setPrintMessage({ type: 'status'")).toBe(true);
     expect(printModalTsx.includes("setPrintMessage({\n          type: 'error'")).toBe(true);
+  });
+
+  it('verifies CustodyDocumentModal uses LabelPrint for native Android printing and BackupFile for PDF fallback', () => {
+    const custodyModalTsx = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/CustodyDocumentModal.tsx'),
+      'utf8'
+    );
+    expect(custodyModalTsx.includes('LabelPrint.printHtml(')).toBe(true);
+    expect(custodyModalTsx.includes('BackupFile.save(')).toBe(true);
+    expect(custodyModalTsx.includes('isNativeAndroid()')).toBe(true);
   });
 });
 
