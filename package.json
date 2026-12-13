@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "prebuild": "node scripts/icons.mjs",
-    "dev": "tsx server.ts",
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "dev:labels": "tsx server.ts",
     "build": "vite build",
     "start": "node server.ts",
     "cap:sync": "npm run build && npx cap sync android",

@@ -1,4 +1,5 @@
 import express from 'express';
+import { createServer } from 'node:http';
 import cors from 'cors';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
@@ -15,6 +16,7 @@ const auth = getAuth(adminApp);
 
 async function startServer() {
   const app = express();
+  const httpServer = createServer(app);
 
   const allowedOrigins = [
     'https://ais-dev-i2tcl7dxhiu7um3rf3nqsc-93346054313.europe-west2.run.app',
@@ -181,11 +183,11 @@ async function startServer() {
     app.use(express.static('dist'));
     app.get('*', (_req,res) => res.sendFile('index.html', {root: 'dist'}));
   } else {
-    const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
+    const vite = await createViteServer({ server: { middlewareMode: true, hmr: { server: httpServer } }, appType: 'spa' });
     app.use(vite.middlewares);
   }
   const port = Number(process.env.PORT || 3000);
-  app.listen(port, '0.0.0.0', () => {
+  httpServer.listen(port, '0.0.0.0', () => {
     console.log(`Full-stack server running on port ${port}`);
   });
 }
