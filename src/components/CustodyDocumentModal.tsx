@@ -25,6 +25,10 @@ interface CustodyDocumentModalProps {
   custodyRecord?: CustodyRecord | null;
 }
 
+function escapePrintText(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 function buildCustodyPrintableHtml(
   employeeName: string,
   employeeEmail: string,
@@ -35,15 +39,16 @@ function buildCustodyPrintableHtml(
 ): string {
   const date = custodyRecord?.assignedDate || new Date().toISOString().slice(0, 10);
   const condition = custodyRecord?.conditionAtHandover || 'Excellent';
-  const signature = custodyRecord?.signatureDataUrl;
+  const imageData = custodyRecord?.signatureDataUrl || '';
+  const signature = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(imageData) ? imageData : '';
   const notes = custodyRecord?.notes;
 
   const assetsRows = assets.map(a => `
     <tr>
-      <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-weight: bold; color: #0B57D0;">${a.tag}</td>
-      <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${a.manufacturer} ${a.model}</td>
-      <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-family: monospace;">${a.serialNumber || 'N/A'}</td>
-      <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${a.location || 'N/A'}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-weight: bold; color: #0B57D0;">${escapePrintText(a.tag)}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${escapePrintText(a.manufacturer)} ${escapePrintText(a.model)}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; font-family: monospace;">${escapePrintText(a.serialNumber || 'N/A')}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">${escapePrintText(a.location || 'N/A')}</td>
     </tr>
   `).join('');
 
@@ -51,7 +56,7 @@ function buildCustodyPrintableHtml(
 <html lang="${isRtl ? 'ar' : 'en'}" dir="${isRtl ? 'rtl' : 'ltr'}">
 <head>
   <meta charset="utf-8">
-  <title>Trackora Custody Transfer - ${employeeName}</title>
+  <title>Trackora Custody Transfer - ${escapePrintText(employeeName)}</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 24px; color: #111827; background: #ffffff; }
     .header { text-align: center; border-bottom: 2px solid #0B57D0; padding-bottom: 16px; margin-bottom: 24px; }
@@ -77,19 +82,19 @@ function buildCustodyPrintableHtml(
   <div class="grid">
     <div class="field">
       <label>Assignee Name</label>
-      <span>${employeeName || 'N/A'}</span>
+      <span>${escapePrintText(employeeName || 'N/A')}</span>
     </div>
     <div class="field">
       <label>Corporate Email</label>
-      <span style="font-family: monospace;">${employeeEmail || 'N/A'}</span>
+      <span style="font-family: monospace;">${escapePrintText(employeeEmail || 'N/A')}</span>
     </div>
     <div class="field">
       <label>Department</label>
-      <span>${department || 'N/A'}</span>
+      <span>${escapePrintText(department || 'N/A')}</span>
     </div>
     <div class="field">
       <label>Condition at Handover</label>
-      <span>${condition}</span>
+      <span>${escapePrintText(condition)}</span>
     </div>
   </div>
 
@@ -108,7 +113,7 @@ function buildCustodyPrintableHtml(
     </tbody>
   </table>
 
-  ${notes ? `<div style="margin-bottom: 24px; font-size: 11px;"><strong>Notes:</strong> ${notes}</div>` : ''}
+  ${notes ? `<div style="margin-bottom: 24px; font-size: 11px;"><strong>Notes:</strong> ${escapePrintText(notes)}</div>` : ''}
 
   <div class="notice">
     By signing on this Android device or custody document, the recipient acknowledges receipt of the corporate IT equipment listed above in the condition stated and agrees to return upon separation or request.
@@ -117,7 +122,7 @@ function buildCustodyPrintableHtml(
   <div class="footer">
     <div>
       <span style="font-size: 10px; color: #64748b; display: block;">Handover Date</span>
-      <span style="font-size: 12px; font-family: monospace; font-weight: bold;">${date}</span>
+      <span style="font-size: 12px; font-family: monospace; font-weight: bold;">${escapePrintText(date)}</span>
     </div>
     <div style="text-align: right;">
       <span style="font-size: 10px; color: #64748b; display: block;">Employee Signature</span>
