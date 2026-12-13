@@ -17,6 +17,10 @@ import {
   X,
   AlertCircle,
   Users,
+  MapPin,
+  Package,
+  Bell,
+  Upload,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { PricingTier, SoftwareLicense, SyncStatusInfo, ITAsset } from '../types/asset';
@@ -370,6 +374,40 @@ function ConsumablesPanel({ items, save, unavailable, onBack, isRtl }: {
   </section>;
 }
 
+type MenuRowProps = {
+  icon: React.ElementType;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  isRtl: boolean;
+  expanded?: boolean;
+};
+
+const menuRowClass = 'flex min-h-[64px] w-full cursor-pointer items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-[var(--m3-surface-container)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--m3-primary)]';
+
+function MenuRowContent({ icon: Icon, title, subtitle, badge, isRtl, expanded }: MenuRowProps) {
+  return <>
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)]"><Icon className="size-5" aria-hidden="true" /></span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-sm font-semibold text-[var(--m3-on-surface)]">{title}</span>
+      {subtitle && <span className="block break-words text-xs text-[var(--m3-on-surface-variant)]">{subtitle}</span>}
+    </span>
+    {badge && <span className="max-w-24 shrink-0 rounded-full bg-[var(--m3-error-container,#fce8e6)] px-2 py-1 text-xs font-semibold text-[var(--m3-on-error-container,#871914)]">{badge}</span>}
+    {expanded !== undefined ? <ChevronDown className={'size-5 shrink-0 text-[var(--m3-on-surface-variant)] transition-transform group-open:rotate-180'} aria-hidden="true" /> : <ChevronRight className={'size-5 shrink-0 text-[var(--m3-on-surface-variant)]' + (isRtl ? ' rotate-180' : '')} aria-hidden="true" />}
+  </>;
+}
+
+function MenuAction({ onClick, ...props }: MenuRowProps & { onClick: () => void }) {
+  return <button type="button" onClick={onClick} className={menuRowClass}><MenuRowContent {...props} /></button>;
+}
+
+function MenuGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="space-y-2">
+    <h2 className="px-2 text-xs font-semibold text-[var(--m3-on-surface-variant)]">{title}</h2>
+    <div className="trackora-card overflow-hidden rounded-3xl divide-y divide-[var(--m3-outline-variant)]">{children}</div>
+  </section>;
+}
+
 interface MoreViewProps {
   onMoveLocation: (id: string, expectedLocation: string, destination: string) => void;
   inventory:ITAsset[];
@@ -535,150 +573,25 @@ export const MoreView: React.FC<MoreViewProps> = ({
           </div>
         )}
 
-        {/* Operations Group */}
-        <section className="space-y-2">
-          <h2 className="text-xs font-semibold text-[var(--m3-primary)] px-2 uppercase tracking-wider">
-            {t('operationsSection')}
-          </h2>
-          <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
-            <button
-              type="button"
-              onClick={() => {
-                void triggerNativeHaptic('tap');
-                setSubView('people');
-              }}
-              className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
-            >
-              <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
-                <Users className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
-                  {t('navPeople')}
-                </div>
-                <div className="text-xs text-[var(--m3-on-surface-variant)]">
-                  {t('peopleDirectory')}
-                </div>
-              </div>
-              <ChevronRight
-                className={`w-5 h-5 text-[var(--m3-on-surface-subtle)] ${isRtl ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
+        <MenuGroup title={isRtl ? 'العمليات' : 'Operations'}>
+          <MenuAction icon={Users} title={t('navPeople')} subtitle={t('peopleDirectory')} isRtl={isRtl} onClick={() => setSubView('people')} />
+          <MenuAction icon={MapPin} title={isRtl ? 'المواقع والنقل' : 'Locations & transfers'} subtitle={isRtl ? 'الفروع والطوابق ونقل الأجهزة' : 'Branches, rooms and equipment moves'} isRtl={isRtl} onClick={() => setSubView('locations')} />
+          <MenuAction icon={Package} title={isRtl ? 'المواد الاستهلاكية' : 'Consumables'} subtitle={isRtl ? 'الكميات وحركة المخزون' : 'Stock levels and movements'} badge={lowStockCount ? (isRtl ? lowStockCount + ' منخفض' : lowStockCount + ' low') : undefined} isRtl={isRtl} onClick={() => setSubView('consumables')} />
+          <MenuAction icon={KeyRound} title={t('tabLicenses')} isRtl={isRtl} onClick={() => setSubView('licenses')} />
+          <MenuAction icon={Bell} title={isRtl ? 'التذكيرات' : 'Reminders'} subtitle={isRtl ? 'الضمانات وتجديد التراخيص' : 'Warranties and license renewals'} isRtl={isRtl} onClick={() => setSubView('reminders')} />
+        </MenuGroup>
 
-            <button
-              type="button"
-              onClick={() => {
-                void triggerNativeHaptic('tap');
-                setSubView('licenses');
-              }}
-              className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
-            >
-              <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
-                <KeyRound className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
-                  {t('tabLicenses')}
-                </div>
-                <div className="text-xs text-[var(--m3-on-surface-variant)] tabular-nums">
-                  {licenses.length} {t('tabLicenses').toLowerCase()}
-                </div>
-              </div>
-              <ChevronRight
-                className={`w-5 h-5 text-[var(--m3-on-surface-subtle)] ${isRtl ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
+        <MenuGroup title={isRtl ? 'الحساب' : 'Account'}>
+          <MenuAction icon={UserCheck} title={t('accountAndSync')} subtitle={authUser ? authUser.email || authUser.displayName || t('syncStatusSynced') : t('syncStatusSignedOut')} isRtl={isRtl} onClick={onOpenAccountSheet} />
+          <MenuAction icon={Sparkles} title={t('tabPlans')} subtitle={t('planPrefix') + ' · ' + activeTier} isRtl={isRtl} onClick={onOpenMonetization} />
+        </MenuGroup>
 
-            <button
-              type="button"
-              onClick={() => {
-                void triggerNativeHaptic('tap');
-                onOpenMonetization();
-              }}
-              className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
-            >
-              <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-tone-amber-text)] flex items-center justify-center shrink-0">
-                <Sparkles className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
-                  {t('tabPlans')}
-                </div>
-                <div className="text-xs text-[var(--m3-on-surface-variant)] uppercase font-medium">
-                  {t('planPrefix')}: {activeTier}
-                </div>
-              </div>
-              <ChevronRight
-                className={`w-5 h-5 text-[var(--m3-on-surface-subtle)] ${isRtl ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-        </section>
-
-        {/* Backup & Data Group */}
-        <section className="space-y-2">
-          <h2 className="text-xs font-semibold text-[var(--m3-primary)] px-2 uppercase tracking-wider">
-            {t('dataAndBackupSection')}
-          </h2>
-          <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
-            <button
-              type="button"
-              onClick={() => {
-                void triggerNativeHaptic('tap');
-                onOpenAccountSheet();
-              }}
-              className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
-            >
-              <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
-                <UserCheck className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
-                  {t('accountAndSync')}
-                </div>
-                <div className="text-xs text-[var(--m3-on-surface-variant)] truncate">
-                  {authUser
-                    ? authUser.email || authUser.displayName || t('syncStatusSynced')
-                    : syncStatus.pendingCount > 0
-                    ? `${t('syncStatusSignedOut')} (${syncStatus.pendingCount})`
-                    : t('syncStatusSignedOut')}
-                </div>
-              </div>
-              <ChevronRight
-                className={`w-5 h-5 text-[var(--m3-on-surface-subtle)] ${isRtl ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                void triggerNativeHaptic('tap');
-                setStatusMessage(null);
-                onOpenDriveModal();
-              }}
-              className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
-            >
-              <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
-                <Cloud className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
-                  {isNativeAndroid() ? t('saveBackupToDrive') : t('googleDriveSync')}
-                </div>
-              </div>
-              <ChevronRight
-                className={`w-5 h-5 text-[var(--m3-on-surface-subtle)] ${isRtl ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
-
-            <details className="px-4 py-3">
-              <summary className="cursor-pointer min-h-12 py-3 text-sm font-semibold text-[var(--m3-primary)]">{isRtl?'استيراد الأصول':'Import assets'} · Excel / CSV</summary>
-              <div className="space-y-3 py-2 text-sm">
+        <MenuGroup title={t('dataAndBackupSection')}>
+          <MenuAction icon={Cloud} title={isNativeAndroid() ? t('saveBackupToDrive') : t('googleDriveSync')} isRtl={isRtl} onClick={() => { setStatusMessage(null); onOpenDriveModal(); }} />
+          
+            <details className="group">
+              <summary className={menuRowClass + ' list-none [&::-webkit-details-marker]:hidden'}><MenuRowContent icon={Upload} title={isRtl ? 'استيراد الأصول' : 'Import assets'} subtitle="Excel / CSV" isRtl={isRtl} expanded={false} /></summary>
+              <div className="space-y-3 border-t border-[var(--m3-outline-variant)] px-4 py-4 text-sm">
                 <p>{isRtl?'الحقول المطلوبة هي الرمز والرقم التسلسلي والشركة والطراز والفئة. يتم تخطي التكرار.':'Required columns · Asset Tag, Serial Number, Manufacturer, Model, Category. Use text for IDs. Only new assets are added.'}</p>
                 <p className="text-xs">{isRtl?'القيم الافتراضية للتاريخ والعمر والحالة والسعر هي اليوم و٣٦ شهراً ومتاح وصفر':'Blank fields default to today for purchase date, 36 months for lifespan, available for status and zero for costs.'} · {currencyCode} · 2,000 {isRtl?'صف':'rows'} · 5 MB</p>
                 <button type="button" className="trackora-btn-tonal rounded-full min-h-12 px-4" onClick={async()=>{try {if(!await onTemplate())setFeedback(t('backupExportFailed'));}catch{setFeedback(t('backupExportFailed'));}}}>{isRtl?'تنزيل القالب':'Download template'}</button>
@@ -699,89 +612,16 @@ export const MoreView: React.FC<MoreViewProps> = ({
                   <button type="button" className="min-h-12 px-4" onClick={()=>{setIntake(null);setFeedback('');}}>{isRtl?'إلغاء':'Cancel'}</button>
                 </div>}
               </div>
-            </details>
-            <button type="button" onClick={() => setSubView('locations')} className="min-h-12 w-full px-4 text-start font-semibold text-[var(--m3-primary)]">{isRtl ? 'المواقع ونقل الأجهزة' : 'Locations & equipment transfers'}</button>
-            <button type="button" onClick={() => setSubView('reminders')} className="min-h-12 w-full px-4 text-start font-semibold text-[var(--m3-primary)]">{isRtl ? 'التذكيرات' : 'Reminders'}</button>
-            <button type="button" onClick={() => setSubView('consumables')} className="min-h-12 w-full px-4 text-start font-semibold text-[var(--m3-primary)]">{isRtl ? 'المواد الاستهلاكية' : 'Consumables'}{lowStockCount > 0 && <span className="ms-2 text-[var(--m3-error)]">· {lowStockCount} {isRtl ? 'مخزون منخفض' : 'low stock'}</span>}</button>
-            {!isNativeAndroid() && (
-              <button
-                type="button"
-                onClick={async () => {
-                  void triggerNativeHaptic('tap');
-                  setStatusMessage(null);
-                  try {
-                    if (await onExportData()) {
-                      setStatusMessage(t('backupExported'));
-                    }
-                  } catch {
-                    setStatusMessage(t('backupExportFailed'));
-                  }
-                }}
-                className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
-              >
-                <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-on-surface-variant)] flex items-center justify-center shrink-0">
-                  <Download className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
-                    {t('exportBackup')}
-                  </div>
-                </div>
-                <ChevronRight
-                  className={`w-5 h-5 text-[var(--m3-on-surface-subtle)] ${isRtl ? 'rotate-180' : ''}`}
-                  aria-hidden="true"
-                />
-              </button>
-            )}
-
-            {!confirmingReset ? (
-              <button
-                type="button"
-                onClick={() => setConfirmingReset(true)}
-                className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
-              >
-                <div className="w-10 h-10 rounded-2xl trackora-tone-danger flex items-center justify-center shrink-0">
-                  <Trash2 className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-[var(--m3-tone-danger-text)]">
-                    {t('clearLocalData')}
-                  </div>
-                </div>
-              </button>
-            ) : (
-              <div className="p-4 space-y-3 bg-[var(--m3-tone-danger-bg)]/40">
-                <p className="text-xs font-medium text-[var(--m3-tone-danger-text)]">
-                  {t('resetFleetConfirm')}
-                </p>
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setConfirmingReset(false)}
-                    className="min-h-[48px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
-                  >
-                    {t('cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onResetData();
-                      setConfirmingReset(false);
-                      setStatusMessage(t('resetDataDone'));
-                    }}
-                    className="min-h-[48px] px-4 rounded-full bg-rose-600 text-white text-xs font-semibold"
-                  >
-                    {t('confirmDelete')}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
+          {!isNativeAndroid() && <MenuAction icon={Download} title={t('exportBackup')} isRtl={isRtl} onClick={async () => {
+            setStatusMessage(null);
+            try { setStatusMessage(await onExportData() ? t('backupExported') : t('backupExportFailed')); }
+            catch { setStatusMessage(t('backupExportFailed')); }
+          }} />}
+        </MenuGroup>
 
         {/* Preferences Group */}
         <section className="space-y-2">
-          <h2 className="text-xs font-semibold text-[var(--m3-primary)] px-2 uppercase tracking-wider">
+          <h2 className="px-2 text-xs font-semibold text-[var(--m3-on-surface-variant)]">
             {t('preferencesSection')}
           </h2>
           <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
@@ -791,7 +631,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                 aria-expanded={languagesOpen}
                 aria-controls="more-language-list"
                 onClick={() => setLanguagesOpen((prev) => !prev)}
-                className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
+                className={menuRowClass}
               >
                 <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
                   <Languages className="w-5 h-5" aria-hidden="true" />
@@ -858,7 +698,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                   void triggerNativeHaptic('tap');
                   setCurrencyPickerOpen((prev) => !prev);
                 }}
-                className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
+                className={menuRowClass}
               >
                 <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
                   <Coins className="w-5 h-5" aria-hidden="true" />
@@ -961,7 +801,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                 void triggerNativeHaptic('tap');
                 onToggleDynamicColors(!dynamicColorsEnabled);
               }}
-              className="w-full min-h-[60px] px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors disabled:opacity-75"
+              className={menuRowClass + " justify-between disabled:opacity-75"}
             >
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
@@ -994,8 +834,53 @@ export const MoreView: React.FC<MoreViewProps> = ({
           </div>
         </section>
 
+        <MenuGroup title={isRtl ? 'إدارة الجهاز' : 'Device management'}>
+
+            {!confirmingReset ? (
+              <button
+                type="button"
+                onClick={() => setConfirmingReset(true)}
+                className={menuRowClass}
+              >
+                <div className="w-10 h-10 rounded-2xl trackora-tone-danger flex items-center justify-center shrink-0">
+                  <Trash2 className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-[var(--m3-tone-danger-text)]">
+                    {t('clearLocalData')}
+                  </div>
+                </div>
+              </button>
+            ) : (
+              <div className="p-4 space-y-3 bg-[var(--m3-tone-danger-bg)]/40">
+                <p className="text-xs font-medium text-[var(--m3-tone-danger-text)]">
+                  {t('resetFleetConfirm')}
+                </p>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingReset(false)}
+                    className="min-h-[48px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
+                  >
+                    {t('cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onResetData();
+                      setConfirmingReset(false);
+                      setStatusMessage(t('resetDataDone'));
+                    }}
+                    className="min-h-[48px] px-4 rounded-full bg-rose-600 text-white text-xs font-semibold"
+                  >
+                    {t('confirmDelete')}
+                  </button>
+                </div>
+              </div>
+        </MenuGroup>
+
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.4
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.5
         </p>
 
         {/* Currency Change Confirmation Modal */}
