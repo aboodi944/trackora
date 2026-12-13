@@ -540,7 +540,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </section>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.6.0
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.6.1
         </p>
 
         {/* Currency Change Confirmation Modal */}

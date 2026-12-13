@@ -172,6 +172,13 @@ export function TopBar({
           </span>
         </div>
 
+        {authUser?.emailVerified && (
+          <button type="button" title={t('syncNow')} aria-label={t('syncNow')}
+            disabled={syncStatus.phase === 'syncing'} onClick={() => void onSyncNow()}
+            className="ms-auto flex size-12 shrink-0 items-center justify-center rounded-full text-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)] focus-visible:outline-2 disabled:opacity-60">
+            <RefreshCw size={20} aria-hidden="true" className={syncStatus.phase === 'syncing' ? 'motion-safe:animate-spin' : ''}/>
+          </button>
+        )}
         {/* Accessible Account & Direct Sign-In Trigger */}
         <button
           type="button"
@@ -184,7 +191,7 @@ export function TopBar({
               ? t('signingIn')
               : t('signInWithGoogle')
           }
-          className="min-h-[48px] flex items-center shrink-0 max-w-[58%] disabled:opacity-75"
+          className="min-h-[48px] flex items-center shrink-0 max-w-[45%] sm:max-w-[58%] disabled:opacity-75"
         >
           <span className="min-h-[40px] py-1 px-3 rounded-full bg-[var(--m3-surface-container)] hover:bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] flex items-center gap-1.5 transition-colors">
             {authUser?.photoURL ? (

@@ -706,24 +706,101 @@ function MainAppContent() {
     setDynamicColorsEnabled(enabled);
   };
 
+  const refreshLock = useRef(false);
+  const [refreshNotice, setRefreshNotice] = useState('');
+  const [pullDistance, setPullDistance] = useState(0);
+  const inventoryMain = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!refreshNotice) return;
+    const timer = window.setTimeout(() => setRefreshNotice(''), 3200);
+    return () => window.clearTimeout(timer);
+  }, [refreshNotice]);
   const handleSyncNow = async () => {
-    if (!authUser || !authUser.emailVerified) return;
+    if (refreshLock.current || flushingRef.current) return;
+    if (!navigator.onLine) {
+      setRefreshNotice(isRtl ? 'أنت غير متصل. بياناتك المحلية متاحة' : 'Offline · Local records are still available');
+      return;
+    }
+    if (!authUser?.emailVerified) {
+      setRefreshNotice(isRtl ? 'سجّل الدخول للمزامنة' : 'Sign in to sync across devices');
+      return;
+    }
+    const uid = authUser.uid;
+    if (activeUidRef.current !== uid) return;
+    refreshLock.current = true;
+    setRefreshNotice('');
     setSyncPhase('syncing');
     try {
-      const remote = await fetchRemoteCollectionsForAccount(authUser.uid, deviceId);
-      const pending = loadOutbox(undefined, authUser.uid);
-      const mergedAssets = mergeRemoteWithLocal('asset', assetsRef.current, remote.assets, pending);
-      const mergedLicenses = mergeRemoteWithLocal('license', licensesRef.current, remote.licenses, pending);
-      assetsRef.current = mergedAssets;
-      licensesRef.current = mergedLicenses;
-      setAssets(mergedAssets);
-      setLicenses(mergedLicenses);
-      saveAccountWorkspace(authUser.uid, mergedAssets, mergedLicenses);
+      const remote = await fetchRemoteCollectionsForAccount(uid, deviceId);
+      if (activeUidRef.current !== uid) return;
+      const pending = loadOutbox(undefined, uid);
+      const nextAssets = mergeRemoteWithLocal('asset', assetsRef.current, remote.assets, pending);
+      const nextLicenses = mergeRemoteWithLocal('license', licensesRef.current, remote.licenses, pending);
+      if (!unchanged(assetsRef.current, nextAssets) || !unchanged(licensesRef.current, nextLicenses)) {
+        if (!saveAccountWorkspace(uid, nextAssets, nextLicenses)) throw new Error('Device storage full');
+        assetsRef.current = nextAssets;
+        licensesRef.current = nextLicenses;
+        setAssets(nextAssets);
+        setLicenses(nextLicenses);
+      }
+      await runOutboxFlush(uid, true);
+      if (activeUidRef.current !== uid) return;
+      void syncCurrency(uid, getWorkspaceCurrency(uid));
+      setRefreshNotice(loadOutbox(undefined, uid).length ? (isRtl ? 'تغييرات بانتظار المزامنة' : 'Changes pending sync') : (isRtl ? 'تم تحديث المخزون' : 'Inventory refreshed'));
     } catch {
-      // Outbox flush below still updates sync error/offline phase accurately
-    }
-    await runOutboxFlush(authUser.uid, true);
+      if (activeUidRef.current !== uid) return;
+      const message = isRtl ? 'تعذر التحديث. حاول مجدداً' : 'Refresh failed. Try again.';
+      setRefreshNotice(message);
+      setSyncErrorMessage(message);
+      setSyncPhase(navigator.onLine ? 'error' : 'offline');
+    } finally { refreshLock.current = false; }
   };
+  const syncAction = useRef(handleSyncNow);
+  syncAction.current = handleSyncNow;
+  useEffect(() => {
+    const root = inventoryMain.current;
+    setPullDistance(0);
+    setRefreshNotice('');
+    if (!workspaceReady || !root || !['home','assets'].includes(currentTab)) return;
+    let start: {x:number; y:number; target:HTMLElement} | null = null;
+    let distance = 0;
+    const reset = () => { start = null; distance = 0; setPullDistance(0); };
+    const atTop = (element:HTMLElement) => {
+      for (let el:HTMLElement|null = element; el && el !== root; el = el.parentElement) {
+        if (el.scrollTop > 0) return false;
+      }
+      return true;
+    };
+    const begin = (e:TouchEvent) => {
+      reset();
+      const el = e.target;
+      if (!(el instanceof Element) || !root.contains(el) || e.touches.length !== 1 || refreshLock.current ||
+        el.closest('input,textarea,select,[contenteditable],canvas,[role=dialog],[role=slider]') || !window.getSelection()?.isCollapsed) return;
+      const target = el.closest<HTMLElement>('*:not(svg):not(path)') || root;
+      if (!atTop(target)) return;
+      start = {x:e.touches[0].clientX,y:e.touches[0].clientY,target};
+    };
+    const move = (e:TouchEvent) => {
+      if (!start) return;
+      if (e.touches.length !== 1 || !atTop(start.target)) return reset();
+      const dy = e.touches[0].clientY - start.y;
+      const dx = Math.abs(e.touches[0].clientX - start.x);
+      if (dy < 0 || (dx > 8 && dx > dy)) return reset();
+      if (dy < 8) {distance = 0;setPullDistance(0);return;}
+      if (e.cancelable) e.preventDefault();
+      distance = Math.min(130,dy);
+      setPullDistance(Math.round(distance));
+    };
+    const end = () => { const trigger = !!start && distance >= 84; reset(); if (trigger) void syncAction.current(); };
+    root.addEventListener('touchstart',begin,{passive:true});
+    root.addEventListener('touchmove',move,{passive:false});
+    root.addEventListener('touchcancel',reset);
+    root.addEventListener('touchend',end);
+    return () => {
+      root.removeEventListener('touchstart',begin);root.removeEventListener('touchmove',move);
+      root.removeEventListener('touchcancel',reset);root.removeEventListener('touchend',end);
+    };
+  }, [currentTab,authUser?.uid,workspaceReady]);
 
   const handleRestoreFleet = (restoredAssets: ITAsset[], restoredLicenses: SoftwareLicense[]) => {
     playBeep('success');
@@ -1290,7 +1367,14 @@ function MainAppContent() {
       <div className="flex flex-1 min-h-0 overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
         <SideNavRail currentTab={currentTab} onSelectTab={setCurrentTab} />
 
-        <main key={(authUser?.uid || 'guest') + ':' + currentTab} className="trackora-screen flex min-h-0 flex-1 flex-col overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
+        <main ref={inventoryMain} style={{overscrollBehaviorY:'contain'}} key={(authUser?.uid || 'guest') + ':' + currentTab} className="trackora-screen relative mx-auto w-full max-w-[1440px] flex min-h-0 flex-1 flex-col overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
+          {(pullDistance > 0 || refreshNotice || (refreshLock.current && syncPhase === 'syncing')) && (
+            <div role="status" className="absolute inset-x-0 top-2 z-30 flex justify-center pointer-events-none" style={{transform:'translateY('+pullDistance*0.3+'px)'}}>
+              <span className="rounded-full bg-[var(--m3-surface-container)] text-[var(--m3-primary)] shadow-md px-5 py-3 text-sm font-semibold">
+                {pullDistance ? (pullDistance >= 84 ? (isRtl ? 'أفلت للتحديث' : 'Release to refresh') : (isRtl ? 'اسحب للتحديث' : 'Pull to refresh')) : refreshNotice || t('syncing')}
+              </span>
+            </div>
+          )}
           {currentTab === 'home' && (
             <DashboardView currencyCode={currencyCode} 
               assets={visibleAssets}
