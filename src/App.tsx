@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import ExcelJS from 'exceljs';
+
 import { User } from 'firebase/auth';
 import { ITAsset, SoftwareLicense, PricingTier, MaintenanceLog, Department, SyncPhase, SyncStatusInfo } from './types/asset';
 import { AndroidFrame } from './components/AndroidFrame';
@@ -13,13 +13,13 @@ import { TopBar } from './components/TopBar';
 import { BottomNav, SideNavRail, TabType } from './components/BottomNav';
 import { DashboardView } from './components/DashboardView';
 import { AssetsListView } from './components/AssetsListView';
-import { AuditsView } from './components/AuditsView';
+
 import { MoreView } from './components/MoreView';
-import { ScannerModal } from './components/ScannerModal';
+
 import { SignatureModal } from './components/SignatureModal';
 import { AssetDetailModal } from './components/AssetDetailModal';
 import { AssetFormModal } from './components/AssetFormModal';
-import { PrintLabelModal } from './components/PrintLabelModal';
+
 import { MonetizationModal } from './components/MonetizationModal';
 import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { OfflineIndicator, useOnlineStatus } from './components/OfflineIndicator';
@@ -67,14 +67,14 @@ import {
 } from './services/syncEngine';
 import {
   fetchRemoteCollectionsForAccount,
-  fetchWorkspaceCurrencyDoc,
+
   flushPendingOutbox,
   subscribeAccountCollections,
   syncUserProfileDoc,
   syncWorkspaceCurrencyDoc,
 } from './services/firestoreSync';
 import {
-  detectRegionalCurrency,
+  getWorkspaceCurrencyStorageKey, getExcelCurrencyFormat, detectRegionalCurrency,
   getWorkspaceCurrency,
   setWorkspaceCurrency,
 } from './utils/currency';
@@ -103,6 +103,10 @@ function readInitialInt(key: string): number {
   }
 }
 
+const ScannerModal = React.lazy(() => import('./components/ScannerModal').then(m => ({default: m.ScannerModal})));
+const PrintLabelModal = React.lazy(() => import('./components/PrintLabelModal').then(m => ({default: m.PrintLabelModal})));
+const AuditsView = React.lazy(() => import('./components/AuditsView').then(m => ({default: m.AuditsView})));
+function unchanged(a: unknown[], b: unknown[]) { return a.length === b.length && a.every((x,i)=> x === b[i] || JSON.stringify(x) === JSON.stringify(b[i])); }
 function MainAppContent() {
   const { t, isRtl } = useLanguage();
   const isOnline = useOnlineStatus();
@@ -124,36 +128,33 @@ function MainAppContent() {
     return 'pro';
   });
 
-  const [currencyCode, setCurrencyCode] = useState<string>(() => {
-    const local = getWorkspaceCurrency(null);
-    return local !== 'USD' ? local : 'USD';
-  });
-
-  // Automatically detect regional currency for empty new unowned workspaces if no preference is stored
-  useEffect(() => {
-    if (localStorage.getItem('trackora_currency_local_v1') === null) {
-      void detectRegionalCurrency().then((detected) => {
-        if (detected && detected !== 'USD') {
-          setCurrencyCode(detected);
-          setWorkspaceCurrency(detected, null);
-        }
-      });
+  const [currencyCode, setCurrencyCode] = useState('USD');
+  const [workspaceReady, setWorkspaceReady] = useState(false);
+  const currencyQueue = useRef(Promise.resolve());
+  const syncCurrency = useCallback((uid: string, fallback: string) => {
+    currencyQueue.current = currencyQueue.current.then(async () => {
+      if (activeUidRef.current !== uid || !navigator.onLine) return;
+      const key = getWorkspaceCurrencyStorageKey(uid) + '_pending';
+      const pending = localStorage.getItem(key);
+      const result = await syncWorkspaceCurrencyDoc(uid, pending || fallback, deviceId, !!pending);
+      if (activeUidRef.current !== uid || localStorage.getItem(key) !== pending) return;
+      if (pending) localStorage.removeItem(key);
+      setWorkspaceCurrency(result, uid);
+      setCurrencyCode(result);
+    }).catch(() => {
+      if (activeUidRef.current === uid) setSyncErrorMessage('Currency sync pending. Will retry when reconnected.');
+    });
+  }, [deviceId]);
+  const handleUpdateCurrency = useCallback((code: string) => {
+    if (!/^[A-Z]{3}$/.test(code)) return;
+    const uid = activeUidRef.current;
+    setCurrencyCode(code);
+    setWorkspaceCurrency(code, uid);
+    if (uid) {
+      localStorage.setItem(getWorkspaceCurrencyStorageKey(uid) + '_pending', code);
+      syncCurrency(uid, code);
     }
-  }, []);
-
-  const handleUpdateCurrency = useCallback(
-    (newCurrency: string) => {
-      const safe = (newCurrency || '').trim().toUpperCase();
-      if (!/^[A-Z]{3}$/.test(safe)) return;
-      setCurrencyCode(safe);
-      const uid = activeUidRef.current;
-      setWorkspaceCurrency(safe, uid);
-      if (uid) {
-        void syncWorkspaceCurrencyDoc(uid, safe, deviceId);
-      }
-    },
-    [deviceId]
-  );
+  }, [syncCurrency]);
 
   // Account & Cloud Sync state
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -213,6 +214,7 @@ function MainAppContent() {
 
   // Persist to the active partition (account-isolated when signed in, unowned local workspace when signed out)
   useEffect(() => {
+    if (!workspaceReady || (authUser?.uid ?? null) !== activeUidRef.current) return;
     const activeUid = activeUidRef.current;
     if (activeUid) {
       const ok = saveAccountWorkspace(activeUid, assets, licenses);
@@ -298,10 +300,34 @@ function MainAppContent() {
         setNextRetryAt(null);
         setSyncPhase('signed_out');
         setSyncErrorMessage(null);
+        if (localStorage.getItem(getWorkspaceCurrencyStorageKey(null)) || localSnap.assets.length || localSnap.licenses.length) {
+          setCurrencyCode(getWorkspaceCurrency(null)); setWorkspaceReady(true);
+        } else {
+          setWorkspaceReady(false);
+          void detectRegionalCurrency().then(code => {
+            if (activeUidRef.current !== null) return;
+            setWorkspaceCurrency(code, null); setCurrencyCode(code); setWorkspaceReady(true);
+          });
+        }
         return;
       }
 
-      activeUidRef.current = user.uid;
+      const uid = user.uid;
+      activeUidRef.current = uid;
+      if (prevUid !== uid) {
+        const guest = loadLocalUnownedWorkspace(deviceId);
+    const snapshot = activateAccountWorkspace(uid, deviceId);
+    assetsRef.current = snapshot.assets;
+    licensesRef.current = snapshot.licenses;
+    setAssets(snapshot.assets);
+    setLicenses(snapshot.licenses);
+    setPendingCount(snapshot.outbox.length);
+    setConflictCount(readInitialInt(getConflictCountStorageKey(uid)));
+    setLastSyncedAt(readInitialTimestamp(getLastSyncedStorageKey(uid)));
+        if ((guest.assets.length || guest.licenses.length) && !localStorage.getItem(getWorkspaceCurrencyStorageKey(uid))) setWorkspaceCurrency(getWorkspaceCurrency(null),uid);
+        setCurrencyCode(getWorkspaceCurrency(uid));
+        setWorkspaceReady(!!(snapshot.assets.length || snapshot.licenses.length) || !navigator.onLine || !user.emailVerified);
+      }
       setAuthUser(user);
     });
   }, [clearRetryTimer, deviceId]);
@@ -417,35 +443,24 @@ function MainAppContent() {
 
     let cancelled = false;
 
-    const snapshot = activateAccountWorkspace(uid, deviceId);
-    assetsRef.current = snapshot.assets;
-    licensesRef.current = snapshot.licenses;
-    setAssets(snapshot.assets);
-    setLicenses(snapshot.licenses);
-    setPendingCount(snapshot.outbox.length);
-    setConflictCount(readInitialInt(getConflictCountStorageKey(uid)));
-    setLastSyncedAt(readInitialTimestamp(getLastSyncedStorageKey(uid)));
+
 
     const runAccountRestore = async () => {
       try {
-        const [remote, remoteCurrency] = await Promise.all([
-          fetchRemoteCollectionsForAccount(uid, deviceId),
-          fetchWorkspaceCurrencyDoc(uid),
-        ]);
+        const remote = await fetchRemoteCollectionsForAccount(uid, deviceId);
         if (cancelled || activeUidRef.current !== uid) return;
-
-        if (remoteCurrency && /^[A-Z]{3}$/.test(remoteCurrency)) {
-          setCurrencyCode(remoteCurrency);
-          setWorkspaceCurrency(remoteCurrency, uid);
-        } else {
-          // If no remote currency setting document exists yet, create one if workspace is brand new (transaction safely creates if missing)
-          const localCurr = getWorkspaceCurrency(uid);
-          void syncWorkspaceCurrencyDoc(uid, localCurr, deviceId);
+        const existing = remote.assets.length || remote.licenses.length || assetsRef.current.length || licensesRef.current.length;
+        const fallback = existing || localStorage.getItem(getWorkspaceCurrencyStorageKey(uid)) ? getWorkspaceCurrency(uid) : await detectRegionalCurrency();
+        if (cancelled || activeUidRef.current !== uid) return;
+        if (!localStorage.getItem(getWorkspaceCurrencyStorageKey(uid))) {
+          setCurrencyCode(fallback); setWorkspaceCurrency(fallback, uid);
         }
+        syncCurrency(uid, fallback);
 
         const pending = loadOutbox(undefined, uid);
         const mergedAssets = mergeRemoteWithLocal('asset', assetsRef.current, remote.assets, pending);
         const mergedLicenses = mergeRemoteWithLocal('license', licensesRef.current, remote.licenses, pending);
+        if (unchanged(assetsRef.current, mergedAssets) && unchanged(licensesRef.current, mergedLicenses)) return;
         assetsRef.current = mergedAssets;
         licensesRef.current = mergedLicenses;
         setAssets(mergedAssets);
@@ -461,6 +476,8 @@ function MainAppContent() {
         if (!cancelled && activeUidRef.current === uid) {
           setSyncErrorMessage(err instanceof Error ? err.message : 'Could not restore cloud records.');
         }
+      } finally {
+        if (!cancelled && activeUidRef.current === uid) setWorkspaceReady(true);
       }
     };
 
@@ -469,6 +486,7 @@ function MainAppContent() {
       getLocalLicenses: () => licensesRef.current,
       onAssetsMerged: (merged) => {
         if (cancelled || activeUidRef.current !== uid) return;
+        if (unchanged(assetsRef.current, merged)) return;
         assetsRef.current = merged;
         setAssets(merged);
         const savedOk = saveAccountWorkspace(uid, merged, licensesRef.current);
@@ -494,6 +512,7 @@ function MainAppContent() {
       },
       onLicensesMerged: (merged) => {
         if (cancelled || activeUidRef.current !== uid) return;
+        if (unchanged(licensesRef.current, merged)) return;
         licensesRef.current = merged;
         setLicenses(merged);
         const savedOk = saveAccountWorkspace(uid, assetsRef.current, merged);
@@ -539,9 +558,10 @@ function MainAppContent() {
     if (isOnline) {
       triggerConnectedSync();
     } else {
-      setSyncPhase('offline');
+      setWorkspaceReady(true); setSyncPhase('offline');
     }
 
+    const restoreTimeout = window.setTimeout(() => { if (!cancelled && activeUidRef.current === uid) setWorkspaceReady(true); }, 6000);
     const unregisterResume = registerAppResumeHandler(() => {
       triggerConnectedSync();
     });
@@ -549,6 +569,7 @@ function MainAppContent() {
     return () => {
       cancelled = true;
       clearRetryTimer();
+      window.clearTimeout(restoreTimeout);
       unregisterResume();
       unsubscribeRemote();
     };
@@ -1077,6 +1098,7 @@ function MainAppContent() {
   };
 
   const handleExportData = async (): Promise<boolean> => {
+    const ExcelJS = (await import('exceljs')).default;
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'Trackora Enterprise';
     workbook.created = new Date();
@@ -1094,8 +1116,8 @@ function MainAppContent() {
       { header: 'Status', key: 'status', width: 14 },
       { header: 'Location', key: 'location', width: 16 },
       { header: 'Purchase Date', key: 'purchaseDate', width: 14 },
-      { header: 'Cost', key: 'purchaseCost', width: 12 },
-      { header: 'Residual Value', key: 'residualValue', width: 14 },
+      { header: `Cost (${currencyCode})`, key: 'purchaseCost', width: 12 },
+      { header: `Residual Value (${currencyCode})`, key: 'residualValue', width: 14 },
       { header: 'Lifespan (mos)', key: 'lifespanMonths', width: 14 },
       { header: 'Warranty Expires', key: 'warrantyExpires', width: 16 },
       { header: 'Assigned User', key: 'assignedUser', width: 18 },
@@ -1129,6 +1151,7 @@ function MainAppContent() {
       row.getCell('id').numFmt = '@';
       row.getCell('tag').numFmt = '@';
       row.getCell('serialNumber').numFmt = '@';
+      row.getCell('purchaseCost').numFmt = row.getCell('residualValue').numFmt = getExcelCurrencyFormat(currencyCode);
     });
 
     // 2. Licenses
@@ -1142,7 +1165,7 @@ function MainAppContent() {
       { header: 'Seats', key: 'seats', width: 10 },
       { header: 'Assigned Count', key: 'assignedCount', width: 14 },
       { header: 'Expiry Date', key: 'expiryDate', width: 16 },
-      { header: 'Annual Cost', key: 'annualCost', width: 16 },
+      { header: `Annual Cost (${currencyCode})`, key: 'annualCost', width: 16 },
     ];
     licensesSheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: licensesSheet.columns.length } };
     const licHeader = licensesSheet.getRow(1);
@@ -1161,7 +1184,7 @@ function MainAppContent() {
         annualCost: l.annualCost ?? 0,
       });
       row.getCell('id').numFmt = '@';
-      row.getCell('annualCost').numFmt = '#,##0.00';
+      row.getCell('annualCost').numFmt = getExcelCurrencyFormat(currencyCode);
     });
 
     const custodySheet = workbook.addWorksheet('Custody');
@@ -1230,6 +1253,8 @@ function MainAppContent() {
     nextRetryAt,
   };
 
+  const loading = <div role="status" className="p-6 motion-safe:animate-pulse text-center">{isRtl ? 'جارٍ التحميل…' : 'Loading…'}</div>;
+  if (!workspaceReady) return <AndroidFrame>{loading}</AndroidFrame>;
   return (
     <AndroidFrame>
       <FirstRunGuide />
@@ -1255,7 +1280,7 @@ function MainAppContent() {
 
         <main key={currentTab} className="trackora-screen flex min-h-0 flex-1 flex-col overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
           {currentTab === 'home' && (
-            <DashboardView
+            <DashboardView currencyCode={currencyCode} 
               assets={visibleAssets}
               licenses={visibleLicenses}
               onOpenScanner={() => setIsScannerOpen(true)}
@@ -1266,7 +1291,7 @@ function MainAppContent() {
           )}
 
           {currentTab === 'assets' && (
-            <AssetsListView
+            <AssetsListView currencyCode={currencyCode} 
               assets={visibleAssets}
               onSelectAsset={handleSelectAsset}
               onOpenAddModal={() => handleOpenAddModal()}
@@ -1275,16 +1300,18 @@ function MainAppContent() {
           )}
 
           {currentTab === 'audits' && (
+<React.Suspense fallback={loading}>
             <AuditsView
               assets={visibleAssets}
               onCompleteAudit={handleCompleteAudit}
               onUpdateAssetLocation={handleUpdateAssetLocation}
               onOpenScanner={() => setIsScannerOpen(true)}
             />
+</React.Suspense>
           )}
 
           {currentTab === 'more' && (
-            <MoreView
+            <MoreView currencyCode={currencyCode} onUpdateCurrency={handleUpdateCurrency}
               authUser={authUser}
               syncStatus={syncStatus}
               licenses={visibleLicenses}
@@ -1310,6 +1337,7 @@ function MainAppContent() {
       />
 
       {/* Modals */}
+{isScannerOpen && <React.Suspense fallback={loading}>
       <ScannerModal
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
@@ -1319,6 +1347,7 @@ function MainAppContent() {
         onQuickCheckOut={handleStartCheckOut}
         onAddNewWithSerial={(serial) => handleOpenAddModal(serial)}
       />
+</React.Suspense>}
 
       <SignatureModal
         isOpen={isSignatureOpen}
@@ -1330,7 +1359,7 @@ function MainAppContent() {
         onConfirmHandover={handleConfirmHandover}
       />
 
-      <AssetDetailModal
+      <AssetDetailModal currencyCode={currencyCode} 
         isOpen={isDetailOpen}
         onClose={() => {
           setIsDetailOpen(false);
@@ -1345,7 +1374,7 @@ function MainAppContent() {
         onAddMaintenance={handleAddMaintenance}
       />
 
-      <AssetFormModal
+      <AssetFormModal currencyCode={currencyCode} 
         isOpen={isFormOpen}
         onClose={() => {
           setIsFormOpen(false);
@@ -1358,6 +1387,7 @@ function MainAppContent() {
         assets={visibleAssets}
       />
 
+{isPrintOpen && <React.Suspense fallback={loading}>
       <PrintLabelModal
         isOpen={isPrintOpen}
         onClose={() => {
@@ -1366,6 +1396,7 @@ function MainAppContent() {
         }}
         asset={printAsset}
       />
+</React.Suspense>}
 
       <MonetizationModal
         isOpen={isMonetizationOpen}

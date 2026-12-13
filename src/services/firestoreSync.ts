@@ -254,14 +254,15 @@ export async function syncUserProfileDoc(user: User, deviceId: string): Promise<
 export async function syncWorkspaceCurrencyDoc(
   uid: string,
   currencyCode: string,
-  deviceId: string
-): Promise<void> {
-  if (!isValidStableId(uid) || !/^[A-Z]{3}$/.test(currencyCode)) return;
+  deviceId: string, manual = false
+): Promise<string> {
+  if (!isValidStableId(uid) || !/^[A-Z]{3}$/.test(currencyCode)) throw new Error('Invalid currency');
   const path = `users/${uid}/settings/currency`;
   const ref = doc(db, 'users', uid, 'settings', 'currency');
   try {
-    await runTransaction(db, async (tx) => {
+    return await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
+      if (snap.exists() && (!manual || snap.data().currencyCode === currencyCode)) return String(snap.data().currencyCode);
       const now = Date.now();
       const payload: Record<string, unknown> = {
         currencyCode,
@@ -274,9 +275,11 @@ export async function syncWorkspaceCurrencyDoc(
       } else {
         tx.update(ref, payload);
       }
+      return currencyCode;
     });
   } catch (err) {
     console.warn(`[Trackora Currency] Failed to sync currency setting to ${path}:`, err);
+    throw err;
   }
 }
 

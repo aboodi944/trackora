@@ -43,6 +43,14 @@ export const ISO_CURRENCIES: CurrencyInfo[] = [
   { code: 'ZAR', symbol: 'R', nameEn: 'South African Rand', nameAr: 'راند جنوب أفريقي', decimals: 2 },
 ];
 
+try {
+  const en = new Intl.DisplayNames(['en'], {type:'currency'});
+  const ar = new Intl.DisplayNames(['ar'], {type:'currency'});
+  for (const code of (Intl as any).supportedValuesOf('currency')) {
+    if (ISO_CURRENCIES.some(item => item.code === code)) continue;
+    ISO_CURRENCIES.push({code, symbol:code, nameEn:en.of(code)||code, nameAr:ar.of(code)||code, get decimals(){return new Intl.NumberFormat('en',{style:'currency',currency:code}).resolvedOptions().minimumFractionDigits ?? 2;}});
+  }
+} catch { /* older webviews keep built-in options */ }
 const CURRENCY_MAP = new Map<string, CurrencyInfo>(
   ISO_CURRENCIES.map((c) => [c.code, c])
 );
@@ -96,6 +104,7 @@ const COUNTRY_CURRENCY_MAP: Record<string, string> = {
   AU: 'AUD',
   CA: 'CAD',
   CN: 'CNY',
+  ...Object.fromEntries(('AFN:AF ALL:AL AMD:AM ANG:CW,SX AOA:AO ARS:AR AUD:CX,CC,KI,NR,TV AWG:AW AZN:AZ BAM:BA BBD:BB BDT:BD BGN:BG BIF:BI BMD:BM BND:BN BOB:BO BRL:BR BSD:BS BTN:BT BWP:BW BYN:BY BZD:BZ CDF:CD CHF:CH,LI CLP:CL COP:CO CRC:CR CUP:CU CVE:CV CZK:CZ DJF:DJ DKK:DK,FO,GL DOP:DO DZD:DZ ERN:ER ETB:ET EUR:AD,AT,BE,BG,CY,EE,ES,FI,GR,HR,IE,LT,LU,LV,MC,ME,MT,NL,PT,SI,SK,SM,VA,XK,AX,GF,GP,MQ,RE,YT FJD:FJ FKP:FK GBP:GG,IM,JE GEL:GE GHS:GH GIP:GI GMD:GM GNF:GN GTQ:GT GYD:GY HKD:HK HNL:HN HTG:HT HUF:HU IDR:ID ILS:IL,PS IQD:IQ IRR:IR ISK:IS JMD:JM KES:KE KGS:KG KHR:KH KMF:KM KPW:KP KRW:KR KZT:KZ LAK:LA LBP:LB LKR:LK LRD:LR LSL:LS LYD:LY MAD:MA,EH MDL:MD MGA:MG MKD:MK MMK:MM MNT:MN MOP:MO MRU:MR MUR:MU MVR:MV MWK:MW MXN:MX MYR:MY MZN:MZ NAD:NA NGN:NG NIO:NI NOK:NO,SJ NPR:NP NZD:NZ,CK,NU,TK PAB:PA PEN:PE PGK:PG PHP:PH PKR:PK PLN:PL PYG:PY RON:RO RSD:RS RUB:RU RWF:RW SBD:SB SCR:SC SDG:SD SEK:SE SGD:SG SHP:SH SLE:SL SOS:SO SRD:SR SSP:SS STN:ST SYP:SY SZL:SZ THB:TH TJS:TJ TMT:TM TND:TN TOP:TO TRY:TR TTD:TT TWD:TW TZS:TZ UAH:UA UGX:UG UYU:UY UZS:UZ VES:VE VND:VN VUV:VU WST:WS XAF:CM,CF,CG,GA,GQ,TD XCD:AG,AI,DM,GD,KN,LC,MS,VC XOF:BJ,BF,CI,GW,ML,NE,SN,TG XPF:PF,NC,WF YER:YE ZAR:ZA ZMW:ZM').split(' ').flatMap(pair=>{const [code,countries]=pair.split(':');return countries.split(',').map(country=>[country,code]);})),
 };
 
 export async function detectRegionalCurrency(): Promise<string> {
@@ -118,7 +127,7 @@ export async function detectRegionalCurrency(): Promise<string> {
       }
       const parts = lang.split('-');
       if (parts.length > 1) {
-        const country = parts[parts.length - 1].toUpperCase();
+        const country = new Intl.Locale(lang).region || parts[parts.length - 1].toUpperCase();
         if (COUNTRY_CURRENCY_MAP[country]) {
           return COUNTRY_CURRENCY_MAP[country];
         }
