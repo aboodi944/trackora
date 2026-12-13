@@ -1071,6 +1071,27 @@ function MainAppContent() {
     queueAssetMutation(updated, baseVersion, 'upsert');
   };
 
+  const handleUpdateAssetFromPeople = (asset: ITAsset) => {
+    const now = Date.now();
+    const existing = assets.find((a) => a.id === asset.id);
+    const baseVersion = existing?.version || asset.version || 1;
+    const normalized = normalizeAssetForSync(
+      {
+        ...asset,
+        version: baseVersion + 1,
+        updatedAt: now,
+        updatedByDevice: deviceId,
+      },
+      deviceId,
+      now
+    );
+    setAssets((prev) => prev.map((a) => (a.id === asset.id ? normalized : a)));
+    if (selectedAsset && selectedAsset.id === asset.id) {
+      setSelectedAsset(normalized);
+    }
+    queueAssetMutation(normalized, baseVersion, 'upsert');
+  };
+
   const commitInventory = (next: ITAsset[], changes:{updated:ITAsset; baseVersion:number}[]) => {
     if (!changes.length) return;
     const uid=authUser?.uid??null;
@@ -1434,6 +1455,7 @@ function MainAppContent() {
               onOpenDriveModal={openDriveBackup}
               onExportData={()=>handleExportData()} inventory={visibleAssets} onImportAssets={importAssets} onTemplate={()=>handleExportData(true)}
               onResetData={handleResetData}
+              onUpdateAsset={handleUpdateAssetFromPeople}
             />
           )}
         </main>

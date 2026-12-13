@@ -523,8 +523,8 @@ describe('Trackora syncEngine', () => {
     expect(topBarTsx.includes('void onGoogleSignIn()')).toBe(true);
     expect(topBarTsx.includes('onCancelSignIn')).toBe(true);
     expect(topBarTsx.includes('showPersistentAuthErrorBar')).toBe(true);
-    expect(buildGradle.includes('versionCode 21')).toBe(true);
-    expect(buildGradle.includes('versionName "1.6.0"')).toBe(true);
+    expect(buildGradle.includes('versionCode 24')).toBe(true);
+    expect(buildGradle.includes('versionName "1.8.0"')).toBe(true);
   });
 
   it('filters warranty expired and expiring in 30 days accurately', () => {

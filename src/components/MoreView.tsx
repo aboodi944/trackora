@@ -16,10 +16,12 @@ import {
   Search,
   X,
   AlertCircle,
+  Users,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { PricingTier, SoftwareLicense, SyncStatusInfo, ITAsset } from '../types/asset';
 import { LicensesView } from './LicensesView';
+import { PeopleView } from './PeopleView';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LANGUAGES } from '../i18n/translations';
 import { isNativeAndroid, triggerNativeHaptic } from '../utils/nativeAndroid';
@@ -118,6 +120,7 @@ interface MoreViewProps {
   onOpenDriveModal: () => void;
   onExportData: () => Promise<boolean>;
   onResetData: () => void;
+  onUpdateAsset?: (asset: ITAsset) => void;
 }
 
 export const MoreView: React.FC<MoreViewProps> = ({
@@ -136,9 +139,10 @@ export const MoreView: React.FC<MoreViewProps> = ({
   onOpenDriveModal,
   onExportData, inventory, onImportAssets, onTemplate,
   onResetData,
+  onUpdateAsset,
 }) => {
   const { t, language, setLanguage, isRtl } = useLanguage();
-  const [subView, setSubView] = useState<'menu' | 'licenses'>('menu');
+  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people'>('menu');
   const [languagesOpen, setLanguagesOpen] = useState(false);
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const [currencySearch, setCurrencySearch] = useState('');
@@ -199,6 +203,34 @@ export const MoreView: React.FC<MoreViewProps> = ({
     );
   }
 
+  if (subView === 'people') {
+    return (
+      <div className="flex-1 overflow-y-auto px-4 py-4 pb-6" dir={isRtl ? 'rtl' : 'ltr'}>
+        <div className="mx-auto max-w-4xl space-y-4">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                void triggerNativeHaptic('tap');
+                setSubView('menu');
+              }}
+              className="min-h-[48px] px-3 -ms-2 rounded-full inline-flex items-center gap-2 text-sm font-semibold text-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)] transition-colors"
+            >
+              <ArrowLeft className={`w-5 h-5 ${isRtl ? 'rotate-180' : ''}`} aria-hidden="true" />
+              <span>{t('back')}</span>
+            </button>
+          </div>
+
+          <PeopleView
+            assets={inventory}
+            onUpdateAsset={onUpdateAsset || (() => {})}
+            authUserUid={authUser?.uid || null}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 overflow-y-auto px-4 py-4 pb-6" dir={isRtl ? 'rtl' : 'ltr'}>
       <div className="mx-auto max-w-3xl space-y-5">
@@ -218,6 +250,31 @@ export const MoreView: React.FC<MoreViewProps> = ({
             {t('operationsSection')}
           </h2>
           <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => {
+                void triggerNativeHaptic('tap');
+                setSubView('people');
+              }}
+              className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
+                <Users className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
+                  {t('navPeople')}
+                </div>
+                <div className="text-xs text-[var(--m3-on-surface-variant)]">
+                  {t('peopleDirectory')}
+                </div>
+              </div>
+              <ChevronRight
+                className={`w-5 h-5 text-[var(--m3-on-surface-subtle)] ${isRtl ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -644,7 +701,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </section>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.7.0
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.8.0
         </p>
 
         {/* Currency Change Confirmation Modal */}

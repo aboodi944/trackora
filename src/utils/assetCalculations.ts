@@ -90,6 +90,7 @@ export function getCategoryLabel(cat: AssetCategory): string {
     case 'monitor': return 'Display';
     case 'mobile': return 'Mobile Device';
     case 'peripheral': return 'Peripheral';
+    default: return String(cat || 'Asset');
   }
 }
 
