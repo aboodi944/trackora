@@ -67,10 +67,17 @@ import {
 } from './services/syncEngine';
 import {
   fetchRemoteCollectionsForAccount,
+  fetchWorkspaceCurrencyDoc,
   flushPendingOutbox,
   subscribeAccountCollections,
   syncUserProfileDoc,
+  syncWorkspaceCurrencyDoc,
 } from './services/firestoreSync';
+import {
+  detectRegionalCurrency,
+  getWorkspaceCurrency,
+  setWorkspaceCurrency,
+} from './utils/currency';
 
 const STORAGE_KEY_TIER = 'assetpulse_tier_v1';
 
@@ -116,6 +123,37 @@ function MainAppContent() {
     }
     return 'pro';
   });
+
+  const [currencyCode, setCurrencyCode] = useState<string>(() => {
+    const local = getWorkspaceCurrency(null);
+    return local !== 'USD' ? local : 'USD';
+  });
+
+  // Automatically detect regional currency for empty new unowned workspaces if no preference is stored
+  useEffect(() => {
+    if (localStorage.getItem('trackora_currency_local_v1') === null) {
+      void detectRegionalCurrency().then((detected) => {
+        if (detected && detected !== 'USD') {
+          setCurrencyCode(detected);
+          setWorkspaceCurrency(detected, null);
+        }
+      });
+    }
+  }, []);
+
+  const handleUpdateCurrency = useCallback(
+    (newCurrency: string) => {
+      const safe = (newCurrency || '').trim().toUpperCase();
+      if (!/^[A-Z]{3}$/.test(safe)) return;
+      setCurrencyCode(safe);
+      const uid = activeUidRef.current;
+      setWorkspaceCurrency(safe, uid);
+      if (uid) {
+        void syncWorkspaceCurrencyDoc(uid, safe, deviceId);
+      }
+    },
+    [deviceId]
+  );
 
   // Account & Cloud Sync state
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -390,8 +428,21 @@ function MainAppContent() {
 
     const runAccountRestore = async () => {
       try {
-        const remote = await fetchRemoteCollectionsForAccount(uid, deviceId);
+        const [remote, remoteCurrency] = await Promise.all([
+          fetchRemoteCollectionsForAccount(uid, deviceId),
+          fetchWorkspaceCurrencyDoc(uid),
+        ]);
         if (cancelled || activeUidRef.current !== uid) return;
+
+        if (remoteCurrency && /^[A-Z]{3}$/.test(remoteCurrency)) {
+          setCurrencyCode(remoteCurrency);
+          setWorkspaceCurrency(remoteCurrency, uid);
+        } else {
+          // If no remote currency setting document exists yet, create one if workspace is brand new (transaction safely creates if missing)
+          const localCurr = getWorkspaceCurrency(uid);
+          void syncWorkspaceCurrencyDoc(uid, localCurr, deviceId);
+        }
+
         const pending = loadOutbox(undefined, uid);
         const mergedAssets = mergeRemoteWithLocal('asset', assetsRef.current, remote.assets, pending);
         const mergedLicenses = mergeRemoteWithLocal('license', licensesRef.current, remote.licenses, pending);

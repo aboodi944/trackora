@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DynamicThemePlugin.class);
         registerPlugin(GoogleAuthPlugin.class);
         registerPlugin(LabelPrintPlugin.class);
+        registerPlugin(RegionLocalePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

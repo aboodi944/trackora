@@ -29,6 +29,7 @@ interface AssetDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   asset: ITAsset | null;
+  currencyCode?: string;
   onCheckOut: (asset: ITAsset) => void;
   onCheckIn: (asset: ITAsset) => void;
   onPrintLabel: (asset: ITAsset) => void;
@@ -41,6 +42,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
   isOpen,
   onClose,
   asset,
+  currencyCode = 'USD',
   onCheckOut,
   onCheckIn,
   onPrintLabel,
@@ -233,19 +235,19 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                   <div className="trackora-modal-card-alt p-3 rounded-2xl">
                     <span className="text-[11px] trackora-modal-muted block">{t('purchaseCost')}</span>
                     <span className="text-sm font-semibold trackora-modal-title tabular-nums mt-0.5 block">
-                      {formatCurrency(asset.purchaseCost)}
+                      {formatCurrency(asset.purchaseCost, currencyCode)}
                     </span>
                   </div>
                   <div className="trackora-modal-card-alt p-3 rounded-2xl">
                     <span className="text-[11px] trackora-modal-muted block">{t('depreciation')}</span>
                     <span className="text-sm font-semibold text-[var(--m3-tone-danger-text)] tabular-nums mt-0.5 block">
-                      -{formatCurrency(dep.accumulatedDepreciation)}
+                      -{formatCurrency(dep.accumulatedDepreciation, currencyCode)}
                     </span>
                   </div>
                   <div className="trackora-modal-card-alt p-3 rounded-2xl">
                     <span className="text-[11px] trackora-modal-muted block">{t('currentBookValue')}</span>
                     <span className="text-sm font-semibold text-[var(--m3-tone-success-text)] tabular-nums mt-0.5 block">
-                      {formatCurrency(dep.currentBookValue)}
+                      {formatCurrency(dep.currentBookValue, currencyCode)}
                     </span>
                   </div>
                 </div>
@@ -515,7 +517,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                           {m.issue}
                         </span>
                         <span className="tabular-nums text-[var(--m3-tone-success-text)] font-bold text-sm shrink-0">
-                          {formatCurrency(m.cost)}
+                          {formatCurrency(m.cost, currencyCode)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-xs trackora-modal-muted">

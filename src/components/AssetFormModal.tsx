@@ -22,6 +22,7 @@ interface AssetFormModalProps {
   initialAsset?: ITAsset | null;
   initialSerial?: string | null;
   assets?: ITAsset[];
+  currencyCode?: string;
 }
 
 const CATEGORY_OPTIONS: { value: AssetCategory; label: string; hint: string }[] = [
@@ -79,6 +80,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
   initialAsset,
   initialSerial,
   assets = [],
+  currencyCode = 'USD',
 }) => {
   const { t, isRtl } = useLanguage();
 
@@ -554,7 +556,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               <div className="space-y-4">
                 <div>
                   <label htmlFor="asset-purchase-cost" className="block text-xs font-semibold trackora-field-label mb-1.5">
-                    Purchase Price ($)
+                    Purchase Price ({currencyCode})
                   </label>
                   <input
                     id="asset-purchase-cost"
@@ -570,7 +572,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
 
                 <div>
                   <label htmlFor="asset-residual-value" className="block text-xs font-semibold trackora-field-label mb-1.5">
-                    Salvage Value ($)
+                    Salvage Value ({currencyCode})
                   </label>
                   <input
                     id="asset-residual-value"

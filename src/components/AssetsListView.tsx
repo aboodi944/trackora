@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   Search,
   Plus,
@@ -22,8 +22,12 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 import { triggerNativeHaptic } from '../utils/nativeAndroid';
 
+const ESTIMATED_ROW_HEIGHT = 76;
+const VIRTUAL_OVERSCAN = 6;
+
 interface AssetsListViewProps {
   assets: ITAsset[];
+  currencyCode?: string;
   onSelectAsset: (asset: ITAsset) => void;
   onOpenAddModal: () => void;
   onOpenScanner: () => void;
@@ -31,6 +35,7 @@ interface AssetsListViewProps {
 
 export const AssetsListView: React.FC<AssetsListViewProps> = ({
   assets,
+  currencyCode = 'USD',
   onSelectAsset,
   onOpenAddModal,
   onOpenScanner,
@@ -40,6 +45,31 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<AssetCategory | 'all'>('all');
   const [selectedStatus, setSelectedStatus] = useState<AssetStatus | 'all'>('all');
   const [selectedWarrantyFilter, setSelectedWarrantyFilter] = useState<'all' | 'expired' | 'expiring_30'>('all');
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(600);
+
+  const handleScroll = useCallback(() => {
+    if (scrollContainerRef.current) {
+      setScrollTop(scrollContainerRef.current.scrollTop);
+    }
+  }, []);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    setViewportHeight(el.clientHeight || 600);
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.height > 0) {
+          setViewportHeight(entry.contentRect.height);
+        }
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const todayIso = new Date().toISOString().split('T')[0];
   const thirtyDaysIso = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
@@ -96,6 +126,27 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
 
     return matchesSearch && matchesCategory && matchesStatus && matchesWarranty;
   });
+
+  const isVirtualized = filteredAssets.length > 25;
+  const { visibleSlice, topSpacerHeight, bottomSpacerHeight } = useMemo(() => {
+    if (!isVirtualized) {
+      return {
+        visibleSlice: filteredAssets,
+        topSpacerHeight: 0,
+        bottomSpacerHeight: 0,
+      };
+    }
+    const startIndex = Math.max(0, Math.floor(scrollTop / ESTIMATED_ROW_HEIGHT) - VIRTUAL_OVERSCAN);
+    const endIndex = Math.min(
+      filteredAssets.length,
+      Math.ceil((scrollTop + viewportHeight) / ESTIMATED_ROW_HEIGHT) + VIRTUAL_OVERSCAN
+    );
+    return {
+      visibleSlice: filteredAssets.slice(startIndex, endIndex),
+      topSpacerHeight: startIndex * ESTIMATED_ROW_HEIGHT,
+      bottomSpacerHeight: Math.max(0, (filteredAssets.length - endIndex) * ESTIMATED_ROW_HEIGHT),
+    };
+  }, [filteredAssets, isVirtualized, scrollTop, viewportHeight]);
 
   const renderCategoryIcon = (cat: AssetCategory) => {
     switch (cat) {
@@ -246,7 +297,11 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
       </div>
 
       {/* Drive-Style Hardware List */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 pb-6">
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto px-4 py-4 pb-6"
+      >
         <div className="mx-auto max-w-5xl">
           {filteredAssets.length === 0 ? (
             <div className="trackora-card rounded-3xl p-8 text-center space-y-3 mt-2">
@@ -274,7 +329,8 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
             </div>
           ) : (
             <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
-              {filteredAssets.map((asset) => {
+              {topSpacerHeight > 0 && <div style={{ height: topSpacerHeight }} aria-hidden="true" />}
+              {visibleSlice.map((asset) => {
                 const statusInfo = getStatusDetails(asset.status);
                 const dep = calculateDepreciation(asset);
 
@@ -317,7 +373,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums">
-                        {formatCurrency(dep.currentBookValue)}
+                        {formatCurrency(dep.currentBookValue, currencyCode)}
                       </span>
                       <ChevronRight
                         className={`w-4 h-4 text-[var(--m3-on-surface-subtle)] ${isRtl ? 'rotate-180' : ''}`}
@@ -327,6 +383,7 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
                   </button>
                 );
               })}
+              {bottomSpacerHeight > 0 && <div style={{ height: bottomSpacerHeight }} aria-hidden="true" />}
             </div>
           )}
         </div>

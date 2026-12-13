@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   KeyRound,
   Sparkles,
@@ -12,6 +12,10 @@ import {
   Palette,
   Trash2,
   UserCheck,
+  Coins,
+  Search,
+  X,
+  AlertCircle,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { PricingTier, SoftwareLicense, SyncStatusInfo } from '../types/asset';
@@ -19,6 +23,7 @@ import { LicensesView } from './LicensesView';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LANGUAGES } from '../i18n/translations';
 import { isNativeAndroid, triggerNativeHaptic } from '../utils/nativeAndroid';
+import { ISO_CURRENCIES, CurrencyInfo } from '../utils/currency';
 
 interface MoreViewProps {
   authUser: User | null;
@@ -27,6 +32,8 @@ interface MoreViewProps {
   activeTier: PricingTier;
   dynamicColorsEnabled: boolean;
   isDynamicColorSupported: boolean;
+  currencyCode?: string;
+  onUpdateCurrency?: (currency: string) => void;
   onToggleDynamicColors: (enabled: boolean) => void;
   onOpenAccountSheet: () => void;
   onAddLicense: (lic: SoftwareLicense) => void;
@@ -43,6 +50,8 @@ export const MoreView: React.FC<MoreViewProps> = ({
   activeTier,
   dynamicColorsEnabled,
   isDynamicColorSupported,
+  currencyCode = 'USD',
+  onUpdateCurrency,
   onToggleDynamicColors,
   onOpenAccountSheet,
   onAddLicense,
@@ -54,8 +63,33 @@ export const MoreView: React.FC<MoreViewProps> = ({
   const { t, language, setLanguage, isRtl } = useLanguage();
   const [subView, setSubView] = useState<'menu' | 'licenses'>('menu');
   const [languagesOpen, setLanguagesOpen] = useState(false);
+  const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
+  const [currencySearch, setCurrencySearch] = useState('');
+  const [pendingCurrencyToConfirm, setPendingCurrencyToConfirm] = useState<CurrencyInfo | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
+
+  const currentCurrencyInfo = useMemo(() => {
+    return ISO_CURRENCIES.find((c) => c.code === currencyCode) || {
+      code: currencyCode,
+      symbol: currencyCode,
+      nameEn: currencyCode,
+      nameAr: currencyCode,
+      decimals: 2,
+    };
+  }, [currencyCode]);
+
+  const filteredCurrencies = useMemo(() => {
+    const q = currencySearch.trim().toLowerCase();
+    if (!q) return ISO_CURRENCIES;
+    return ISO_CURRENCIES.filter(
+      (c) =>
+        c.code.toLowerCase().includes(q) ||
+        c.nameEn.toLowerCase().includes(q) ||
+        c.nameAr.includes(q) ||
+        c.symbol.includes(q)
+    );
+  }, [currencySearch]);
 
   if (subView === 'licenses') {
     return (
@@ -75,7 +109,11 @@ export const MoreView: React.FC<MoreViewProps> = ({
             </button>
           </div>
 
-          <LicensesView licenses={licenses} onAddLicense={onAddLicense} />
+          <LicensesView
+            licenses={licenses}
+            currencyCode={currencyCode}
+            onAddLicense={onAddLicense}
+          />
         </div>
       </div>
     );
@@ -355,6 +393,109 @@ export const MoreView: React.FC<MoreViewProps> = ({
               )}
             </div>
 
+            {/* Workspace Currency Selection */}
+            <div>
+              <button
+                type="button"
+                aria-expanded={currencyPickerOpen}
+                aria-controls="more-currency-list"
+                onClick={() => {
+                  void triggerNativeHaptic('tap');
+                  setCurrencyPickerOpen((prev) => !prev);
+                }}
+                className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-start hover:bg-[var(--m3-surface-container)] transition-colors"
+              >
+                <div className="w-10 h-10 rounded-2xl bg-[var(--m3-surface-container)] text-[var(--m3-primary)] flex items-center justify-center shrink-0">
+                  <Coins className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
+                    {t('workspaceCurrency')}
+                  </div>
+                  <div className="text-xs text-[var(--m3-on-surface-variant)] flex items-center gap-1.5">
+                    <span className="font-mono font-bold text-[var(--m3-primary)]">{currencyCode}</span>
+                    <span>·</span>
+                    <span>{isRtl ? currentCurrencyInfo.nameAr : currentCurrencyInfo.nameEn} ({currentCurrencyInfo.symbol})</span>
+                  </div>
+                </div>
+                <ChevronDown
+                  className={`w-5 h-5 text-[var(--m3-on-surface-subtle)] transition-transform ${
+                    currencyPickerOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {currencyPickerOpen && (
+                <div
+                  id="more-currency-list"
+                  className="px-3 pb-3 pt-1 space-y-2 bg-[var(--m3-surface-container)]/60"
+                >
+                  {/* Search Currency Input */}
+                  <div className="relative">
+                    <Search
+                      className={`absolute top-1/2 -translate-y-1/2 ${isRtl ? 'right-3' : 'left-3'} w-4 h-4 text-[var(--m3-on-surface-variant)]`}
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="text"
+                      value={currencySearch}
+                      onChange={(e) => setCurrencySearch(e.target.value)}
+                      placeholder={t('searchCurrency')}
+                      className={`w-full min-h-[40px] text-xs ${
+                        isRtl ? 'pr-9 pl-8' : 'pl-9 pr-8'
+                      } rounded-xl bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] border border-transparent focus:outline-none focus:ring-1 focus:ring-[var(--m3-primary)]`}
+                    />
+                    {currencySearch && (
+                      <button
+                        type="button"
+                        onClick={() => setCurrencySearch('')}
+                        className={`absolute top-1/2 -translate-y-1/2 ${isRtl ? 'left-2.5' : 'right-2.5'} w-6 h-6 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)]`}
+                        aria-label={t('clearSearch')}
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Currencies Scrollable List */}
+                  <ul className="max-h-60 overflow-y-auto space-y-1 pr-1">
+                    {filteredCurrencies.map((c) => {
+                      const active = c.code === currencyCode;
+                      return (
+                        <li key={c.code}>
+                          <button
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => {
+                              void triggerNativeHaptic('tap');
+                              if (active) {
+                                setCurrencyPickerOpen(false);
+                                return;
+                              }
+                              setPendingCurrencyToConfirm(c);
+                            }}
+                            className={`w-full min-h-[44px] px-3 rounded-xl flex items-center justify-between gap-2 text-start text-xs transition-colors ${
+                              active
+                                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] font-semibold'
+                                : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-high)]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-mono font-bold w-10 shrink-0">{c.code}</span>
+                              <span className="text-[var(--m3-on-surface-variant)] shrink-0 w-8 text-center">{c.symbol}</span>
+                              <span className="truncate">{isRtl ? c.nameAr : c.nameEn}</span>
+                            </div>
+                            {active && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </div>
+
             {/* Opt-In Android 12+ System Wallpaper Colors */}
             <button
               type="button"
@@ -401,6 +542,62 @@ export const MoreView: React.FC<MoreViewProps> = ({
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
           {t('appName')} · {t('appVersionLabel')}
         </p>
+
+        {/* Currency Change Confirmation Modal */}
+        {pendingCurrencyToConfirm && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-currency-change-title"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
+            <div
+              dir={isRtl ? 'rtl' : 'ltr'}
+              className="w-full max-w-md rounded-3xl bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface)] p-6 space-y-4 shadow-xl border border-[var(--m3-outline-variant)]"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <AlertCircle className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <h3 id="confirm-currency-change-title" className="text-base font-bold">
+                    {t('changeCurrencyTitle')}
+                  </h3>
+                  <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1.5 leading-relaxed">
+                    {t('changeCurrencyNotice')
+                      .replace('{from}', currencyCode)
+                      .replace('{to}', pendingCurrencyToConfirm.code)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingCurrencyToConfirm(null)}
+                  className="min-h-[44px] px-4 rounded-full trackora-btn-surface text-xs font-semibold"
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const chosen = pendingCurrencyToConfirm.code;
+                    setPendingCurrencyToConfirm(null);
+                    setCurrencyPickerOpen(false);
+                    if (onUpdateCurrency) {
+                      onUpdateCurrency(chosen);
+                    }
+                    setStatusMessage(`${t('currencyChangedSuccess')} ${chosen}`);
+                  }}
+                  className="min-h-[44px] px-5 rounded-full trackora-btn-primary text-xs font-semibold"
+                >
+                  {t('confirmCurrencyChange')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

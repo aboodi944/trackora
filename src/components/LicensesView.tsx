@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 
 interface LicensesViewProps {
   licenses: SoftwareLicense[];
+  currencyCode?: string;
   onAddLicense: (license: SoftwareLicense) => void;
 }
 
@@ -17,7 +18,11 @@ const LICENSE_CATEGORIES: SoftwareLicense['category'][] = [
   'Infrastructure',
 ];
 
-export const LicensesView: React.FC<LicensesViewProps> = ({ licenses, onAddLicense }) => {
+export const LicensesView: React.FC<LicensesViewProps> = ({
+  licenses,
+  currencyCode = 'USD',
+  onAddLicense,
+}) => {
   const { t, isRtl } = useLanguage();
   const [isAdding, setIsAdding] = useState(false);
   const [name, setName] = useState('');
@@ -87,7 +92,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({ licenses, onAddLicen
                 {t('annualCostLabel')}
               </span>
               <span className="text-base font-bold text-[var(--m3-primary)] tabular-nums">
-                {formatCurrency(totalAnnualSpend)}
+                {formatCurrency(totalAnnualSpend, currencyCode)}
               </span>
             </div>
             <button
@@ -185,7 +190,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({ licenses, onAddLicen
             </div>
             <div>
               <label htmlFor="lic-cost" className="text-xs font-medium trackora-field-label block mb-1">
-                {t('annualCostLabel')} ($)
+                {t('annualCostLabel')} ({currencyCode})
               </label>
               <input
                 id="lic-cost"
@@ -273,7 +278,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({ licenses, onAddLicen
 
                   <div className="text-end shrink-0">
                     <span className="text-sm font-bold text-[var(--m3-on-surface)] tabular-nums block">
-                      {formatCurrency(lic.annualCost)}/yr
+                      {formatCurrency(lic.annualCost, currencyCode)}/yr
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs text-[var(--m3-on-surface-variant)] tabular-nums">
                       <Users className="w-3.5 h-3.5" aria-hidden="true" />

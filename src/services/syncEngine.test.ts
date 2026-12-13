@@ -518,12 +518,13 @@ describe('Trackora syncEngine', () => {
     expect(mainActivityJava.includes('registerPlugin(DynamicThemePlugin.class)')).toBe(true);
     expect(mainActivityJava.includes('registerPlugin(BackupFilePlugin.class)')).toBe(true);
     expect(mainActivityJava.includes('registerPlugin(LabelPrintPlugin.class)')).toBe(true);
+    expect(mainActivityJava.includes('registerPlugin(RegionLocalePlugin.class)')).toBe(true);
     // Signed-out header tap calls onGoogleSignIn directly and provides cancel/retry outside closed sheet
     expect(topBarTsx.includes('void onGoogleSignIn()')).toBe(true);
     expect(topBarTsx.includes('onCancelSignIn')).toBe(true);
     expect(topBarTsx.includes('showPersistentAuthErrorBar')).toBe(true);
-    expect(buildGradle.includes('versionCode 20')).toBe(true);
-    expect(buildGradle.includes('versionName "1.5.9"')).toBe(true);
+    expect(buildGradle.includes('versionCode 21')).toBe(true);
+    expect(buildGradle.includes('versionName "1.6.0"')).toBe(true);
   });
 
   it('filters warranty expired and expiring in 30 days accurately', () => {

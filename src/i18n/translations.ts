@@ -175,6 +175,14 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     exportBackup: 'Export Excel (.xlsx)',
     backupExported: 'Backup exported.',
     backupExportFailed: 'Could not export the backup. Try another save location.',
+    workspaceCurrency: 'Workspace Currency',
+    workspaceCurrencyDesc: 'Pinned currency for valuations, license costs, and Excel export',
+    searchCurrency: 'Search currency (code or name)',
+    changeCurrencyTitle: 'Change Workspace Currency?',
+    changeCurrencyNotice: 'Changing currency from {from} to {to} will treat existing figures as {to} without converting numerical amounts. This applies to your entire workspace inventory.',
+    confirmCurrencyChange: 'Confirm Currency Change',
+    currencyChangedSuccess: 'Workspace currency set to',
+    allCurrencies: 'All Currencies',
 
     // Asset Details & Handover
     overviewAndValuation: 'Overview & Valuation',
@@ -455,6 +463,14 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     exportBackup: 'تصدير Excel (.xlsx)',
     backupExported: 'تم تصدير النسخة الاحتياطية.',
     backupExportFailed: 'تعذّر تصدير النسخة الاحتياطية. جرّب موقع حفظ آخر.',
+    workspaceCurrency: 'عملة مساحة العمل',
+    workspaceCurrencyDesc: 'العملة المثبتة للتقييمات وتكاليف التراخيص وتصدير Excel',
+    searchCurrency: 'ابحث عن العملة (الرمز أو الاسم)',
+    changeCurrencyTitle: 'تغيير عملة مساحة العمل؟',
+    changeCurrencyNotice: 'تغيير العملة من {from} إلى {to} سيعامل الأرقام الحالية كـ {to} دون تحويل المبالغ رقمياً. ينطبق هذا على كامل مخزون مساحة العمل.',
+    confirmCurrencyChange: 'تأكيد تغيير العملة',
+    currencyChangedSuccess: 'تم تعيين عملة مساحة العمل إلى',
+    allCurrencies: 'جميع العملات',
 
     // Asset Details & Handover (Arabic)
     overviewAndValuation: 'نظرة عامة والتقييم',

@@ -260,6 +260,23 @@ service cloud.firestore {
         ]);
       allow delete: if false;
 
+      match /settings/currency {
+        function validCurrency() {
+          let data = request.resource.data;
+          return data.keys().hasOnly(['currencyCode', 'updatedAt', 'updatedByDevice', 'serverCreatedAt', 'serverUpdatedAt'])
+            && data.currencyCode is string && data.currencyCode.matches('^[A-Z]{3}$')
+            && data.updatedAt is int && data.updatedAt >= 0
+            && isValidId(data.updatedByDevice)
+            && data.serverUpdatedAt == request.time;
+        }
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && validCurrency()
+          && incoming().serverCreatedAt == request.time;
+        allow update: if isOwner(userId) && validCurrency()
+          && incoming().serverCreatedAt == existing().serverCreatedAt;
+        allow list, delete: if false;
+      }
+
       match /assets/{assetId} {
         allow get: if isOwner(userId) && isValidId(assetId);
         allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid;

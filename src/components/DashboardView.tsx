@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ScanBarcode,
   Plus,
@@ -27,15 +27,17 @@ import { triggerNativeHaptic } from '../utils/nativeAndroid';
 interface DashboardViewProps {
   assets: ITAsset[];
   licenses: SoftwareLicense[];
+  currencyCode?: string;
   onOpenScanner: () => void;
   onOpenAddModal: () => void;
   onSelectAsset: (asset: ITAsset) => void;
   onViewAllAssets: () => void;
 }
 
-export const DashboardView: React.FC<DashboardViewProps> = ({
+export const DashboardView: React.FC<DashboardViewProps> = React.memo(({
   assets,
   licenses,
+  currencyCode = 'USD',
   onOpenScanner,
   onOpenAddModal,
   onSelectAsset,
@@ -44,22 +46,53 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const { t, isRtl } = useLanguage();
   const [metricsExpanded, setMetricsExpanded] = useState(false);
 
-  const totalOriginalCost = assets.reduce((sum, a) => sum + (a.purchaseCost || 0), 0);
-  const totalBookValue = assets.reduce((sum, a) => sum + calculateDepreciation(a).currentBookValue, 0);
-  const totalDepreciated = Math.max(0, totalOriginalCost - totalBookValue);
+  const {
+    totalOriginalCost,
+    totalBookValue,
+    totalDepreciated,
+    inUseCount,
+    availableCount,
+    maintenanceCount,
+    utilizationRate,
+    expiringWarranties,
+    recentAssets,
+  } = useMemo(() => {
+    let originalCost = 0;
+    let bookValue = 0;
+    let inUse = 0;
+    let available = 0;
+    let maintenance = 0;
 
-  const inUseCount = assets.filter((a) => a.status === 'in_use').length;
-  const availableCount = assets.filter((a) => a.status === 'available').length;
-  const maintenanceCount = assets.filter((a) => a.status === 'maintenance').length;
-  const utilizationRate = assets.length > 0 ? Math.round((inUseCount / assets.length) * 100) : 0;
+    for (let i = 0; i < assets.length; i++) {
+      const a = assets[i];
+      originalCost += a.purchaseCost || 0;
+      bookValue += calculateDepreciation(a).currentBookValue;
+      if (a.status === 'in_use') inUse++;
+      else if (a.status === 'available') available++;
+      else if (a.status === 'maintenance') maintenance++;
+    }
 
-  const expiringWarranties = assets.filter((a) => {
-    if (!a.warrantyExpires || !a.warrantyExpires.trim()) return false;
-    const { days, isNear, isExpired } = getDaysUntilWarranty(a.warrantyExpires);
-    return isNear || (isExpired && days > -365);
-  });
+    const depreciated = Math.max(0, originalCost - bookValue);
+    const rate = assets.length > 0 ? Math.round((inUse / assets.length) * 100) : 0;
 
-  const recentAssets = assets.slice(0, 4);
+    const expiring = assets.filter((a) => {
+      if (!a.warrantyExpires || !a.warrantyExpires.trim()) return false;
+      const { days, isNear, isExpired } = getDaysUntilWarranty(a.warrantyExpires);
+      return isNear || (isExpired && days > -365);
+    });
+
+    return {
+      totalOriginalCost: originalCost,
+      totalBookValue: bookValue,
+      totalDepreciated: depreciated,
+      inUseCount: inUse,
+      availableCount: available,
+      maintenanceCount: maintenance,
+      utilizationRate: rate,
+      expiringWarranties: expiring,
+      recentAssets: assets.slice(0, 4),
+    };
+  }, [assets]);
 
   const renderCategoryIcon = (category: AssetCategory) => {
     switch (category) {
@@ -107,7 +140,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {t('fleetValueLabel')}
               </span>
               <div className="text-xl font-semibold text-[var(--m3-primary)] tabular-nums mt-1">
-                {formatCurrency(totalBookValue)}
+                {formatCurrency(totalBookValue, currencyCode)}
               </div>
             </div>
           </div>
@@ -284,7 +317,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums">
-                        {formatCurrency(dep.currentBookValue)}
+                        {formatCurrency(dep.currentBookValue, currencyCode)}
                       </span>
                       <ChevronRight
                         className={`w-4 h-4 text-[var(--m3-on-surface-subtle)] ${isRtl ? 'rotate-180' : ''}`}
@@ -343,7 +376,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {t('purchaseCost')}
                   </span>
                   <span className="text-sm font-semibold text-[var(--m3-on-surface)] tabular-nums mt-0.5 block">
-                    {formatCurrency(totalOriginalCost)}
+                    {formatCurrency(totalOriginalCost, currencyCode)}
                   </span>
                 </div>
                 <div className="rounded-2xl bg-[var(--m3-surface-container)] p-3">
@@ -351,7 +384,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {t('depreciation')}
                   </span>
                   <span className="text-sm font-semibold text-[var(--m3-tone-danger-text)] tabular-nums mt-0.5 block">
-                    -{formatCurrency(totalDepreciated)}
+                    -{formatCurrency(totalDepreciated, currencyCode)}
                   </span>
                 </div>
               </div>
@@ -363,4 +396,4 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
     </div>
   );
-};
+});

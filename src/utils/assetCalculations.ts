@@ -32,13 +32,7 @@ export function calculateDepreciation(asset: ITAsset) {
   };
 }
 
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(Number.isFinite(amount) ? amount : 0);
-}
+export { formatCurrency } from './currency';
 
 export function getStatusDetails(status: AssetStatus) {
   switch (status) {

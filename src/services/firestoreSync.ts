@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDocFromServer,
   getDocs,
   getDocsFromServer,
   onSnapshot,
@@ -248,6 +249,52 @@ export async function syncUserProfileDoc(user: User, deviceId: string): Promise<
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, profilePath);
   }
+}
+
+export async function syncWorkspaceCurrencyDoc(
+  uid: string,
+  currencyCode: string,
+  deviceId: string
+): Promise<void> {
+  if (!isValidStableId(uid) || !/^[A-Z]{3}$/.test(currencyCode)) return;
+  const path = `users/${uid}/settings/currency`;
+  const ref = doc(db, 'users', uid, 'settings', 'currency');
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const now = Date.now();
+      const payload: Record<string, unknown> = {
+        currencyCode,
+        updatedAt: now,
+        updatedByDevice: isValidStableId(deviceId) ? deviceId : 'dev-unknown',
+        serverUpdatedAt: serverTimestamp(),
+      };
+      if (!snap.exists()) {
+        tx.set(ref, { ...payload, serverCreatedAt: serverTimestamp() });
+      } else {
+        tx.update(ref, payload);
+      }
+    });
+  } catch (err) {
+    console.warn(`[Trackora Currency] Failed to sync currency setting to ${path}:`, err);
+  }
+}
+
+export async function fetchWorkspaceCurrencyDoc(uid: string): Promise<string | null> {
+  if (!isValidStableId(uid)) return null;
+  const ref = doc(db, 'users', uid, 'settings', 'currency');
+  try {
+    const snap = await getDocFromServer(ref);
+    if (snap.exists()) {
+      const data = snap.data();
+      if (typeof data.currencyCode === 'string' && /^[A-Z]{3}$/.test(data.currencyCode)) {
+        return data.currencyCode;
+      }
+    }
+  } catch {
+    // If offline or rule error, ignore
+  }
+  return null;
 }
 
 export function buildOwnerCollectionQuery(uid: string, subCol: 'assets' | 'licenses') {
