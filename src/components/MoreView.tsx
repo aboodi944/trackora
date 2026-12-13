@@ -276,6 +276,7 @@ interface MoreViewProps {
   onExportData: () => Promise<boolean>;
   onResetData: () => void;
   onUpdateAsset?: (asset: ITAsset) => void;
+  onCommitHandover: (assets: ITAsset[]) => void;
 }
 
 export const MoreView: React.FC<MoreViewProps> = ({
@@ -295,6 +296,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
   onExportData, inventory, onImportAssets, onTemplate, onMoveLocation,
   onResetData,
   onUpdateAsset,
+  onCommitHandover,
 }) => {
   const { t, language, setLanguage, isRtl } = useLanguage();
   const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations' | 'reminders'>('menu');
@@ -380,6 +382,8 @@ export const MoreView: React.FC<MoreViewProps> = ({
           </div>
 
           <PeopleView
+            key={authUser?.uid ? "account." + authUser.uid : "guest"}
+            onCommitHandover={onCommitHandover}
             assets={inventory}
             onUpdateAsset={onUpdateAsset || (() => {})}
             authUserUid={authUser?.uid || null}
@@ -861,7 +865,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </section>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.1
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.2
         </p>
 
         {/* Currency Change Confirmation Modal */}
@@ -923,3 +927,5 @@ export const MoreView: React.FC<MoreViewProps> = ({
     </div>
   );
 };
+
+// Equipment kits use the shared batch handover callback.

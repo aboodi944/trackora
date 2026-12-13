@@ -1568,3 +1568,4 @@ export default function App() {
   );
 }
 
+// Equipment handovers are validated and queued together.
