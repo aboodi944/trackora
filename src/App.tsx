@@ -1124,8 +1124,7 @@ function MainAppContent() {
       updatedAt: now,
       updatedByDevice: deviceId,
     };
-    setAssets((prev) => prev.map((a) => (a.id === target.id ? updated : a)));
-    queueAssetMutation(updated, baseVersion, 'upsert');
+    commitInventory(assetsRef.current.map(a=>a.id===target.id?updated:a),[{updated,baseVersion}]);
   };
 
   const handleAddLicense = (lic: SoftwareLicense) => {
@@ -1536,3 +1535,4 @@ export default function App() {
     </LanguageProvider>
   );
 }
+

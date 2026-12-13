@@ -221,7 +221,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       return;
     }
 
-    if (!category || !status) {
+    if (!category.trim() || category.trim().toLowerCase()==='all' || !status) {
       setFormError(isRtl ? 'اختر الفئة والحالة قبل الحفظ.' : 'Choose a category and status before saving.');
       return;
     }
@@ -245,7 +245,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       serialNumber: serialNumber.trim(),
       model: trimmedModel,
       manufacturer: trimmedManufacturer,
-      category,
+      category: category.trim(),
       status,
       location: location.trim(),
       purchaseDate: safePurchaseDate,
@@ -258,7 +258,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
       storage: storage.trim(),
       operatingSystem: operatingSystem.trim(),
       assignedUser: assignedUser.trim() || undefined,
-      department: department ? (department as Department) : undefined,
+      department: department.trim() || undefined,
       notes: notes.trim(),
     });
     onClose();
@@ -456,7 +456,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
                   </h3>
                 </div>
                 <span className="text-xs font-medium trackora-field-muted">
-                  {CATEGORY_OPTIONS.find((c) => c.value === category)?.label}
+                  {CATEGORY_OPTIONS.find((c) => c.value === category)?.label || category}
                 </span>
               </div>
 
@@ -495,6 +495,14 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
               </div>
             </section>
 
+            <section className="trackora-asset-modal-card rounded-3xl p-4 space-y-3">
+              <label className="block text-sm font-semibold">{isRtl?'فئة مخصصة':'Custom category'}
+                <input className="trackora-field mt-2 w-full min-h-12 rounded-2xl px-3" maxLength={48} value={CATEGORY_OPTIONS.some(o=>o.value===category)?'':category} onChange={e=>setCategory(e.target.value)} />
+              </label>
+              <div className="flex flex-wrap gap-2">{Array.from(new Set(assets.map(a=>a.category))).filter(c=>!CATEGORY_OPTIONS.some(o=>o.value===c)).map(c=><button type="button" key={c} aria-pressed={category===c} className="trackora-option-btn rounded-full min-h-12 px-4" onClick={()=>setCategory(c)}>{c}</button>)}</div>
+              <label className="block text-sm font-semibold">{t('department')}<input maxLength={80} className="trackora-field mt-2 w-full min-h-12 rounded-2xl px-3" value={department} onChange={e=>setDepartment(e.target.value)} /></label>
+              <div className="flex flex-wrap gap-2">{Array.from(new Set(assets.map(a=>a.department).filter(Boolean))).map(d=><button type="button" key={d} className="trackora-option-btn rounded-full min-h-12 px-4" onClick={()=>setDepartment(d!)}>{d}</button>)}</div>
+            </section>
             {/* Section 3: Inline Status Selection */}
             <section className="trackora-asset-modal-card rounded-3xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -823,3 +831,4 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
     </div>
   );
 };
+

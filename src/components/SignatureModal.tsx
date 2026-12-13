@@ -1,3 +1,4 @@
+// Use the asset department when available and allow handover to a new team.
 import React, { useRef, useState, useEffect } from 'react';
 import { X, Check, RotateCcw, PenTool, ShieldCheck, Laptop, AlertCircle } from 'lucide-react';
 import { ITAsset, Department } from '../types/asset';
@@ -53,13 +54,14 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
 
   const [employeeName, setEmployeeName] = useState('');
   const [employeeEmail, setEmployeeEmail] = useState('');
-  const [department, setDepartment] = useState<Department>('IT & Infrastructure');
+  const [department, setDepartment] = useState<Department>('');
   const [condition, setCondition] = useState<'Brand New' | 'Excellent' | 'Good' | 'Fair'>('Excellent');
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    setDepartment(asset?.department || '');
     setHasSignature(false);
     setEmployeeName('');
     setEmployeeEmail('');
@@ -151,6 +153,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
   };
 
   const handleConfirm = () => {
+    if (!department.trim()) {setFormError(t('department')); return;}
     if (!employeeName.trim()) {
       setFormError(t('enterEmployeeName'));
       nameInputRef.current?.focus();
@@ -163,7 +166,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
     onConfirmHandover({
       assignedTo: employeeName.trim(),
       employeeEmail: employeeEmail.trim(),
-      department,
+      department: department.trim(),
       condition,
       signatureDataUrl,
       notes: notes.trim() || undefined,
@@ -281,6 +284,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
             <span id="handover-dept-label" className="block text-xs font-semibold trackora-modal-title">
               {t('department')}
             </span>
+            <input aria-labelledby="handover-dept-label" maxLength={80} className="trackora-field w-full min-h-12 px-3 rounded-2xl" value={department} onChange={e=>setDepartment(e.target.value)} />
             <div role="radiogroup" aria-labelledby="handover-dept-label" className="flex flex-wrap gap-1.5">
               {DEPARTMENT_CHOICES.map((opt) => {
                 const selected = department === opt.value;

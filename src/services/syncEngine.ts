@@ -204,8 +204,8 @@ export function normalizeAssetForSync(
     `${raw.tag || ''}|${raw.serialNumber || ''}|${raw.manufacturer || ''}|${raw.model || ''}|${raw.purchaseDate || ''}`
   );
 
-  const safeCategory: AssetCategory = VALID_ASSET_CATEGORIES.has(raw.category)
-    ? raw.category
+  const safeCategory: AssetCategory = (VALID_ASSET_CATEGORIES.has(raw.category) || (typeof raw.category === 'string' && raw.category.trim().length > 0 && raw.category.length <= 48 && raw.category.toLowerCase() !== 'all'))
+    ? raw.category.trim()
     : 'laptop';
   const safeStatus: AssetStatus = VALID_ASSET_STATUSES.has(raw.status)
     ? raw.status
@@ -1015,3 +1015,4 @@ export function mergeRemoteWithLocal<T extends ITAsset | SoftwareLicense>(
 
   return Array.from(merged.values());
 }
+

@@ -1,3 +1,4 @@
+// Include custom categories found in this inventory in the filter chips.
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   Search,
@@ -97,6 +98,9 @@ export const AssetsListView: React.FC<AssetsListViewProps> = ({
     { id: 'mobile', label: t('catMobile') },
   ];
 
+  for (const id of new Set(assets.map(a=>a.category))) {
+    if (!categories.some(c=>c.id===id)) categories.push({id,label:id});
+  }
   const statuses: { id: AssetStatus | 'all'; label: string }[] = [
     { id: 'all', label: t('allStatuses') },
     { id: 'in_use', label: t('statusInUse') },
