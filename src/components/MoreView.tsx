@@ -255,6 +255,121 @@ function RemindersPanel({ inventory, licenses, onBack, isRtl }: {
   </section>;
 }
 
+type StockMovement = { change: number; at: string };
+type Consumable = { id: string; name: string; location: string; minimum: number; movements: StockMovement[] };
+
+function stockQuantity(item: Consumable) {
+  return item.movements.reduce((total, movement) => total + movement.change, 0);
+}
+
+function readConsumables(key: string): Consumable[] {
+  const value: unknown = JSON.parse(localStorage.getItem(key) || '[]');
+  if (!Array.isArray(value) || value.some(item => !item || typeof item.id !== 'string' || typeof item.name !== 'string' || typeof item.location !== 'string' || !Number.isSafeInteger(item.minimum) || item.minimum < 0 || !Array.isArray(item.movements) || item.movements.some((movement: StockMovement) => !movement || !Number.isSafeInteger(movement.change) || typeof movement.at !== 'string'))) {
+    throw new Error('Stock records could not be opened.');
+  }
+  return value;
+}
+
+function addStockMovement(item: Consumable, change: number, at: string): Consumable {
+  const nextQuantity = stockQuantity(item) + change;
+  if (!Number.isSafeInteger(change) || change === 0 || !Number.isSafeInteger(nextQuantity) || nextQuantity < 0) throw new Error('Invalid stock quantity.');
+  return { ...item, movements: [...item.movements, { change, at }] };
+}
+
+function ConsumablesPanel({ items, save, unavailable, onBack, isRtl }: {
+  items: Consumable[];
+  save: (update: (items: Consumable[]) => Consumable[]) => Promise<void>;
+  unavailable: boolean;
+  onBack: () => void;
+  isRtl: boolean;
+}) {
+  const label = (english: string, arabic: string) => isRtl ? arabic : english;
+  const [name, setName] = useState('');
+  const [location, setLocation] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [minimum, setMinimum] = useState('');
+  const [amount, setAmount] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submitting = React.useRef(false);
+  const [onlyLow, setOnlyLow] = useState(false);
+  const low = items.filter(item => stockQuantity(item) < item.minimum);
+  const active = items.find(item => item.id === selected);
+  const fieldClass = 'trackora-field mt-1 block min-h-12 w-full rounded-xl px-3';
+  async function submit(update: (items: Consumable[]) => Consumable[], after: () => void) {
+    if (submitting.current || unavailable) return;
+    submitting.current = true;
+    setBusy(true);
+    setNotice('');
+    try { await save(update); after(); setNotice(label('Stock saved.', 'تم حفظ المخزون.')); }
+    catch (error) { setNotice(error instanceof Error ? error.message : label('Could not save stock.', 'تعذر حفظ المخزون.')); }
+    finally { submitting.current = false; setBusy(false); }
+  }
+  return <section className="flex-1 overflow-y-auto p-4" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div className="mx-auto max-w-4xl space-y-4">
+      <button type="button" onClick={onBack} className="trackora-btn-tonal min-h-12 rounded-full px-4">{label('Back', 'رجوع')}</button>
+      <h1 className="text-2xl font-bold">{label('Consumables', 'المواد الاستهلاكية')}</h1>
+      <p className="text-sm">{label('Stock and movement history are saved on this device for this account.', 'يُحفظ المخزون وسجل حركته على هذا الجهاز لهذا الحساب.')}</p>
+      {unavailable && <p role="alert">{label('Stock records could not be opened. Changes are disabled to protect existing records.', 'تعذر فتح سجلات المخزون. تم تعطيل التعديلات لحماية البيانات.')}</p>}
+      <p role="status">{notice}</p>
+      <button type="button" aria-pressed={onlyLow} onClick={() => setOnlyLow(!onlyLow)} className="trackora-btn-tonal min-h-12 rounded-full px-4">{label('Needs attention', 'يحتاج إلى متابعة')} · {low.length} {label('low stock', 'مخزون منخفض')}</button>
+      <details className="trackora-card rounded-2xl p-4">
+        <summary className="cursor-pointer font-semibold">{label('Add consumable', 'إضافة مادة استهلاكية')}</summary>
+        <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={event => {
+          event.preventDefault();
+          const itemName = name.trim();
+          const place = location.trim();
+          const opening = Number(quantity);
+          const threshold = Number(minimum);
+          if (!itemName || !place || quantity === '' || minimum === '' || !Number.isSafeInteger(opening) || !Number.isSafeInteger(threshold) || opening < 0 || threshold < 0) return;
+          void submit(current => {
+            if (current.some(item => item.name.toLowerCase() === itemName.toLowerCase() && item.location.toLowerCase() === place.toLowerCase())) throw new Error(label('That item already exists at this location.', 'هذه المادة موجودة بالفعل في هذا الموقع.'));
+            const item: Consumable = { id: crypto.randomUUID(), name: itemName, location: place, minimum: threshold, movements: [] };
+            return [...current, opening ? addStockMovement(item, opening, new Date().toISOString()) : item];
+          }, () => {setName('');setLocation('');setQuantity('');setMinimum('');setOnlyLow(false);});
+        }}>
+          <label>{label('Item name', 'اسم المادة')}<input required maxLength={100} className={fieldClass} value={name} onChange={e => setName(e.target.value)} /></label>
+          <label>{label('Location', 'الموقع')}<input required maxLength={200} className={fieldClass} value={location} onChange={e => setLocation(e.target.value)} /></label>
+          <label>{label('Starting quantity', 'الكمية الأولية')}<input required type="number" min="0" step="1" className={fieldClass} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
+          <label>{label('Minimum stock', 'الحد الأدنى للمخزون')}<input required type="number" min="0" step="1" className={fieldClass} value={minimum} onChange={e => setMinimum(e.target.value)} /></label>
+          <button type="submit" disabled={busy || unavailable} className="trackora-btn-primary min-h-12 rounded-full px-4 disabled:opacity-50">{label('Save item', 'حفظ المادة')}</button>
+        </form>
+      </details>
+      {active && <form className="trackora-card space-y-3 rounded-2xl p-4" onSubmit={event => {
+        event.preventDefault();
+        const units = Number(amount);
+        if (!Number.isSafeInteger(units) || units < 1) return;
+        void submit(current => {
+          const existing = current.find(item => item.id === active.id);
+          if (!existing) throw new Error(label('Item no longer exists.', 'لم تعد المادة موجودة.'));
+          if (direction === -1 && units > stockQuantity(existing)) throw new Error(label('Stock-out exceeds the current quantity.', 'الكمية المصروفة تتجاوز المخزون المتاح.'));
+          const updated = addStockMovement(existing, direction * units, new Date().toISOString());
+          return current.map(item => item.id === existing.id ? updated : item);
+        }, () => {setSelected(null);setAmount('');});
+      }}>
+        <h2 className="font-semibold">{active.name} · {active.location}</h2>
+        <label className="block">{direction > 0 ? label('Stock in', 'إضافة للمخزون') : label('Stock out', 'صرف من المخزون')}<input required type="number" min="1" step="1" inputMode="numeric" className={fieldClass} value={amount} onChange={e => setAmount(e.target.value)} /></label>
+        <button type="submit" disabled={busy || unavailable} className="trackora-btn-primary min-h-12 rounded-full px-4 disabled:opacity-50">{label('Confirm movement', 'تأكيد الحركة')}</button>
+        <button type="button" className="min-h-12 px-4" onClick={() => setSelected(null)}>{label('Cancel', 'إلغاء')}</button>
+      </form>}
+      <ul className="space-y-2">{(onlyLow ? low : items).map(item => {
+        const count = stockQuantity(item);
+        return <li key={item.id} className="trackora-card space-y-2 rounded-2xl p-4">
+          <h2 className="font-semibold">{item.name} · {item.location}</h2>
+          <p>{label('On hand', 'المتوفر')} {count} · {label('Minimum', 'الحد الأدنى')} {item.minimum} {count < item.minimum && <strong className="text-[var(--m3-error)]">· {label('Low stock', 'مخزون منخفض')}</strong>}</p>
+          {([1, -1] as const).map(mode => <button key={mode} type="button" disabled={busy || unavailable || (mode < 0 && count === 0)} className="trackora-btn-tonal me-2 min-h-12 rounded-full px-4 disabled:opacity-50" onClick={() => {setSelected(item.id);setDirection(mode);setAmount('');}}>{mode > 0 ? label('Stock in', 'إضافة للمخزون') : label('Stock out', 'صرف من المخزون')}</button>)}
+          <details><summary className="cursor-pointer py-2">{label('Movement history', 'سجل الحركة')} · {item.movements.length}</summary>
+            <ol className="max-h-56 overflow-auto space-y-2">{[...item.movements].reverse().map((move, index) => <li className="border-t py-2 text-sm" key={move.at + ':' + index}><b dir="ltr">{move.change > 0 ? '+' : ''}{move.change}</b> · <time dateTime={move.at}>{new Date(move.at).toLocaleString(isRtl ? 'ar' : 'en')}</time></li>)}</ol>
+          </details>
+        </li>;
+      })}</ul>
+      {!(onlyLow ? low : items).length && <p>{onlyLow ? label('No items below minimum stock.', 'لا توجد مواد تحت الحد الأدنى.') : label('No consumables yet.', 'لا توجد مواد استهلاكية بعد.')}</p>}
+    </div>
+  </section>;
+}
+
 interface MoreViewProps {
   onMoveLocation: (id: string, expectedLocation: string, destination: string) => void;
   inventory:ITAsset[];
@@ -299,7 +414,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
   onCommitHandover,
 }) => {
   const { t, language, setLanguage, isRtl } = useLanguage();
-  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations' | 'reminders'>('menu');
+  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations' | 'reminders' | 'consumables'>('menu');
   const [languagesOpen, setLanguagesOpen] = useState(false);
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const [currencySearch, setCurrencySearch] = useState('');
@@ -332,6 +447,20 @@ export const MoreView: React.FC<MoreViewProps> = ({
     );
   }, [currencySearch]);
 
+  const stockKey = 'trackora.stock.v1.' + (authUser?.uid ? 'account.' + authUser.uid : 'guest');
+  const [stockRevision, setStockRevision] = useState(0);
+  const stock = React.useMemo(() => {
+    try { return { items: readConsumables(stockKey), unavailable: false }; }
+    catch { return { items: [] as Consumable[], unavailable: true }; }
+  }, [stockKey, stockRevision]);
+  const saveStock = async (update: (items: Consumable[]) => Consumable[]) => {
+    const write = () => localStorage.setItem(stockKey, JSON.stringify(update(readConsumables(stockKey))));
+    if (navigator.locks) await navigator.locks.request(stockKey, write);
+    else write();
+    setStockRevision(value => value + 1);
+  };
+  const lowStockCount = stock.items.filter(item => stockQuantity(item) < item.minimum).length;
+  if (subView === 'consumables') return <ConsumablesPanel key={stockKey} items={stock.items} unavailable={stock.unavailable} save={saveStock} onBack={() => setSubView('menu')} isRtl={isRtl} />;
   if (subView === 'reminders') return <RemindersPanel inventory={inventory} licenses={licenses} onBack={() => setSubView('menu')} isRtl={isRtl} />;
   if (subView === 'locations') return <LocationsPanel key={authUser?.uid ? 'account.' + authUser.uid : 'guest'} accountId={authUser?.uid || null} inventory={inventory} onMove={onMoveLocation} onBack={() => setSubView('menu')} isRtl={isRtl} />;
 
@@ -573,6 +702,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
             </details>
             <button type="button" onClick={() => setSubView('locations')} className="min-h-12 w-full px-4 text-start font-semibold text-[var(--m3-primary)]">{isRtl ? 'المواقع ونقل الأجهزة' : 'Locations & equipment transfers'}</button>
             <button type="button" onClick={() => setSubView('reminders')} className="min-h-12 w-full px-4 text-start font-semibold text-[var(--m3-primary)]">{isRtl ? 'التذكيرات' : 'Reminders'}</button>
+            <button type="button" onClick={() => setSubView('consumables')} className="min-h-12 w-full px-4 text-start font-semibold text-[var(--m3-primary)]">{isRtl ? 'المواد الاستهلاكية' : 'Consumables'}{lowStockCount > 0 && <span className="ms-2 text-[var(--m3-error)]">· {lowStockCount} {isRtl ? 'مخزون منخفض' : 'low stock'}</span>}</button>
             {!isNativeAndroid() && (
               <button
                 type="button"
@@ -865,7 +995,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </section>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.3
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.9.4
         </p>
 
         {/* Currency Change Confirmation Modal */}
