@@ -1,3 +1,4 @@
+import { activeLoan, LoanHistory } from './SignatureModal';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
@@ -275,6 +276,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                     <User className="w-4 h-4 text-[var(--m3-primary)] shrink-0" aria-hidden="true" />
                     <span>{t('currentCustody')}</span>
                   </span>
+                  {activeLoan(asset) && <LoanHistory loan={activeLoan(asset)?.loanDetails} />}
                   {asset.assignedUser ? (
                     <div className="space-y-0.5">
                       <div className="text-sm font-semibold trackora-modal-title select-text">
@@ -387,7 +389,7 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                             {rec.assignedTo} ({rec.department})
                           </div>
                           {rec.employeeEmail && (
-                            <div className="text-xs trackora-modal-muted font-mono truncate select-text">
+                            <div className="text-xs trackora-modal-muted font-mono break-all select-text">
                               {rec.employeeEmail}
                             </div>
                           )}
@@ -410,8 +412,9 @@ export const AssetDetailModal: React.FC<AssetDetailModalProps> = ({
                         </p>
                       )}
 
+                      <LoanHistory loan={rec.loanDetails} />
                       {rec.signatureDataUrl && (
-                        <div className="trackora-modal-card-alt p-3 rounded-2xl flex items-center justify-between gap-3">
+                        <div className="trackora-modal-card-alt p-3 rounded-2xl flex flex-wrap items-center justify-between gap-3">
                           <span className="text-xs trackora-modal-muted flex items-center gap-1.5">
                             <PenTool className="w-4 h-4 text-[var(--m3-primary)] shrink-0" aria-hidden="true" />
                             <span>{t('digitalSignatureCaptured')}</span>

@@ -1041,6 +1041,8 @@ function MainAppContent() {
     if (!targetAssetForHandover) throw Error(staleMessage);
     if (custodyData.loanDetails?.isLoan && (!validLoanDay(custodyData.loanDetails.returnByDate) || !custodyData.signatureDataUrl)) throw Error(staleMessage);
     const now = Date.now();
+    const live = assetsRef.current.find(item => item.id === targetAssetForHandover.id);
+    if (!live || live.updatedAt !== targetAssetForHandover.updatedAt || live.ownerUid !== targetAssetForHandover.ownerUid) throw Error(staleMessage);
     const baseVersion = targetAssetForHandover.version || 1;
 
     const newRecord = stripUndefinedDeep({
@@ -1160,6 +1162,9 @@ function MainAppContent() {
       const baseVersion = current?.version || 1;
       if (!current || current.deleted || activeLoan(current) || (current.ownerUid || null) !== (authUser?.uid || null) || current.status !== 'available' || current.assignedUser || current.assignedEmail || next.version !== baseVersion + 1 || ids.has(next.id)) {
         throw new Error(isRtl ? 'تغيرت حالة أحد الأجهزة. راجع الاختيار مجدداً.' : 'A device changed or is no longer available. Review the selection and retry.');
+      }
+      if (current.custodyHistory.length >= 100) {
+        throw Error(isRtl ? 'بلغ سجل العهدة حد المزامنة (100). تم الاحتفاظ بالسجل.' : 'Custody history reached the 100-record sync limit. Existing history was preserved.');
       }
       const record = next.custodyHistory[0];
       if (record?.loanDetails?.isLoan && (!validLoanDay(record.loanDetails.returnByDate) || !record.signatureDataUrl)) throw Error(staleMessage);
@@ -1510,7 +1515,7 @@ function MainAppContent() {
           )}
 
           {currentTab === 'more' && (
-            <MoreView currencyCode={currencyCode} onUpdateCurrency={handleUpdateCurrency}
+            <MoreView key={authUser?.uid || LOCAL_WORKSPACE_SCOPE} currencyCode={currencyCode} onUpdateCurrency={handleUpdateCurrency}
               authUser={authUser}
               syncStatus={syncStatus}
               licenses={visibleLicenses}
