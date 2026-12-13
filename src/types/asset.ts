@@ -114,7 +114,23 @@ export interface SyncStatusInfo {
   nextRetryAt?: number | null;
 }
 
+export interface Reservation {
+  id: string;
+  kind: 'employee' | 'department';
+  recipient: string;
+  pickup: string;
+  due: string;
+  state: 'booked' | 'cancelled' | 'issued';
+  custodyId?: string;
+}
+
+export type ReservationAction =
+  | { action: 'create'; kind: Reservation['kind']; recipient: string; pickup: string; due: string }
+  | { action: 'reschedule'; id: string; pickup: string; due: string }
+  | { action: 'cancel'; id: string };
+
 export interface ITAsset extends SyncMetadata {
+  reservations?: Reservation[];
   id: string;
   tag: string;
   serialNumber: string;

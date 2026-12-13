@@ -126,6 +126,8 @@ export function buildFirestoreAssetWriteData(
     warrantyExpires: asset.warrantyExpires,
     maintenanceHistory: stripUndefinedDeep((asset.maintenanceHistory || []).slice(0, 100)),
     custodyHistory: stripUndefinedDeep((asset.custodyHistory || []).slice(0, 100)),
+    // Keep legacy asset documents unchanged until their first reservation.
+    ...(asset.reservations ? { reservations: stripUndefinedDeep(asset.reservations) } : {}),
     version: asset.version || 1,
     updatedAt: asset.updatedAt || Date.now(),
     updatedByDevice: isValidStableId(asset.updatedByDevice) ? asset.updatedByDevice : 'dev-unknown',
@@ -154,6 +156,7 @@ export function buildFirestoreAssetWriteData(
   for (const [key, val] of optStrings) {
     const resolved = optionalString(val);
     if (resolved !== undefined) base[key] = resolved;
+    else if (isUpdate && !asset.deleted && (key === 'assignedUser' || key === 'assignedEmail' || key === 'department')) base[key] = deleteField();
   }
 
   if (typeof asset.deletedAt === 'number') {

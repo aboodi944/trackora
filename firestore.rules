@@ -113,6 +113,7 @@ service cloud.firestore {
           'lastAuditedDate',
           'maintenanceHistory',
           'custodyHistory',
+          'reservations',
           'version',
           'updatedAt',
           'updatedByDevice',
@@ -153,6 +154,8 @@ service cloud.firestore {
         && (!('lastAuditedDate' in data) || (data.lastAuditedDate is string && data.lastAuditedDate.size() <= 32))
         && data.maintenanceHistory is list && data.maintenanceHistory.size() <= 100
         && (data.maintenanceHistory.size() == 0 || data.maintenanceHistory[0] is map)
+        && (!('reservations' in data) || (data.reservations is list && data.reservations.size() <= 250
+          && (data.reservations.size() == 0 || data.reservations[0] is map)))
         && data.custodyHistory is list && data.custodyHistory.size() <= 100
         && (data.custodyHistory.size() == 0 || data.custodyHistory[0] is map)
         && data.version is number && data.version >= 1
@@ -332,6 +335,7 @@ service cloud.firestore {
                 'lastAuditedDate',
                 'maintenanceHistory',
                 'custodyHistory',
+                'reservations',
                 'version',
                 'updatedAt',
                 'updatedByDevice',

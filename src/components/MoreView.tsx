@@ -1,6 +1,7 @@
-import { activeLoan, LoanHistory, useLocalDay, type OpenLoan } from './SignatureModal';
+import { scheduled, overlap, canReserve, validLoanDay, localDay, activeLoan, LoanHistory, useLocalDay, type OpenLoan } from './SignatureModal';
 import React, { useState, useMemo } from 'react';
 import {
+  CalendarDays,
   Wrench,
   KeyRound,
   Sparkles,
@@ -25,7 +26,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { User } from 'firebase/auth';
-import { PricingTier, SoftwareLicense, SyncStatusInfo, ITAsset, CustodyRecord } from '../types/asset';
+import { PricingTier, SoftwareLicense, SyncStatusInfo, ITAsset, Reservation, ReservationAction, CustodyRecord } from '../types/asset';
 import { pendingRepair, repairEligible, repairStatus } from './AssetDetailModal';
 import { formatCurrency } from '../utils/assetCalculations';
 import { LicensesView } from './LicensesView';
@@ -215,12 +216,13 @@ function LocationsPanel({ inventory, onMove, onBack, isRtl, accountId }: {
   </section>;
 }
 
-type DueItem = { id: string; name: string; date: string; kind: 'warranty' | 'license'; days: number };
+type DueItem = { id: string; name: string; date: string; kind: 'warranty' | 'license' | 'pickup'; days: number };
 
 function getDateReminders(assets: ITAsset[], licenses: SoftwareLicense[], today: Date): DueItem[] {
   const day = 86_400_000;
   const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   const candidates = [
+    ...assets.filter(a=>!a.deleted && !a.conflictCopyOf).flatMap(a=>scheduled(a,localDay(today)).map(r=>({id:a.id+':'+r.id,name:a.tag+' · '+r.recipient,date:r.pickup,kind:'pickup' as const}))),
     ...assets.filter(asset => !asset.deleted && asset.status !== 'retired').map(asset => ({ id: asset.id, name: [asset.tag, asset.manufacturer, asset.model].filter(Boolean).join(' · '), date: asset.warrantyExpires, kind: 'warranty' as const })),
     ...licenses.filter(license => !license.deleted).map(license => ({ id: license.id, name: license.name, date: license.renewalDate, kind: 'license' as const })),
   ];
@@ -249,16 +251,139 @@ function RemindersPanel({ inventory, licenses, onBack, isRtl }: {
     <div className="mx-auto max-w-4xl space-y-4">
       <button type="button" onClick={onBack} className="trackora-btn-tonal min-h-12 rounded-full px-4">{label('Back', 'رجوع')}</button>
       <h1 className="text-2xl font-bold">{label('Reminders', 'التذكيرات')}</h1>
-      <p>{label('Asset warranties and software license renewals.', 'ضمانات الأصول وتجديد تراخيص البرامج.')}</p>
+      <p>{label('Pickups, warranties and license renewals.', 'الاستلام والضمانات وتجديد التراخيص.')}</p>
       <div className="flex flex-wrap gap-2">
         {[7, 30, 90].map(days => <button type="button" key={days} aria-pressed={!overdue && windowDays === days} className="trackora-option-btn min-h-12 rounded-full px-4" onClick={() => { setWindowDays(days); setOverdue(false); }}>{days} {label('days', 'أيام')}</button>)}
         <button type="button" aria-pressed={overdue} className="trackora-option-btn min-h-12 rounded-full px-4" onClick={() => setOverdue(true)}>{label('Past due', 'تجاوز الموعد')}</button>
       </div>
       {!visible.length && <p role="status">{label('No items in this date range.', 'لا توجد عناصر في هذه الفترة.')}</p>}
       <ul className="space-y-2">{visible.map(item => <li key={item.kind + ':' + item.id} className="trackora-card flex flex-wrap items-center justify-between gap-2 rounded-2xl p-4">
-        <div><p className="font-semibold">{item.name}</p><p className="text-sm">{item.kind === 'warranty' ? label('Warranty expiry', 'انتهاء الضمان') : label('License renewal', 'تجديد الترخيص')}</p></div>
+        <div><p className="font-semibold">{item.name}</p><p className="text-sm">{item.kind === 'pickup' ? label('Reservation pickup','استلام الحجز') : item.kind === 'warranty' ? label('Warranty expiry', 'انتهاء الضمان') : label('License renewal', 'تجديد الترخيص')}</p></div>
         <div className="text-end"><time dateTime={item.date} dir="ltr">{item.date}</time><p className="text-sm">{item.days === 0 ? label('Today', 'اليوم') : item.days < 0 ? label(Math.abs(item.days) + ' days past due', 'تجاوز الموعد بـ ' + Math.abs(item.days) + ' أيام') : label('Due in ' + item.days + ' days', 'متبقٍ ' + item.days + ' أيام')}</p></div>
       </li>)}</ul>
+    </div>
+  </section>;
+}
+
+type ReservationProps = {
+  inventory: ITAsset[];
+  syncStatus: SyncStatusInfo;
+  onReserve: (original: ITAsset, action: ReservationAction) => void;
+  onPickup: (asset: ITAsset, booking: Reservation) => void;
+  onBack: () => void;
+};
+
+function Reservations({inventory, syncStatus, onReserve, onPickup, onBack}: ReservationProps) {
+  const {isRtl, t} = useLanguage();
+  const l = (en:string, ar:string) => isRtl ? ar : en;
+  const today = useLocalDay();
+  const [page,setPage] = useState<'agenda'|'past'|'devices'|'editor'|'cancel'>('agenda');
+  const [original,setOriginal] = useState<ITAsset>();
+  const [editing,setEditing] = useState<Reservation>();
+  const [recipient,setRecipient] = useState('');
+  const [kind,setKind] = useState<Reservation['kind']>('employee');
+  const [pickup,setPickup] = useState('');
+  const [due,setDue] = useState('');
+  const [month,setMonth] = useState(today.slice(0,7));
+  const [query,setQuery] = useState('');
+  const [message,setMessage] = useState('');
+  const [error,setError] = useState('');
+  const [limit,setLimit] = useState(40);
+  const root = React.useRef<HTMLElement>(null);
+  const go = (p:typeof page) => { setPage(p); setMessage(''); setError(''); setQuery(''); setLimit(40); root.current?.scrollTo(0,0); };
+  const devices = inventory.filter(a=>!a.deleted && !a.conflictCopyOf);
+  const rows = devices.flatMap(a=>(a.reservations||[]).filter(r=>r && typeof r.pickup==='string' && typeof r.due==='string' && typeof r.recipient==='string').map(r=>({a,r})));
+  const pending = (r:Reservation) => r.state==='booked' && r.due>=today;
+  const planned = rows.filter(({r})=>pending(r));
+  const ready = planned.filter(({r})=>r.pickup<=today).length;
+  const title = (a:ITAsset) => [a.tag,a.manufacturer,a.model].filter(Boolean).join(' · ');
+  const matches = (a:ITAsset,name='') => [title(a),a.serialNumber,a.location,name].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  const results = rows.filter(({a,r})=>pending(r)===(page==='agenda') && matches(a,r.recipient)).sort((x,y)=>(page==='past'?-1:1)*x.r.pickup.localeCompare(y.r.pickup));
+  const options = devices.filter(a=>canReserve(a) && matches(a));
+  const open = (a:ITAsset,r?:Reservation,cancel=false) => {
+    setOriginal(a);setEditing(r);setRecipient(r?.recipient||'');setKind(r?.kind||'employee');
+    setPickup(r?.pickup||'');setDue(r?.due||'');setMonth((r?.pickup||today).slice(0,7));go(cancel?'cancel':'editor');
+  };
+  const save = () => {
+    if (!original) return;
+    try {
+      onReserve(original, editing ? page==='cancel' ? {action:'cancel',id:editing.id} : {action:'reschedule',id:editing.id,pickup,due} : {action:'create',kind,recipient,pickup,due});
+      go('agenda');setMessage(page==='cancel'?l('Reservation cancelled.','تم إلغاء الحجز.'):l('Reservation saved on this device.','تم حفظ الحجز على هذا الجهاز.'));
+    } catch (e) {setError(e instanceof Error ? e.message : l('Could not save.','تعذّر الحفظ.'));}
+  };
+  const primary='trackora-btn-primary min-h-12 px-5 rounded-full text-sm font-semibold';
+  const tonal='trackora-btn-tonal min-h-12 px-4 rounded-full text-sm font-semibold';
+  const pill='trackora-option-btn rounded-full px-4 min-h-12 text-sm font-medium';
+  const field='trackora-field mt-1 w-full min-w-0 rounded-2xl px-3 min-h-12 block';
+  const button='trackora-btn-surface rounded-full min-h-12 px-4 text-sm font-medium';
+  const list=page==='agenda'||page==='past';
+  const conflict=original && pickup && due && overlap(original,pickup,due,editing?.id);
+  const monthStart=new Date(month+'-01T12:00:00');
+  const shift=(amount:number)=>{const d=new Date(monthStart);d.setMonth(d.getMonth()+amount);if (d.getFullYear()<=9999) setMonth(localDay(d).slice(0,7));};
+  const days=new Date(monthStart.getFullYear(),monthStart.getMonth()+1,0).getDate();
+  const syncNote = syncStatus.phase==='signed_out' ? l('Stored on this device. Sign in to sync.','محفوظ على الجهاز. سجّل الدخول للمزامنة.') :
+    syncStatus.phase==='conflict' || syncStatus.conflictCount>0 ? l('Sync conflict. Review copies before pickup.','تعارض مزامنة. راجع النسخ قبل التسليم.') :
+    syncStatus.pendingCount>0 || syncStatus.phase!=='synced' ? l('Check sync before pickup. Other devices may have pending changes.','تحقق من المزامنة قبل التسليم فقد توجد تغييرات معلقة.') : '';
+  return <section ref={root} className="flex-1 overflow-y-auto p-4 pb-10" dir={isRtl?'rtl':'ltr'}>
+    <div className="mx-auto max-w-2xl space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <button className={button+' inline-flex items-center gap-2'} onClick={()=>list?onBack():go(page==='editor'&&!editing?'devices':'agenda')}><ArrowLeft aria-hidden="true" className={isRtl?'size-5 rotate-180':'size-5'}/>{t('back')}</button>
+        {list && <button className={primary} onClick={()=>go('devices')}>{l('New reservation','حجز جديد')}</button>}
+      </div>
+      <h1 className="text-2xl font-bold">{list?l('Reservations','الحجوزات'):page==='devices'?l('Select a device','اختر جهازًا'):page==='cancel'?l('Cancel reservation?', 'إلغاء الحجز؟'):editing?l('Reschedule','تعديل الموعد'):l('New reservation','حجز جديد')}</h1>
+      {message && <p role="status" className="font-medium">{message}</p>}
+      {list && <><div className="trackora-modal-card rounded-3xl p-4 flex gap-3 items-center">
+        <CalendarDays aria-hidden="true" className="size-7 text-[var(--m3-primary)] shrink-0"/>
+        <div><p className="font-semibold">{l('Pickup window open','ضمن فترة الاستلام')} · {ready}</p><p className="text-sm trackora-modal-muted">{l('Upcoming pickups appear in Reminders.','تظهر مواعيد الاستلام في التذكيرات.')}</p></div></div>
+        {syncNote && <p className="text-sm trackora-modal-muted">{syncNote}</p>}
+        <div className="flex flex-wrap gap-2"><button className={pill} aria-pressed={page==='agenda'} onClick={()=>go('agenda')}>{l('Upcoming','القادمة')} · {planned.length}</button><button className={pill} aria-pressed={page==='past'} onClick={()=>go('past')}>{l('History','السجل')}</button></div></>}
+      {(list||page==='devices') && <label className="trackora-field flex items-center gap-2 rounded-full px-4"><Search aria-hidden="true" className="size-5 shrink-0"/><input type="search" className="bg-transparent min-h-12 min-w-0 flex-1" value={query} onChange={e=>{setQuery(e.target.value);setLimit(40);}} aria-label={l('Search equipment','بحث عن جهاز')} placeholder={list?l('Device or recipient','الجهاز أو المستلم'):l('Tag, model or location','الرقم أو الطراز أو الموقع')} /></label>}
+      {page==='devices' && <ul className="space-y-2">{options.slice(0,limit).map(a=><li key={a.id}><button className="trackora-card w-full rounded-3xl p-4 text-start break-words" onClick={()=>open(a)}><bdi className="font-semibold">{title(a)}</bdi><p className="text-sm trackora-modal-muted">{a.location} · {l('Bookings','الحجوزات')} {scheduled(a,today).length}</p></button></li>)}
+        {!options.length && <li role="status" className="trackora-card rounded-3xl p-5">{l('No available devices. Check your search or return assigned equipment first.','لا توجد أجهزة متاحة. تحقق من البحث أو استرجع الأجهزة المسلّمة أولًا.')}</li>}</ul>}
+      {list && <ul className="space-y-3">{results.slice(0,limit).map(({a,r})=><li key={a.id+':'+r.id} className="trackora-card rounded-3xl p-4 space-y-2 break-words">
+        <h2 className="font-bold"><bdi>{title(a)}</bdi></h2><p>{r.kind==='employee'?l('Employee','الموظف'):l('Department','القسم')} · <bdi>{r.recipient}</bdi></p>
+        <p className="text-sm font-semibold text-[var(--m3-primary)]"><bdi dir="ltr">{r.pickup} – {r.due}</bdi></p>
+        {pending(r)?<div className="flex flex-wrap gap-2 items-center">
+          {!canReserve(a)?<p className="text-sm">{l('Device unavailable. Review before pickup.','الجهاز غير متاح. راجعه قبل التسليم.')}</p>:<>
+          {r.pickup<=today && <button className={primary} onClick={()=>onPickup(a,r)}>{l('Signed handover','تسليم بتوقيع')}</button>}
+          <button className={tonal} onClick={()=>open(a,r)}>{l('Reschedule','تعديل الموعد')}</button></>}
+          <button className={button} onClick={()=>open(a,r,true)}>{l('Cancel booking','إلغاء الحجز')}</button></div>:
+          <p className="text-sm">{r.state==='issued'?l('Handed over','تم التسليم'):r.state==='cancelled'?l('Cancelled','ملغى'):l('Expired','انتهى')}</p>}
+      </li>)}{!results.length && <li role="status" className="trackora-card rounded-3xl p-6 text-center">{query?l('No matches.','لا توجد نتائج.'):page==='past'?l('No past bookings yet.','لا توجد حجوزات سابقة.'):l('No upcoming reservations. Choose New reservation to book a device.','لا توجد حجوزات قادمة. اختر حجزًا جديدًا لحجز جهاز.')}</li>}</ul>}
+      {(list?results.length:page==='devices'?options.length:0)>limit && <button className={button} onClick={()=>setLimit(x=>x+40)}>{l('Show more','عرض المزيد')}</button>}
+      {original && (page==='editor'||page==='cancel') && <div className="space-y-4">
+        <div className="trackora-card p-4 rounded-3xl space-y-3 break-words">
+          <h2 className="font-semibold"><bdi>{title(original)}</bdi></h2>
+          {editing ? <p><bdi>{recipient}</bdi> · <bdi dir="ltr">{editing.pickup} – {editing.due}</bdi></p> : <>
+            <div className="flex flex-wrap gap-2"><button className={pill} aria-pressed={kind==='employee'} onClick={()=>setKind('employee')}>{l('Employee','موظف')}</button><button className={pill} aria-pressed={kind==='department'} onClick={()=>setKind('department')}>{l('Department','قسم')}</button></div>
+            <label className="block font-medium text-sm">{kind==='employee'?l('Employee name','اسم الموظف'):l('Department name','اسم القسم')}<input className={field} value={recipient} maxLength={80} onChange={e=>setRecipient(e.target.value)} /></label></>}
+        </div>
+        {page==='editor' && <>
+          <div className="trackora-card p-3 rounded-3xl space-y-2">
+            <div className="flex items-center justify-between"><button className={button} disabled={month<=today.slice(0,7)} aria-label={l('Previous month','الشهر السابق')} onClick={()=>shift(-1)}><ArrowLeft className={isRtl?'size-4 rotate-180':'size-4'}/></button>
+              <h3 aria-live="polite" className="font-semibold">{monthStart.toLocaleDateString(isRtl?'ar-EG':'en',{month:'long',year:'numeric'})}</h3>
+              <button className={button} aria-label={l('Next month','الشهر التالي')} onClick={()=>shift(1)}><ArrowLeft className={isRtl?'size-4':'size-4 rotate-180'}/></button></div>
+            <div className="grid grid-cols-7 text-center text-xs gap-y-1">{(isRtl?['أح','إث','ث','أر','خ','ج','س']:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']).map(d=><span key={d} className="trackora-modal-muted">{d}</span>)}
+              {Array.from({length:monthStart.getDay()},(_,i)=><span key={'blank'+i}/>)}
+              {Array.from({length:days},(_,i)=>{
+                const date=month+'-'+String(i+1).padStart(2,'0');
+                const busy=!!overlap(original,date,date,editing?.id);
+                const marked=!!pickup && date>=pickup && date<=(due||pickup);
+                return <button key={date} type="button" disabled={busy||date<today} aria-pressed={marked} aria-label={date+(busy?l(' booked',' محجوز'):'')} className={'min-h-12 rounded-full font-medium '+(busy?'line-through opacity-60':date<today?'opacity-40':marked?'trackora-btn-primary':date===today?'trackora-btn-tonal':'')}
+                  onClick={()=>{setError('');if (!pickup || due || date<pickup){setPickup(date);setDue('');}else setDue(date);}}>{i+1}</button>;
+              })}
+            </div>
+            <p className="text-xs trackora-modal-muted">{l('Choose pickup, then return. Crossed-out dates are booked. Both days are included.','اختر الاستلام ثم الإرجاع. التواريخ المشطوبة محجوزة. يشمل الحجز اليومين.')}</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 text-sm font-medium">
+            <label className="min-w-0">{l('Pickup date','تاريخ الاستلام')}<input type="date" className={field} min={today} value={pickup} onChange={e=>{setPickup(e.target.value);setError('');if(e.target.value>due)setDue('');if(validLoanDay(e.target.value,today))setMonth(e.target.value.slice(0,7));}} /></label>
+            <label className="min-w-0">{l('Return date','تاريخ الإرجاع')}<input type="date" className={field} min={pickup||today} value={due} onChange={e=>{setDue(e.target.value);setError('');}} /></label>
+          </div>
+          {conflict && <p role="alert">{l('Already booked','محجوز مسبقًا')} <bdi dir="ltr">{conflict.pickup} – {conflict.due}</bdi></p>}
+        </>}
+        {error && <p role="alert" className="font-semibold">{error}</p>}
+        <button disabled={page==='editor' && !!conflict} className={primary+' w-full disabled:opacity-50'} onClick={save}>{page==='cancel'?l('Confirm cancellation','تأكيد الإلغاء'):editing?l('Save new dates','حفظ الموعد الجديد'):l('Confirm reservation','تأكيد الحجز')}</button>
+      </div>}
     </div>
   </section>;
 }
@@ -613,6 +738,8 @@ function MenuGroup({ title, children }: { title: string; children: React.ReactNo
 }
 
 interface MoreViewProps {
+  onReserve: ReservationProps['onReserve'];
+  onPickup: ReservationProps['onPickup'];
   onMoveLocation: (id: string, expectedLocation: string, destination: string) => void;
   inventory:ITAsset[];
   onImportAssets:(rows:Partial<ITAsset>[])=>void;
@@ -655,12 +782,13 @@ export const MoreView: React.FC<MoreViewProps> = ({
   onExportData, inventory, onImportAssets, onTemplate, onMoveLocation,
   onResetData,
   onUpdateAsset,
+  onReserve, onPickup,
   onOpenRepair,
   onLoan,
   onCommitHandover,
 }) => {
   const { t, language, setLanguage, isRtl } = useLanguage();
-  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations' | 'reminders' | 'consumables' | 'loans' | 'repairs'>('menu');
+  const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations' | 'reminders' | 'consumables' | 'loans' | 'reservations' | 'repairs'>('menu');
   const [languagesOpen, setLanguagesOpen] = useState(false);
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const [currencySearch, setCurrencySearch] = useState('');
@@ -709,6 +837,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
   if (subView === 'consumables') return <ConsumablesPanel key={stockKey} items={stock.items} unavailable={stock.unavailable} save={saveStock} onBack={() => setSubView('menu')} isRtl={isRtl} />;
   if (subView === 'reminders') return <RemindersPanel inventory={inventory} licenses={licenses} onBack={() => setSubView('menu')} isRtl={isRtl} />;
   if (subView === 'locations') return <LocationsPanel key={authUser?.uid ? 'account.' + authUser.uid : 'guest'} accountId={authUser?.uid || null} inventory={inventory} onMove={onMoveLocation} onBack={() => setSubView('menu')} isRtl={isRtl} />;
+  if (subView === 'reservations') return <Reservations inventory={inventory} syncStatus={syncStatus} onReserve={onReserve} onPickup={onPickup} onBack={()=>setSubView('menu')} />;
   if (subView === 'repairs') return <RepairQueue inventory={inventory} currency={currencyCode} onOpen={onOpenRepair} onBack={()=>setSubView('menu')} />;
   if (subView === 'loans') return <LoansPanel inventory={inventory} onLoan={onLoan} onBack={() => setSubView('menu')} isRtl={isRtl} />;
 
@@ -787,11 +916,12 @@ export const MoreView: React.FC<MoreViewProps> = ({
         <MenuGroup title={isRtl ? 'العمليات' : 'Operations'}>
           <MenuAction icon={Users} title={t('navPeople')} subtitle={t('peopleDirectory')} isRtl={isRtl} onClick={() => setSubView('people')} />
           <MenuAction icon={UserCheck} title={t('equipmentLoan')} subtitle={isRtl ? 'إعارات ومتابعة إرجاع الأجهزة المؤقتة' : 'Temporary equipment loans & return tracking'} isRtl={isRtl} onClick={() => setSubView('loans')} />
-          <MenuAction icon={Wrench} title={isRtl ? 'تذاكر الصيانة' : 'Repair tickets'} subtitle={isRtl ? 'الأعطال والفنيون وتكاليف الإصلاح' : 'Issues, technicians and repair costs'} isRtl={isRtl} onClick={() => setSubView('repairs')} />
+          <MenuAction icon={CalendarDays} title={isRtl ? 'الحجوزات' : 'Reservations'} subtitle={isRtl ? 'التوفر ومواعيد الاستلام والتسليم' : 'Availability, pickup dates and handovers'} isRtl={isRtl} onClick={() => setSubView('reservations')} />
+        <MenuAction icon={Wrench} title={isRtl ? 'تذاكر الصيانة' : 'Repair tickets'} subtitle={isRtl ? 'الأعطال والفنيون وتكاليف الإصلاح' : 'Issues, technicians and repair costs'} isRtl={isRtl} onClick={() => setSubView('repairs')} />
           <MenuAction icon={MapPin} title={isRtl ? 'المواقع والنقل' : 'Locations & transfers'} subtitle={isRtl ? 'الفروع والطوابق ونقل الأجهزة' : 'Branches, rooms and equipment moves'} isRtl={isRtl} onClick={() => setSubView('locations')} />
           <MenuAction icon={Package} title={isRtl ? 'المواد الاستهلاكية' : 'Consumables'} subtitle={isRtl ? 'الكميات وحركة المخزون' : 'Stock levels and movements'} badge={lowStockCount ? (isRtl ? lowStockCount + ' منخفض' : lowStockCount + ' low') : undefined} isRtl={isRtl} onClick={() => setSubView('consumables')} />
           <MenuAction icon={KeyRound} title={t('tabLicenses')} isRtl={isRtl} onClick={() => setSubView('licenses')} />
-          <MenuAction icon={Bell} title={isRtl ? 'التذكيرات' : 'Reminders'} subtitle={isRtl ? 'الضمانات وتجديد التراخيص' : 'Warranties and license renewals'} isRtl={isRtl} onClick={() => setSubView('reminders')} />
+          <MenuAction icon={Bell} title={isRtl ? 'التذكيرات' : 'Reminders'} subtitle={isRtl ? 'الاستلام والضمانات والتراخيص' : 'Pickups, warranties and renewals'} isRtl={isRtl} onClick={() => setSubView('reminders')} />
         </MenuGroup>
 
         <MenuGroup title={isRtl ? 'الحساب' : 'Account'}>

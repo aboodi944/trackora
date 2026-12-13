@@ -232,6 +232,7 @@ export function normalizeAssetForSync(
 
   const normalized: ITAsset = {
     ...raw,
+    ...(raw.reservations !== undefined && !Array.isArray(raw.reservations) ? { reservations: [] } : {}),
     id: stableId,
     ...(isValidStableId(raw.ownerUid) ? { ownerUid: raw.ownerUid } : {}),
     tag: clampString(raw.tag, 80),
@@ -837,6 +838,7 @@ function stripAssetSyncMeta(a: ITAsset): unknown {
     lastAuditedDate: a.lastAuditedDate || '',
     maintenanceHistory: a.maintenanceHistory || [],
     custodyHistory: a.custodyHistory || [],
+    reservations: a.reservations || [],
     deleted: Boolean(a.deleted),
   };
 }

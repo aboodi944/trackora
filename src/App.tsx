@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 
 import { User } from 'firebase/auth';
-import { ITAsset, SoftwareLicense, PricingTier, RepairInput, Department, SyncPhase, SyncStatusInfo } from './types/asset';
+import { ITAsset, SoftwareLicense, PricingTier, RepairInput, Reservation, ReservationAction, Department, SyncPhase, SyncStatusInfo } from './types/asset';
 import { AndroidFrame } from './components/AndroidFrame';
 import { FirstRunGuide } from './components/FirstRunGuide';
 import { TopBar } from './components/TopBar';
@@ -16,7 +16,7 @@ import { AssetsListView } from './components/AssetsListView';
 
 import { MoreView } from './components/MoreView';
 
-import { SignatureModal, LoanDialog, activeLoan, applyLoanChange, localDay, validLoanDay, type LoanChange, type LoanAction, type OpenLoan } from './components/SignatureModal';
+import { SignatureModal, LoanDialog, scheduled, overlap, changeReservation, issueReservation, activeLoan, applyLoanChange, localDay, validLoanDay, type LoanChange, type LoanAction, type OpenLoan } from './components/SignatureModal';
 import { AssetDetailModal, applyRepair, pendingRepair } from './components/AssetDetailModal';
 import { AssetFormModal } from './components/AssetFormModal';
 
@@ -198,6 +198,7 @@ function MainAppContent() {
   // Modals state
   const [loanTask, setLoanTask] = useState<{asset: ITAsset; action: LoanAction} | null>(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [pickup, setPickup] = useState<Reservation>();
   const [isSignatureOpen, setIsSignatureOpen] = useState(false);
   const [targetAssetForHandover, setTargetAssetForHandover] = useState<ITAsset | null>(null);
 
@@ -284,7 +285,7 @@ function MainAppContent() {
     return subscribeAuthState((user) => {
       const prevUid = activeUidRef.current;
       if (prevUid !== (user?.uid ?? null)) {
-        setLoanTask(null); setIsScannerOpen(false); setIsSignatureOpen(false); setTargetAssetForHandover(null);
+        setPickup(undefined); setLoanTask(null); setIsScannerOpen(false); setIsSignatureOpen(false); setTargetAssetForHandover(null);
         setSelectedAsset(null); setIsDetailOpen(false); setIsFormOpen(false); setEditingAsset(null);
         setPrefillSerial(null); setPrintAsset(null); setIsPrintOpen(false); setIsDriveOpen(false);
       }
@@ -606,7 +607,7 @@ function MainAppContent() {
       if (loanTask) { setLoanTask(null); return true; }
       if (isFormOpen) { setIsFormOpen(false); return true; }
       if (isDetailOpen) { setIsDetailOpen(false); return true; }
-      if (isSignatureOpen) { setIsSignatureOpen(false); return true; }
+      if (isSignatureOpen) { setPickup(undefined); setIsSignatureOpen(false); return true; }
       if (isScannerOpen) { setIsScannerOpen(false); return true; }
       if (currentTab !== 'home') {
         setCurrentTab('home');
@@ -810,6 +811,10 @@ function MainAppContent() {
     playBeep('success');
     const now = Date.now();
     const scope = authUser ? authUser.uid : LOCAL_WORKSPACE_SCOPE;
+    if (restoredAssets.some(raw => {
+      const current = assetsRef.current.find(a=>a.id===raw.id);
+      return current?.reservations?.length && JSON.stringify(current.reservations) !== JSON.stringify(raw.reservations);
+    })) { window.alert(isRtl ? 'تتعارض النسخة مع سجل الحجوزات. لم يتم الاسترجاع.' : 'Restore stopped to protect existing reservations.'); return; }
     const existingAssetsById = new Map(assetsRef.current.map((a) => [a.id, a]));
     const normalizedAssets = restoredAssets.map((raw) => {
       const norm = normalizeAssetForSync(
@@ -893,6 +898,9 @@ function MainAppContent() {
       if (!live || live.deleted || live.version !== editingAsset.version || live.updatedAt !== editingAsset.updatedAt) {
         window.alert(staleMessage); return;
       }
+      if (scheduled(live).length && ((formData.status && formData.status !== live.status) || (formData.assignedUser && formData.assignedUser !== live.assignedUser))) {
+        window.alert(bookingMessage); return;
+      }
       if (pendingRepair(live) && ((formData.status && formData.status !== live.status) || formData.assignedUser)) {
         window.alert(isRtl ? 'أغلق تذكرة الصيانة قبل تغيير الحالة أو تسليم الجهاز.' : 'Resolve the repair ticket before changing status or assigning the device.'); return;
       }
@@ -962,6 +970,7 @@ function MainAppContent() {
     const now = Date.now();
     const target = assetsRef.current.find((a) => a.id === id);
     if (!target) return;
+    if (scheduled(target).length) { window.alert(bookingMessage); return; }
     if (pendingRepair(target)) { window.alert(isRtl ? 'أغلق تذكرة الصيانة أولًا.' : 'Resolve the open repair ticket first.'); return; }
     if (activeLoan(target)) { window.alert(isRtl ? 'أعد الجهاز المعار أولاً.' : 'Return this loan before deleting the device.'); return; }
 
@@ -997,6 +1006,7 @@ function MainAppContent() {
       throw Error(staleMessage);
     }
     const baseVersion = current.version || 1;
+    if (change.action === 'extend' && overlap(current, localDay(), change.date)) throw Error(bookingMessage);
     const updated = normalizeAssetForSync({ ...applyLoanChange(current, change), version: baseVersion + 1,
       updatedByDevice: deviceId, updatedAt: Date.now() }, deviceId);
     commitInventory(assetsRef.current.map(item => item.id === current.id ? updated : item), [{ updated, baseVersion }]);
@@ -1030,7 +1040,21 @@ function MainAppContent() {
     queueAssetMutation(updated, baseVersion, 'upsert');
   };
 
+  // Reject stale forms before persisting the booking and its outbox entry.
+  const saveReservation = (original: ITAsset, action: ReservationAction) => {
+    const current = assetsRef.current.find(a => a.id === original.id);
+    if (!current || !workspaceReady || current.ownerUid !== original.ownerUid ||
+        (current.ownerUid || null) !== (authUser?.uid || null) || current.version !== original.version ||
+        current.updatedAt !== original.updatedAt || current.updatedByDevice !== original.updatedByDevice) throw Error(staleMessage);
+    const reservations = changeReservation(current, action, generateStableId('ast').replace(/^ast-/, 'rsv-'), localDay(), isRtl);
+    const baseVersion = current.version || 1;
+    const updated = normalizeAssetForSync({ ...current, reservations, version: baseVersion + 1,
+      updatedAt: Date.now(), updatedByDevice: deviceId }, deviceId);
+    commitInventory(assetsRef.current.map(a=>a.id===updated.id ? updated : a), [{updated,baseVersion}]);
+  };
+  const bookingMessage = isRtl ? 'راجع الحجوزات النشطة أولًا.' : 'Review active reservations first.';
   const handleStartCheckOut = (asset: ITAsset) => {
+    setPickup(undefined);
     setTargetAssetForHandover(asset);
     setIsSignatureOpen(true);
   };
@@ -1080,7 +1104,7 @@ function MainAppContent() {
       now
     );
 
-    handleCommitPeopleHandover([updated]);
+    handleCommitPeopleHandover([updated], pickup?.id);
     if (selectedAsset?.id === updated.id) setSelectedAsset(updated);
     setTargetAssetForHandover(null);
   };
@@ -1112,6 +1136,7 @@ function MainAppContent() {
     if (!existing || activeLoan(existing) || existing.deleted || asset.version !== (existing.version || 1) + 1) {
       window.alert(staleMessage); return;
     }
+    if (scheduled(existing).length && asset.status === 'in_use') { window.alert(bookingMessage); return; }
     const baseVersion = existing.version || 1;
     const normalized = normalizeAssetForSync(
       {
@@ -1132,6 +1157,7 @@ function MainAppContent() {
 
   const commitInventory = (next: ITAsset[], changes:{updated:ITAsset; baseVersion:number}[]) => {
     if (!changes.length) return;
+    if (changes.some(({updated}) => new Blob([JSON.stringify(updated)]).size > 980000)) throw Error(isRtl ? 'تجاوز حجم السجل حد المزامنة.' : 'Record exceeds the sync limit. No changes saved.');
     const uid=authUser?.uid??null;
     if(uid!==activeUidRef.current || flushingRef.current)throw Error('Sync in progress. Please retry.');
     const scope=uid||LOCAL_WORKSPACE_SCOPE;
@@ -1149,7 +1175,7 @@ function MainAppContent() {
     assetsRef.current=next;setAssets(next);setPendingCount(pending.length);
     if(uid && authUser?.emailVerified && isOnline)void runOutboxFlush(uid,true);
   };
-  const handleCommitPeopleHandover = (requested: ITAsset[]) => {
+  const handleCommitPeopleHandover = (requested: ITAsset[], bookingId?: string) => {
     if (!requested.length) return;
     const ids = new Set<string>();
     const now = Date.now();
@@ -1165,8 +1191,10 @@ function MainAppContent() {
       }
       const record = next.custodyHistory[0];
       if (record?.loanDetails?.isLoan && (!validLoanDay(record.loanDetails.returnByDate) || !record.signatureDataUrl)) throw Error(staleMessage);
+      if (!record || !workspaceReady || current.ownerUid !== next.ownerUid || (bookingId && requested.length !== 1)) throw Error(staleMessage);
+      const reservations = issueReservation(current, record, bookingId, localDay(), isRtl);
       ids.add(next.id);
-      const updated = normalizeAssetForSync({ ...next, updatedAt: now, updatedByDevice: deviceId }, deviceId, now);
+      const updated = normalizeAssetForSync({ ...next, reservations, updatedAt: now, updatedByDevice: deviceId }, deviceId, now);
       updates.set(next.id, { updated, baseVersion });
     }
     commitInventory(assetsRef.current.map(asset => updates.get(asset.id)?.updated || asset), [...updates.values()]);
@@ -1527,6 +1555,8 @@ function MainAppContent() {
               onExportData={()=>handleExportData()} inventory={visibleAssets} onMoveLocation={handleMoveLocation} onImportAssets={importAssets} onTemplate={()=>handleExportData(true)}
               onResetData={handleResetData}
               onUpdateAsset={handleUpdateAssetFromPeople}
+              onReserve={saveReservation}
+              onPickup={(asset, booking) => { setPickup(booking); setTargetAssetForHandover(asset); setIsSignatureOpen(true); }}
               onOpenRepair={asset => handleSelectAsset(asset, true)}
               onLoan={openLoan}
               onCommitHandover={handleCommitPeopleHandover}
@@ -1556,8 +1586,10 @@ function MainAppContent() {
 
       {loanTask && <LoanDialog asset={loanTask.asset} action={loanTask.action} onClose={() => setLoanTask(null)} onSave={saveLoan} />}
       <SignatureModal
+        booking={pickup}
         isOpen={isSignatureOpen}
         onClose={() => {
+          setPickup(undefined);
           setIsSignatureOpen(false);
           setTargetAssetForHandover(null);
         }}
@@ -1633,4 +1665,5 @@ export default function App() {
     </LanguageProvider>
   );
 }
+
 

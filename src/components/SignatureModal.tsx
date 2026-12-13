@@ -1,12 +1,13 @@
 // Use the asset department when available and allow handover to a new team.
 import React, { useRef, useState, useEffect } from 'react';
 import { X, Check, RotateCcw, PenTool, ShieldCheck, Laptop, AlertCircle } from 'lucide-react';
-import { ITAsset, Department, LoanDetails } from '../types/asset';
+import { ITAsset, Department, LoanDetails, CustodyRecord, Reservation, ReservationAction } from '../types/asset';
 import { playBeep } from '../utils/audio';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useFocusTrap } from '../utils/useFocusTrap';
 
 interface SignatureModalProps {
+  booking?: Reservation;
   isOpen: boolean;
   onClose: () => void;
   asset: ITAsset | null;
@@ -39,7 +40,7 @@ const CONDITION_CHOICES: { value: 'Brand New' | 'Excellent' | 'Good' | 'Fair'; k
 ];
 
 export const SignatureModal: React.FC<SignatureModalProps> = ({
-  isOpen,
+  isOpen, booking,
   onClose,
   asset,
   onConfirmHandover,
@@ -64,13 +65,13 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    setDepartment(asset?.department || '');
+    setDepartment(booking?.kind === 'department' ? booking.recipient : asset?.department || '');
     setHasSignature(false);
-    setEmployeeName('');
+    setEmployeeName(booking?.kind === 'employee' ? booking.recipient : '');
     setEmployeeEmail('');
     setNotes('');
-    setIsLoan(false);
-    setReturnByDate('');
+    setIsLoan(Boolean(booking));
+    setReturnByDate(booking?.due || '');
     setFormError(null);
 
     const timer = setTimeout(() => {
@@ -89,7 +90,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
     }, 80);
 
     return () => clearTimeout(timer);
-  }, [isOpen]);
+  }, [isOpen, booking?.id]);
 
   if (!isOpen || !asset) return null;
 
@@ -273,7 +274,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                 {t('assigneeName')} *
               </label>
               <input
-                id="handover-name"
+                id="handover-name" readOnly={booking?.kind === 'employee'}
                 ref={nameInputRef}
                 type="text"
                 placeholder={t('assigneePlaceholder')}
@@ -307,13 +308,13 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
             <span id="handover-dept-label" className="block text-xs font-semibold trackora-modal-title">
               {t('department')}
             </span>
-            <input aria-labelledby="handover-dept-label" maxLength={80} className="trackora-field w-full min-h-12 px-3 rounded-2xl" value={department} onChange={e=>setDepartment(e.target.value)} />
+            <input aria-labelledby="handover-dept-label" maxLength={80} className="trackora-field w-full min-h-12 px-3 rounded-2xl" value={department} readOnly={booking?.kind === 'department'} onChange={e=>setDepartment(e.target.value)} />
             <div role="radiogroup" aria-labelledby="handover-dept-label" className="flex flex-wrap gap-1.5">
               {DEPARTMENT_CHOICES.map((opt) => {
                 const selected = department === opt.value;
                 return (
                   <button
-                    key={opt.value}
+                    key={opt.value} disabled={booking?.kind === 'department'}
                     type="button"
                     role="radio"
                     aria-checked={selected}
@@ -372,7 +373,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input
                 type="checkbox"
-                checked={isLoan}
+                checked={isLoan} disabled={!!booking}
                 onChange={(e) => setIsLoan(e.target.checked)}
                 className="w-4 h-4 rounded text-[var(--m3-primary)]"
               />
@@ -384,7 +385,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                   {t('returnByDate')} *
                 </label>
                 <input
-                  id="return-by-date" min={localDay()}
+                  id="return-by-date" readOnly={!!booking} min={localDay()}
                   type="date"
                   value={returnByDate}
                   onChange={(e) => setReturnByDate(e.target.value)}
@@ -489,6 +490,49 @@ export function activeLoan(asset: ITAsset) {
   const record = asset.custodyHistory?.[0];
   if (asset.deleted || record?.returnedDate || !record?.loanDetails?.isLoan || record.loanDetails.returnedAt) return undefined;
   return record;
+}
+
+export function scheduled(asset: ITAsset, today = localDay()) {
+  return (asset.reservations || []).filter(r => r?.state === 'booked' && r.due >= today);
+}
+
+export function canReserve(asset: ITAsset) {
+  return !asset.deleted && !asset.conflictCopyOf && asset.status === 'available' && !asset.assignedUser && !asset.assignedEmail &&
+    !activeLoan(asset) && !asset.maintenanceHistory?.some(m => m.status === 'open' || m.status === 'in_progress');
+}
+
+// Reservation dates are inclusive. A return occupies the entire local calendar day. Do not assume a time of handback.
+export function overlap(asset: ITAsset, start: string, end: string, except?: string) {
+  return scheduled(asset, start).find(r => r.id !== except && r.pickup <= end);
+}
+
+export function changeReservation(asset: ITAsset, action: ReservationAction, id: string, today: string, rtl: boolean): Reservation[] {
+  const previous = asset.reservations || [];
+  const current = action.action === 'create' ? undefined : previous.find(r => r.id === action.id && r.state === 'booked');
+  if (asset.deleted || asset.conflictCopyOf || (action.action !== 'create' && !current)) throw Error(rtl ? 'تغيّر الحجز. حدّث القائمة.' : 'Booking changed. Refresh the list.');
+  if (action.action === 'cancel') return previous.map(r => r === current ? {...r, state: 'cancelled'} : r);
+  if (!canReserve(asset)) throw Error(rtl ? 'الجهاز غير متاح.' : 'Device unavailable.');
+  const { pickup, due } = action;
+  if (!validLoanDay(pickup, today) || !validLoanDay(due, pickup)) throw Error(rtl ? 'تحقق من تاريخي الاستلام والإرجاع.' : 'Check pickup and return dates.');
+  const clash = overlap(asset, pickup, due, current?.id);
+  if (clash) throw Error((rtl ? 'محجوز بالفعل ' : 'Already booked ') + clash.pickup + ' – ' + clash.due);
+  if (action.action === 'reschedule') return previous.map(r => r === current ? {...r, pickup, due} : r);
+  if (!action.recipient.trim() || action.recipient.trim().length > 80) throw Error(rtl ? 'أدخل الاسم.' : 'Enter a name.');
+  if (previous.length >= 250 || previous.some(r=>r.id===id)) throw Error(rtl ? 'تعذر إضافة الحجز. تم الاحتفاظ بالسجل.' : 'Cannot add booking. History preserved.');
+  return [...previous, {id, kind: action.kind, recipient: action.recipient.trim(), pickup, due, state: 'booked'}];
+}
+
+export function issueReservation(asset: ITAsset, record: CustodyRecord, bookingId: string | undefined, today: string, rtl: boolean) {
+  const loan = record.loanDetails;
+  const due = loan?.isLoan ? loan.returnByDate : '9999-12-31';
+  if (asset.conflictCopyOf || overlap(asset, today, due, bookingId)) throw Error(rtl ? 'راجع الحجوزات قبل التسليم.' : 'Check Reservations before handing over this device.');
+  if (!bookingId) return asset.reservations;
+  const r = scheduled(asset, today).find(b => b.id === bookingId);
+  if (!r || !canReserve(asset) || r.pickup > today || !loan?.isLoan || !record.signatureDataUrl || due !== r.due ||
+      (r.kind === 'employee' ? record.assignedTo : record.department) !== r.recipient) {
+    throw Error(rtl ? 'راجع تاريخ الحجز والمستلم والتوقيع.' : 'Check the booking dates, recipient and signature.');
+  }
+  return asset.reservations!.map(b => b.id === r.id ? {...b, state: 'issued' as const, custodyId: record.id} : b);
 }
 
 export type LoanAction = 'extend' | 'return';
