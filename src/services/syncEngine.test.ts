@@ -508,10 +508,6 @@ describe('Trackora syncEngine', () => {
       path.resolve(process.cwd(), 'src/components/TopBar.tsx'),
       'utf8'
     );
-    const buildGradle = fs.readFileSync(
-      path.resolve(process.cwd(), 'android/app/build.gradle'),
-      'utf8'
-    );
 
     expect(pluginJava.includes('GetSignInWithGoogleOption')).toBe(true);
     expect(pluginJava.includes('activity.runOnUiThread')).toBe(true);
@@ -526,8 +522,15 @@ describe('Trackora syncEngine', () => {
     expect(topBarTsx.includes('void onGoogleSignIn()')).toBe(true);
     expect(topBarTsx.includes('onCancelSignIn')).toBe(true);
     expect(topBarTsx.includes('showPersistentAuthErrorBar')).toBe(true);
-    expect(buildGradle.includes('versionCode 25')).toBe(true);
-    expect(buildGradle.includes('versionName "1.8.1"')).toBe(true);
+  });
+
+  it('shows the Android release version in More', () => {
+    const buildGradle = fs.readFileSync(path.resolve(process.cwd(), 'android/app/build.gradle'), 'utf8');
+    const moreView = fs.readFileSync(path.resolve(process.cwd(), 'src/components/MoreView.tsx'), 'utf8');
+    const release = buildGradle.match(/^\s*versionName\s+"(\d+\.\d+\.\d+)"/m)?.[1];
+    expect(/^\s*versionCode\s+[1-9]\d*\s*$/m.test(buildGradle)).toBe(true);
+    expect(release).toBeDefined();
+    expect(moreView.includes("'Version'} " + release)).toBe(true);
   });
 
   it('filters warranty expired and expiring in 30 days accurately', () => {
