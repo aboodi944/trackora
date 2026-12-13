@@ -540,7 +540,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </section>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {t('appVersionLabel')}
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.6.0
         </p>
 
         {/* Currency Change Confirmation Modal */}
@@ -566,7 +566,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                   <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1.5 leading-relaxed">
                     {t('changeCurrencyNotice')
                       .replace('{from}', currencyCode)
-                      .replace('{to}', pendingCurrencyToConfirm.code)}
+                      .replace(/\{to\}/g, pendingCurrencyToConfirm.code)}
                   </p>
                 </div>
               </div>

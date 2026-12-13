@@ -144,6 +144,7 @@ function MainAppContent() {
     }).catch(() => {
       if (activeUidRef.current === uid) setSyncErrorMessage('Currency sync pending. Will retry when reconnected.');
     });
+    return currencyQueue.current;
   }, [deviceId]);
   const handleUpdateCurrency = useCallback((code: string) => {
     if (!/^[A-Z]{3}$/.test(code)) return;
@@ -465,7 +466,8 @@ function MainAppContent() {
         if (!localStorage.getItem(getWorkspaceCurrencyStorageKey(uid))) {
           setCurrencyCode(fallback); setWorkspaceCurrency(fallback, uid);
         }
-        syncCurrency(uid, fallback);
+        await syncCurrency(uid, fallback);
+        if (cancelled || activeUidRef.current !== uid) return;
 
         const pending = loadOutbox(undefined, uid);
         const mergedAssets = mergeRemoteWithLocal('asset', assetsRef.current, remote.assets, pending);
