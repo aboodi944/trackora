@@ -1241,7 +1241,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </MenuGroup>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.10.0
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.10.1
         </p>
 
         {/* Currency Change Confirmation Modal */}
@@ -1305,6 +1305,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
 };
 
 // Equipment kits use the shared batch handover callback.
+
 
 
 

@@ -787,3 +787,16 @@ it('retains guest data until the account queue can be persisted and retries once
   expect(activateAccountWorkspace('other', 'phone', storage).outbox).toHaveLength(0);
   clearLastStorageError();
 });
+
+it('ignores Firestore map ordering while preserving list order and real edits', () => {
+  const first = { id: 'h1', assignedTo: 'A', loanDetails: { isLoan: true, returnByDate: '2026-12-13' } };
+  const second = { id: 'h2', assignedTo: 'B' };
+  const sorted = { assignedTo: 'A', id: 'h1', loanDetails: { returnByDate: '2026-12-13', isLoan: true } };
+  const row = (history: unknown[]) => makeAsset({ custodyHistory: history as ITAsset['custodyHistory'] });
+  const outcome = (history: unknown[]) => resolveConflictPreservingBoth(
+    'asset', row([first, second]), 0, row(history), 'device'
+  ).outcome;
+  expect(outcome([sorted, second])).toBe('converged');
+  expect(outcome([second, sorted])).toBe('conflict_preserved');
+  expect(outcome([{ ...sorted, assignedTo: 'C' }, second])).toBe('conflict_preserved');
+});

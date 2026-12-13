@@ -27,6 +27,7 @@ import {
   normalizeLicenseForSync,
   acknowledgeUpload,
   isCurrentUpload,
+  areRecordsSemanticallyEqual,
   resolveConflictPreservingBoth,
   stripUndefinedDeep,
 } from './syncEngine';
@@ -415,39 +416,38 @@ export async function flushPendingOutbox(
 
         const reconciledPrimary = { ...resolution.primaryRecord, ownerUid: uid };
 
-        // Read conflict doc BEFORE any writes if needed (Firestore tx invariant)
-        const conflictRef =
-          resolution.outcome === 'conflict_preserved' && resolution.conflictCopy
-            ? doc(db, 'users', uid, subCol, resolution.conflictCopy.id)
-            : null;
-        const conflictSnap = conflictRef ? await tx.get(conflictRef) : null;
-
         if (resolution.outcome === 'clean') {
           const writeData =
             op.entityType === 'asset'
               ? buildFirestoreAssetWriteData(reconciledPrimary as ITAsset, uid, snap.exists())
               : buildFirestoreLicenseWriteData(reconciledPrimary as SoftwareLicense, uid, snap.exists());
-          if (snap.exists()) {
-            tx.update(docRef, writeData);
-          } else {
-            tx.set(docRef, writeData);
+          if (snap.exists()) tx.update(docRef, writeData);
+          else tx.set(docRef, writeData);
+        } else if (resolution.outcome === 'conflict_preserved' && resolution.conflictCopy) {
+          // A replay must never replace an edited conflict copy, even after a lost acknowledgement.
+          const copy = resolution.conflictCopy;
+          for (let slot = 0; slot < 8; slot++) {
+            const id = slot === 0 ? copy.id : copy.id.slice(0, 124) + '_' + slot;
+            if (id === op.entityId) continue;
+            const ref = doc(db, 'users', uid, subCol, id);
+            const prior = await tx.get(ref);
+            if (prior.exists()) {
+              const data = prior.data();
+              if (data.ownerUid === uid && data.conflictCopyOf === op.entityId &&
+                  areRecordsSemanticallyEqual(op.entityType, copy, data as ITAsset | SoftwareLicense)) {
+                createdConflictCopy = { ...data, id, ownerUid: uid } as ITAsset | SoftwareLicense;
+                break;
+              }
+              continue;
+            }
+            createdConflictCopy = { ...copy, id, ownerUid: uid };
+            const write = op.entityType === 'asset'
+              ? buildFirestoreAssetWriteData(createdConflictCopy as ITAsset, uid, false)
+              : buildFirestoreLicenseWriteData(createdConflictCopy as SoftwareLicense, uid, false);
+            tx.set(ref, write);
+            break;
           }
-        } else if (
-          resolution.outcome === 'conflict_preserved' &&
-          resolution.conflictCopy &&
-          conflictRef &&
-          conflictSnap
-        ) {
-          createdConflictCopy = { ...resolution.conflictCopy, ownerUid: uid };
-          const conflictWrite =
-            op.entityType === 'asset'
-              ? buildFirestoreAssetWriteData(createdConflictCopy as ITAsset, uid, conflictSnap.exists())
-              : buildFirestoreLicenseWriteData(createdConflictCopy as SoftwareLicense, uid, conflictSnap.exists());
-          if (conflictSnap.exists()) {
-            tx.update(conflictRef, conflictWrite);
-          } else {
-            tx.set(conflictRef, conflictWrite);
-          }
+          if (!createdConflictCopy) throw new Error('Conflict copies need review. Local change is still queued.');
         }
         return { reconciledPrimary, createdConflictCopy };
       });

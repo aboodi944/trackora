@@ -886,7 +886,12 @@ export function areRecordsSemanticallyEqual(
 ): boolean {
   const normA = entityType === 'asset' ? stripAssetSyncMeta(a as ITAsset) : stripLicenseSyncMeta(a as SoftwareLicense);
   const normB = entityType === 'asset' ? stripAssetSyncMeta(b as ITAsset) : stripLicenseSyncMeta(b as SoftwareLicense);
-  return JSON.stringify(normA) === JSON.stringify(normB);
+  // Firestore sorts map keys. Preserve list order and compare nested maps by value.
+  const canonical = (value: unknown) => JSON.stringify(value, (_, entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+    return Object.fromEntries(Object.keys(entry).sort().map(key => [key, entry[key]]));
+  });
+  return canonical(normA) === canonical(normB);
 }
 
 /**
