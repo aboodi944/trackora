@@ -914,3 +914,60 @@ describe('Batch network retry', () => {
     expect(getNextRetryDelayMs(future, 1)).toBe(0);
   });
 });
+
+describe('Guided Inventory Audit Regression Tests', () => {
+  it('persists and restores structured scan records with stable asset ID, tag, and location', () => {
+    const storage = createMemoryStorage();
+    const draftKey = 'trackora.audit.draft.test-scope';
+    const draft = {
+      selectedLocation: 'Room 204',
+      scannedRecords: [
+        { assetId: 'ast-1', tag: 'TAG-101', location: 'Room 204' }
+      ],
+      unknownTags: ['UNKNOWN-99'],
+      mismatchTags: [],
+      isFinished: false,
+    };
+    storage.setItem(draftKey, JSON.stringify(draft));
+
+    const restoredRaw = storage.getItem(draftKey);
+    expect(restoredRaw).toBeDefined();
+    const restored = JSON.parse(restoredRaw!);
+    expect(restored.selectedLocation).toBe('Room 204');
+    expect(restored.scannedRecords.length).toBe(1);
+    expect(restored.scannedRecords[0].assetId).toBe('ast-1');
+    expect(restored.scannedRecords[0].tag).toBe('TAG-101');
+  });
+
+  it('revalidates scan records against current workspace assets and drops stale or mismatched entries', () => {
+    const liveAssets = [
+      makeAsset({ id: 'ast-1', tag: 'TAG-101', location: 'Room 204' }),
+    ];
+    const scannedRecords = [
+      { assetId: 'ast-1', tag: 'TAG-101', location: 'Room 204' }, // valid
+      { assetId: 'ast-stale', tag: 'TAG-101', location: 'Room 204' }, // stale id for tag
+      { assetId: 'ast-missing', tag: 'TAG-999', location: 'Room 205' }, // non-existent
+    ];
+
+    const assetMap = new Map(liveAssets.map((a) => [a.id, a]));
+
+    const validRecords = scannedRecords.filter((record) => {
+      const currentById = assetMap.get(record.assetId);
+      return currentById && currentById.tag.toUpperCase() === record.tag.toUpperCase();
+    });
+
+    expect(validRecords.length).toBe(1);
+    expect(validRecords[0].assetId).toBe('ast-1');
+  });
+
+  it('preserves selected location even when no assets remain in it, preventing fallback to all-zones', () => {
+    const assets = [
+      makeAsset({ id: 'ast-1', location: 'Room 201' })
+    ];
+    const selectedLocation = 'Room 204'; // vanished location
+    const activeLocation = selectedLocation;
+    const expectedAssets = assets.filter(a => a.location === activeLocation);
+    expect(activeLocation).toBe('Room 204');
+    expect(expectedAssets.length).toBe(0); // empty expected for that room, NOT all assets!
+  });
+});

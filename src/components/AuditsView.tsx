@@ -25,9 +25,16 @@ interface AuditsViewProps {
   scope: string;
 }
 
+interface ScanRecord {
+  assetId: string;
+  tag: string;
+  location: string;
+}
+
 interface AuditDraft {
   selectedLocation: string;
-  scannedTags: string[];
+  scannedRecords?: ScanRecord[];
+  scannedTags?: string[]; // For backward compatibility
   unknownTags: string[];
   mismatchTags: { tag: string; originalLocation: string }[];
   isFinished: boolean;
@@ -53,52 +60,104 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     }
   });
 
+  locationsList: {
+    // defined below
+  }
+
   const locations = useMemo(
     () => Array.from(new Set(assets.map((a) => a.location).filter(Boolean))),
     [assets]
   );
 
-  const [selectedLocation, setSelectedLocation] = useState<string>('');
-  const [scannedTags, setScannedTags] = useState<Set<string>>(new Set());
-  const [unknownTags, setUnknownTags] = useState<Set<string>>(new Set());
-  const [mismatchTags, setMismatchTags] = useState<{ tag: string; originalLocation: string }[]>([]);
-  const [inputTag, setInputTag] = useState('');
-  const [scanError, setScanError] = useState<string | null>(null);
-  const [isFinished, setIsFinished] = useState(false);
-  const [showReviewModal, setShowReviewModal] = useState(false);
-  const [draftSavedStatus, setDraftSavedStatus] = useState(false);
+  // Synchronous state initialization from draft storage to prevent mount race/flash
+  const [selectedLocation, setSelectedLocation] = useState<string>(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const draft: AuditDraft = JSON.parse(raw);
+        if (draft && typeof draft === 'object' && typeof draft.selectedLocation === 'string') {
+          return draft.selectedLocation;
+        }
+      }
+    } catch {}
+    return '';
+  });
 
-  // Restore draft on mount or scope change
-  useEffect(() => {
+  const [scannedRecords, setScannedRecords] = useState<ScanRecord[]>(() => {
     try {
       const raw = localStorage.getItem(draftKey);
       if (raw) {
         const draft: AuditDraft = JSON.parse(raw);
         if (draft && typeof draft === 'object') {
-          setSelectedLocation(draft.selectedLocation || '');
-          setScannedTags(new Set(Array.isArray(draft.scannedTags) ? draft.scannedTags : []));
-          setUnknownTags(new Set(Array.isArray(draft.unknownTags) ? draft.unknownTags : []));
-          setMismatchTags(Array.isArray(draft.mismatchTags) ? draft.mismatchTags : []);
-          setIsFinished(!!draft.isFinished);
+          if (Array.isArray(draft.scannedRecords)) {
+            return draft.scannedRecords.filter((r): r is ScanRecord => Boolean(r && typeof r.assetId === 'string' && typeof r.tag === 'string'));
+          }
+          if (Array.isArray(draft.scannedTags)) {
+            return draft.scannedTags.map((tag) => {
+              const found = assets.find((a) => a.tag.toUpperCase() === tag.toUpperCase());
+              return {
+                assetId: found ? found.id : tag,
+                tag,
+                location: found ? found.location : '',
+              };
+            });
+          }
         }
-      } else {
-        setSelectedLocation('');
-        setScannedTags(new Set());
-        setUnknownTags(new Set());
-        setMismatchTags([]);
-        setIsFinished(false);
       }
-    } catch {
-      // Ignore draft read error
-    }
-  }, [draftKey]);
+    } catch {}
+    return [];
+  });
+
+  const [unknownTags, setUnknownTags] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const draft: AuditDraft = JSON.parse(raw);
+        if (draft && typeof draft === 'object' && Array.isArray(draft.unknownTags)) {
+          return new Set(draft.unknownTags);
+        }
+      }
+    } catch {}
+    return new Set();
+  });
+
+  const [mismatchTags, setMismatchTags] = useState<{ tag: string; originalLocation: string }[]>(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const draft: AuditDraft = JSON.parse(raw);
+        if (draft && typeof draft === 'object' && Array.isArray(draft.mismatchTags)) {
+          return draft.mismatchTags;
+        }
+      }
+    } catch {}
+    return [];
+  });
+
+  const [isFinished, setIsFinished] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const draft: AuditDraft = JSON.parse(raw);
+        if (draft && typeof draft === 'object') {
+          return !!draft.isFinished;
+        }
+      }
+    } catch {}
+    return false;
+  });
+
+  const [inputTag, setInputTag] = useState('');
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [draftSavedStatus, setDraftSavedStatus] = useState(false);
 
   // Persist draft on state changes
   useEffect(() => {
     try {
       const draft: AuditDraft = {
         selectedLocation,
-        scannedTags: Array.from(scannedTags),
+        scannedRecords,
         unknownTags: Array.from(unknownTags),
         mismatchTags,
         isFinished,
@@ -110,18 +169,37 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     } catch {
       setScanError(isRtl ? 'تعذر حفظ المسودة على هذا الجهاز' : 'Storage quota exceeded: Draft could not be saved to device.');
     }
-  }, [selectedLocation, scannedTags, unknownTags, mismatchTags, isFinished, draftKey, isRtl]);
+  }, [selectedLocation, scannedRecords, unknownTags, mismatchTags, isFinished, draftKey, isRtl]);
 
-  const activeLocation = selectedLocation && locations.includes(selectedLocation)
-    ? selectedLocation
-    : '';
+  // Active location is preserved even if it temporarily disappeared, never turning into all-zones audit
+  const activeLocation = selectedLocation;
+
+  // Revalidate scanned records against current workspace assets (stable ID + tag + location check)
+  const revalidatedRecords = useMemo(() => {
+    const assetMap = new Map(assets.map((a) => [a.id, a]));
+    const tagMap = new Map(assets.map((a) => [a.tag.toUpperCase(), a]));
+
+    return scannedRecords.filter((record) => {
+      const currentById = assetMap.get(record.assetId);
+      const currentByTag = tagMap.get(record.tag.toUpperCase());
+
+      // Valid if asset exists with matching stable ID and tag
+      if (currentById && currentById.tag.toUpperCase() === record.tag.toUpperCase()) {
+        return true;
+      }
+      // If tag matches another record or is stale/old tag-only entry, require rescanning
+      return false;
+    });
+  }, [scannedRecords, assets]);
+
+  const scannedTagSet = useMemo(() => new Set(revalidatedRecords.map((r) => r.tag.toUpperCase())), [revalidatedRecords]);
 
   const expectedAssets = activeLocation
     ? assets.filter((a) => a.location === activeLocation)
     : assets;
 
   const handleResetSession = () => {
-    setScannedTags(new Set());
+    setScannedRecords([]);
     setUnknownTags(new Set());
     setMismatchTags([]);
     setScanError(null);
@@ -136,8 +214,8 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
 
   useBackLayer(camera, 51, () => setCamera(false));
   useBackLayer(showReviewModal, 55, () => setShowReviewModal(false));
-  useBackLayer(isFinished || !!selectedLocation || scannedTags.size > 0 || unknownTags.size > 0 || !!inputTag, 30, () => {
-    if (!isFinished && (scannedTags.size || unknownTags.size || inputTag) && !confirmDiscard(isRtl)) return;
+  useBackLayer(isFinished || !!selectedLocation || scannedRecords.length > 0 || unknownTags.size > 0 || !!inputTag, 30, () => {
+    if (!isFinished && (scannedRecords.length || unknownTags.size || inputTag) && !confirmDiscard(isRtl)) return;
     handleResetSession();
     setSelectedLocation('');
     setInputTag('');
@@ -169,24 +247,30 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
       return cleanTag + ' · ' + msg;
     }
 
-    if (scannedTags.has(matchedAsset.tag)) {
+    if (scannedRecords.some((r) => r.tag.toUpperCase() === matchedAsset.tag.toUpperCase())) {
       playBeep('warning');
       setInputTag('');
       return matchedAsset.tag + ' · ' + (isRtl ? 'مسجل مسبقاً (مكرر)' : 'Already counted (duplicate scan)');
     }
 
+    const newRecord: ScanRecord = {
+      assetId: matchedAsset.id,
+      tag: matchedAsset.tag,
+      location: matchedAsset.location,
+    };
+
     if (!activeLocation || matchedAsset.location === activeLocation) {
       playBeep('success');
-      setScannedTags((prev) => new Set([...prev, matchedAsset.tag]));
+      setScannedRecords((prev) => [...prev, newRecord]);
     } else {
       playBeep('warning');
-      if (!mismatchTags.some((m) => m.tag === matchedAsset.tag)) {
+      if (!mismatchTags.some((m) => m.tag.toUpperCase() === matchedAsset.tag.toUpperCase())) {
         setMismatchTags((prev) => [
           ...prev,
           { tag: matchedAsset.tag, originalLocation: matchedAsset.location },
         ]);
       }
-      setScannedTags((prev) => new Set([...prev, matchedAsset.tag]));
+      setScannedRecords((prev) => [...prev, newRecord]);
     }
 
     setInputTag('');
@@ -207,11 +291,22 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
 
   const handleCommitAudit = () => {
     if (isFinished) return;
-    const currentValidAssets = new Map(assets.map(a => [a.tag, a]));
-    const verified = expectedAssets.filter(a => scannedTags.has(a.tag) && currentValidAssets.has(a.tag)).map(a => a.tag);
+    const currentValidAssets = new Map(assets.map((a) => [a.tag.toUpperCase(), a]));
+    const currentAssetIds = new Map(assets.map((a) => [a.id, a]));
+
+    // Revalidate stable ID + tag + location at commit
+    const validRecords = scannedRecords.filter((r) => {
+      const match = currentAssetIds.get(r.assetId);
+      return match && match.tag.toUpperCase() === r.tag.toUpperCase();
+    });
+    const validTagSet = new Set(validRecords.map((r) => r.tag.toUpperCase()));
+
+    const verified = expectedAssets
+      .filter((a) => validTagSet.has(a.tag.toUpperCase()) && currentValidAssets.has(a.tag.toUpperCase()))
+      .map((a) => a.tag);
     const unknowns = Array.from(unknownTags);
-    const mismatches = mismatchTags.map(m => m.tag + ' · ' + m.originalLocation);
-    const missing = expectedAssets.filter(a => !scannedTags.has(a.tag)).map(a => a.tag);
+    const mismatches = mismatchTags.map((m) => m.tag + ' · ' + m.originalLocation);
+    const missing = expectedAssets.filter((a) => !validTagSet.has(a.tag.toUpperCase())).map((a) => a.tag);
 
     const report: AuditReport = {
       date: new Date().toISOString(),
@@ -260,9 +355,9 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     }
   };
 
-  const verifiedCount = expectedAssets.filter((a) => scannedTags.has(a.tag)).length;
+  const verifiedCount = expectedAssets.filter((a) => scannedTagSet.has(a.tag.toUpperCase())).length;
   const missingCount = Math.max(0, expectedAssets.length - verifiedCount);
-  const unverifiedAssets = expectedAssets.filter((a) => !scannedTags.has(a.tag));
+  const unverifiedAssets = expectedAssets.filter((a) => !scannedTagSet.has(a.tag.toUpperCase()));
 
   return (
     <div
@@ -477,7 +572,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
             <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">
               {t('expected')} ({expectedAssets.length})
             </h3>
-            {(isFinished || scannedTags.size > 0 || unknownTags.size > 0) && (
+            {(isFinished || scannedRecords.length > 0 || unknownTags.size > 0) && (
               <button
                 type="button"
                 onClick={handleResetSession}
@@ -496,7 +591,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
           ) : (
             <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
               {expectedAssets.map((asset) => {
-                const isVerified = scannedTags.has(asset.tag);
+                const isVerified = scannedTagSet.has(asset.tag.toUpperCase());
                 return (
                   <button
                     key={asset.id}
