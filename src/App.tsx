@@ -1244,10 +1244,15 @@ function MainAppContent() {
     const validRecords = (verifiedRecords || []).filter(r => {
       const live = liveMap.get(r.id);
       if (!live || live.tag !== r.tag) return false;
+      if ((live.location ?? '') !== (r.location ?? '')) return false;
       if (location && live.location !== location) return false;
       if (!location && r.location && live.location !== r.location) return false;
       return true;
     });
+
+    if (validRecords.length !== (verifiedRecords || []).length) {
+      throw Error('Audit validation failed · Stale or moved scans detected');
+    }
 
     const verifiedIds = new Set(validRecords.map(r => r.id));
     const modified:{updated:ITAsset;baseVersion:number}[]=[];

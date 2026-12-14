@@ -10,7 +10,6 @@ import {
   Camera,
   ShieldAlert,
   GitCompare,
-  ChevronDown,
 } from 'lucide-react';
 import { ITAsset } from '../types/asset';
 import { playBeep } from '../utils/audio';
@@ -24,9 +23,11 @@ export type ExpectedItem = { id: string; tag: string; verified: boolean };
 export type AuditReport = {
   date: string;
   location: string;
-  expected: ExpectedItem[];
-  verifiedIds: string[];
-  missingIds: string[];
+  expected?: ExpectedItem[];
+  verifiedIds?: string[];
+  missingIds?: string[];
+  verified?: string[];
+  missing?: string[];
   mismatches: string[];
   unknowns: string[];
 };
@@ -56,11 +57,11 @@ interface AuditsViewProps {
 export interface AuditSnapshot {
   date: string;
   location: string;
-  expected: ExpectedItem[];
+  expected?: ExpectedItem[];
 }
 
 export function compareAuditSnapshots(current: AuditSnapshot, previous: AuditSnapshot | undefined) {
-  if (!previous) {
+  if (!previous || !Array.isArray(previous.expected) || !Array.isArray(current.expected)) {
     return {
       hasPrior: false,
       foundAgain: [] as string[],
@@ -83,7 +84,7 @@ export function compareAuditSnapshots(current: AuditSnapshot, previous: AuditSna
   for (const [id, curr] of currMap.entries()) {
     const prev = prevMap.get(id);
     if (prev) {
-      if (prev.verified && curr.verified) {
+      if (!prev.verified && curr.verified) {
         foundAgain.push(curr.tag);
       } else if (!prev.verified && !curr.verified) {
         stillUnverified.push(curr.tag);
@@ -136,7 +137,6 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     [assets]
   );
 
-  // Synchronous state initialization from draft storage
   const [selectedLocation, setSelectedLocation] = useState<string>(() => {
     try {
       const raw = localStorage.getItem(draftKey);
@@ -158,10 +158,6 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
         if (draft && typeof draft === 'object') {
           if (Array.isArray(draft.scannedRecords)) {
             return draft.scannedRecords.filter((r): r is ScanRecord => Boolean(r && typeof r.id === 'string' && typeof r.tag === 'string'));
-          }
-          if (Array.isArray(draft.scannedTags)) {
-            // Never recover stable ID from legacy tag string if not exact match in live assets
-            return [];
           }
         }
       }
@@ -213,7 +209,6 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [draftSavedStatus, setDraftSavedStatus] = useState(false);
 
-  // Persist draft on state changes
   useEffect(() => {
     try {
       const draft: AuditDraft = {
@@ -234,15 +229,13 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
 
   const activeLocation = selectedLocation;
 
-  // Strict validation of each unique stable ID, exact tag and observed location against live nondeleted assets
+  // Strict validation enforcing live.tag === r.tag AND (live.location ?? '') === (r.location ?? '')
   const revalidatedRecords = useMemo(() => {
     const liveMap = new Map(assets.filter((a) => !a.deleted).map((a) => [a.id, a]));
-    const tagMap = new Map(assets.filter((a) => !a.deleted).map((a) => [a.tag.toUpperCase(), a]));
-
     return scannedRecords.filter((record) => {
       const live = liveMap.get(record.id);
       if (!live || live.tag.toUpperCase() !== record.tag.toUpperCase()) return false;
-      // Reject stale/moved/replaced scans across all zones or specific location
+      if ((live.location ?? '') !== (record.location ?? '')) return false;
       if (activeLocation && live.location !== activeLocation) return false;
       if (!activeLocation && record.location && live.location !== record.location) return false;
       return true;
@@ -302,21 +295,19 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
       return cleanTag + ' · ' + msg;
     }
 
-    if (scannedRecords.some((r) => r.id === matchedAsset.id || r.tag.toUpperCase() === matchedAsset.tag.toUpperCase())) {
-      playBeep('warning');
-      setInputTag('');
-      return matchedAsset.tag + ' · ' + (isRtl ? 'مسجل مسبقاً (مكرر)' : 'Already counted (duplicate scan)');
-    }
-
     const newRecord: ScanRecord = {
       id: matchedAsset.id,
       tag: matchedAsset.tag,
       location: matchedAsset.location,
     };
 
+    // Duplicate scan guard using revalidatedRecords / scannedRecords, replacing stale same ID or tag rather than appending
     if (!activeLocation || matchedAsset.location === activeLocation) {
       playBeep('success');
-      setScannedRecords((prev) => [...prev, newRecord]);
+      setScannedRecords((prev) => {
+        const filtered = prev.filter((r) => r.id !== matchedAsset.id && r.tag.toUpperCase() !== matchedAsset.tag.toUpperCase());
+        return [...filtered, newRecord];
+      });
     } else {
       playBeep('warning');
       if (!mismatchTags.some((m) => m.tag.toUpperCase() === matchedAsset.tag.toUpperCase())) {
@@ -325,7 +316,10 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
           { tag: matchedAsset.tag, originalLocation: matchedAsset.location },
         ]);
       }
-      setScannedRecords((prev) => [...prev, newRecord]);
+      setScannedRecords((prev) => {
+        const filtered = prev.filter((r) => r.id !== matchedAsset.id && r.tag.toUpperCase() !== matchedAsset.tag.toUpperCase());
+        return [...filtered, newRecord];
+      });
     }
 
     setInputTag('');
@@ -348,10 +342,10 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     if (isFinished) return;
     const liveMap = new Map(assets.filter((a) => !a.deleted).map((a) => [a.id, a]));
 
-    // Exclude invalid/stale scans from review & commit
     const validRecords = revalidatedRecords.filter((r) => {
       const live = liveMap.get(r.id);
       if (!live || live.tag.toUpperCase() !== r.tag.toUpperCase()) return false;
+      if ((live.location ?? '') !== (r.location ?? '')) return false;
       if (activeLocation && live.location !== activeLocation) return false;
       return true;
     });
@@ -388,10 +382,8 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     }
 
     try {
-      // Pass verified scan records, NOT tag strings
       onCompleteAudit(validRecords, activeLocation);
     } catch (err) {
-      // Preserve rollback if commit fails
       localStorage.setItem(historyKey, JSON.stringify(reports));
       setScanError(err instanceof Error ? err.message : 'Audit could not be saved');
       return;
@@ -443,24 +435,31 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
             </summary>
             <div className="mt-3 space-y-4 divide-y">
               {reports.map((r, reportIndex) => {
-                // Find most recent earlier report at the same location only
                 const priorReport = reports.slice(reportIndex + 1).find((prev) => prev.location === r.location);
                 const comparison = compareAuditSnapshots(r, priorReport);
+
+                const expectedList = Array.isArray(r.expected) ? r.expected : [];
+                const verifiedCountReport = expectedList.length ? expectedList.filter((e) => e.verified).length : (r.verifiedIds?.length || r.verified?.length || 0);
+                const totalExpectedReport = expectedList.length || (verifiedCountReport + (r.missingIds?.length || r.missing?.length || 0));
+                // Render missing tag labels from expected.filter(e=>!e.verified).map(e=>e.tag), not internal IDs
+                const missingTagsReport = expectedList.length
+                  ? expectedList.filter((e) => !e.verified).map((e) => e.tag)
+                  : (r.missingIds || r.missing || []);
 
                 return (
                   <div key={r.date} className="pt-3 first:pt-0 text-sm break-words space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-medium">
-                        {new Date(r.date).toLocaleString()} · {r.location || (isRtl ? 'الكل' : 'All')} · {r.verifiedIds.length}/{r.expected.length}
+                        {new Date(r.date).toLocaleString()} · {r.location || (isRtl ? 'الكل' : 'All')} · {verifiedCountReport}/{totalExpectedReport}
                       </span>
                     </div>
-                    <p className="text-xs">{isRtl ? 'مفقود' : 'Missing'} · {r.missingIds.join(', ') || '—'}</p>
+                    <p className="text-xs">{isRtl ? 'مفقود' : 'Missing'} · {missingTagsReport.join(', ') || '—'}</p>
                     <p className="text-xs">{isRtl ? 'موقع مختلف' : 'Location mismatch'} · {r.mismatches.join(', ') || '—'}</p>
                     {r.unknowns && r.unknowns.length > 0 && <p className="text-xs">{isRtl ? 'غير معروف' : 'Unknown tags'} · {r.unknowns.join(', ')}</p>}
 
                     {/* Expandable Compare with previous audit */}
                     <details className="rounded-2xl bg-[var(--m3-surface-container)] p-3 text-xs">
-                      <summary className="cursor-pointer font-semibold flex items-center gap-2 text-[var(--m3-primary)]">
+                      <summary className="cursor-pointer font-semibold flex items-center gap-2 text-[var(--m3-primary)] min-h-12 py-1">
                         <GitCompare size={14} aria-hidden="true" />
                         <span>{isRtl ? 'مقارنة مع الجرد السابق' : 'Compare with previous audit'}</span>
                       </summary>

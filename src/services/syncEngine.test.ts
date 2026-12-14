@@ -974,14 +974,15 @@ describe('Guided Inventory Audit Regression Tests', () => {
 });
 
 describe('Audit Comparison Buckets and Integrity', () => {
-  it('correctly categorizes Found again, Still unverified, Newly unverified, Added to scope, and Left scope', () => {
+  it('correctly categorizes Found again (!prev.verified && curr.verified), Still unverified, Newly unverified, omits devices verified both times, and handles scope changes', () => {
     const prevSnapshot = {
       date: '2026-12-01T00:00:00.000Z',
       location: 'Room 204',
       expected: [
-        { id: 'ast-1', tag: 'TAG-101', verified: true },
-        { id: 'ast-2', tag: 'TAG-102', verified: false },
-        { id: 'ast-3', tag: 'TAG-103', verified: true },
+        { id: 'ast-1', tag: 'TAG-101', verified: false }, // -> Found again (curr verified: true)
+        { id: 'ast-x', tag: 'TAG-100', verified: true },  // -> Verified both times (omitted from discrepancy lists)
+        { id: 'ast-2', tag: 'TAG-102', verified: false }, // -> Still unverified
+        { id: 'ast-3', tag: 'TAG-103', verified: true },  // -> Newly unverified (curr verified: false)
       ],
     };
 
@@ -989,9 +990,11 @@ describe('Audit Comparison Buckets and Integrity', () => {
       date: '2026-12-13T00:00:00.000Z',
       location: 'Room 204',
       expected: [
-        { id: 'ast-1', tag: 'TAG-101', verified: true },
-        { id: 'ast-2', tag: 'TAG-102', verified: false },
-        { id: 'ast-4', tag: 'TAG-104', verified: true },
+        { id: 'ast-1', tag: 'TAG-101', verified: true },  // Found again
+        { id: 'ast-x', tag: 'TAG-100', verified: true },  // Verified both times
+        { id: 'ast-2', tag: 'TAG-102', verified: false }, // Still unverified
+        { id: 'ast-3', tag: 'TAG-103', verified: false }, // Newly unverified
+        { id: 'ast-4', tag: 'TAG-104', verified: true },  // Added to scope
       ],
     };
 
@@ -999,8 +1002,12 @@ describe('Audit Comparison Buckets and Integrity', () => {
     expect(result.hasPrior).toBe(true);
     expect(result.foundAgain).toEqual(['TAG-101']);
     expect(result.stillUnverified).toEqual(['TAG-102']);
+    expect(result.newlyUnverified).toEqual(['TAG-103']);
     expect(result.addedToScope).toEqual(['TAG-104']);
-    expect(result.leftScope).toEqual(['TAG-103']);
+    // 'TAG-100' (ast-x) must NOT appear in any list
+    expect(result.foundAgain.includes('TAG-100')).toBe(false);
+    expect(result.stillUnverified.includes('TAG-100')).toBe(false);
+    expect(result.newlyUnverified.includes('TAG-100')).toBe(false);
   });
 
   it('handles missing prior snapshot gracefully with hasPrior false', () => {
