@@ -179,7 +179,9 @@ function MainAppContent() {
   const assetsRef = useRef<ITAsset[]>(assets);
   const licensesRef = useRef<SoftwareLicense[]>(licenses);
   const activeUidRef = useRef<string | null>(null);
-  const flushingRef = useRef<boolean>(false);
+  // An outgoing request may still be pending after switching accounts.
+  // Each session owns its locks, including when returning to the same UID.
+  const syncSession = useRef({ flushing: false, refreshing: false });
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -293,6 +295,13 @@ function MainAppContent() {
     return subscribeAuthState((user) => {
       const prevUid = activeUidRef.current;
       if (prevUid !== (user?.uid ?? null)) {
+        syncSession.current = { flushing: false, refreshing: false };
+        clearRetryTimer();
+        setNextRetryAt(null);
+        setRefreshNotice('');
+        setPullDistance(0);
+        setSyncErrorMessage(null);
+        setSyncPhase(user ? (navigator.onLine ? 'syncing' : 'offline') : 'signed_out');
         setMigrationPaused(false);
         tabTrail.current = [];
         setPickup(undefined); setLoanTask(null); setIsScannerOpen(false); setIsSignatureOpen(false); setTargetAssetForHandover(null);
@@ -354,7 +363,9 @@ function MainAppContent() {
 
   const runOutboxFlush = useCallback(
     async (uid: string, forceRetry = false) => {
-      if (flushingRef.current || activeUidRef.current !== uid) return;
+      const session = syncSession.current;
+      const isSessionCurrent = () => session === syncSession.current && activeUidRef.current === uid;
+      if (session.flushing || !isSessionCurrent()) return;
       clearRetryTimer();
 
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -364,15 +375,15 @@ function MainAppContent() {
         return;
       }
 
-      flushingRef.current = true;
+      session.flushing = true;
       setSyncPhase('syncing');
       setSyncErrorMessage(null);
 
       try {
         const result = await flushPendingOutbox(uid, deviceId, {
-          forceRetry,
+          forceRetry, isSessionCurrent,
           onConflictRecord: (entityType, conflictRecord) => {
-            if (activeUidRef.current !== uid) return;
+            if (!isSessionCurrent()) return;
             if (entityType === 'asset') {
               const conflictAsset = conflictRecord as ITAsset;
               setAssets((prev) =>
@@ -386,7 +397,7 @@ function MainAppContent() {
             }
           },
           onPrimaryReconciled: (entityType, primaryRecord) => {
-            if (activeUidRef.current !== uid) return;
+            if (!isSessionCurrent()) return;
             if (entityType === 'asset') {
               const updatedAsset = primaryRecord as ITAsset;
               setAssets((prev) =>
@@ -401,7 +412,7 @@ function MainAppContent() {
           },
         });
 
-        if (activeUidRef.current !== uid) return;
+        if (!isSessionCurrent()) return;
 
         setPendingCount(result.remainingCount);
         if (result.remainingCount === 0 && result.flushedCount > 0) {
@@ -418,7 +429,7 @@ function MainAppContent() {
             setSyncErrorMessage(result.lastError);
           }
           retryTimerRef.current = setTimeout(() => {
-            void runOutboxFlush(uid, false);
+            if (isSessionCurrent()) void runOutboxFlush(uid, false);
           }, result.nextRetryInMs);
         } else if (result.remainingCount > 0) {
           setNextRetryAt(null);
@@ -431,14 +442,14 @@ function MainAppContent() {
           setSyncPhase('synced');
         }
       } catch (err: unknown) {
-        if (activeUidRef.current !== uid) return;
+        if (!isSessionCurrent()) return;
         const remaining = loadOutbox(undefined, uid);
         setPendingCount(remaining.length);
         setNextRetryAt(null);
         setSyncPhase(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
         setSyncErrorMessage(err instanceof Error ? err.message : 'Sync failed.');
       } finally {
-        flushingRef.current = false;
+        session.flushing = false;
       }
     },
     [clearRetryTimer, deviceId]
@@ -707,7 +718,6 @@ function MainAppContent() {
     setDynamicColorsEnabled(enabled);
   };
 
-  const refreshLock = useRef(false);
   const [refreshNotice, setRefreshNotice] = useState('');
   const [pullDistance, setPullDistance] = useState(0);
   const inventoryMain = useRef<HTMLElement>(null);
@@ -717,7 +727,8 @@ function MainAppContent() {
     return () => window.clearTimeout(timer);
   }, [refreshNotice]);
   const handleSyncNow = async () => {
-    if (refreshLock.current || flushingRef.current) return;
+    const session = syncSession.current;
+    if (session.refreshing || session.flushing) return;
     if (!navigator.onLine) {
       setRefreshNotice(isRtl ? 'أنت غير متصل. بياناتك المحلية متاحة' : 'Offline · Local records are still available');
       return;
@@ -727,7 +738,7 @@ function MainAppContent() {
       return;
     }
     const uid = authUser.uid;
-    if (activeUidRef.current !== uid) return;
+    if (session !== syncSession.current || activeUidRef.current !== uid) return;
     if (migrationPaused) {
       if (!saveAccountWorkspace(uid, assetsRef.current, licensesRef.current)) {
         setRefreshNotice(migrationNotice);
@@ -742,12 +753,12 @@ function MainAppContent() {
       setPendingCount(retry.outbox.length);
       setMigrationPaused(false);
     }
-    refreshLock.current = true;
+    session.refreshing = true;
     setRefreshNotice('');
     setSyncPhase('syncing');
     try {
       const remote = await fetchRemoteCollectionsForAccount(uid, deviceId);
-      if (activeUidRef.current !== uid) return;
+      if (session !== syncSession.current || activeUidRef.current !== uid) return;
       const pending = loadOutbox(undefined, uid);
       const nextAssets = mergeRemoteWithLocal('asset', assetsRef.current, remote.assets, pending);
       const nextLicenses = mergeRemoteWithLocal('license', licensesRef.current, remote.licenses, pending);
@@ -759,16 +770,16 @@ function MainAppContent() {
         setLicenses(nextLicenses);
       }
       await runOutboxFlush(uid, true);
-      if (activeUidRef.current !== uid) return;
+      if (session !== syncSession.current || activeUidRef.current !== uid) return;
       void syncCurrency(uid, getWorkspaceCurrency(uid));
       setRefreshNotice(loadOutbox(undefined, uid).length ? (isRtl ? 'تغييرات بانتظار المزامنة' : 'Changes pending sync') : (isRtl ? 'تم تحديث المخزون' : 'Inventory refreshed'));
     } catch {
-      if (activeUidRef.current !== uid) return;
+      if (session !== syncSession.current || activeUidRef.current !== uid) return;
       const message = isRtl ? 'تعذر التحديث. حاول مجدداً' : 'Refresh failed. Try again.';
       setRefreshNotice(message);
       setSyncErrorMessage(message);
       setSyncPhase(navigator.onLine ? 'error' : 'offline');
-    } finally { refreshLock.current = false; }
+    } finally { session.refreshing = false; }
   };
   const syncAction = useRef(handleSyncNow);
   syncAction.current = handleSyncNow;
@@ -789,7 +800,7 @@ function MainAppContent() {
     const begin = (e:TouchEvent) => {
       reset();
       const el = e.target;
-      if (!(el instanceof Element) || !root.contains(el) || e.touches.length !== 1 || refreshLock.current ||
+      if (!(el instanceof Element) || !root.contains(el) || e.touches.length !== 1 || syncSession.current.refreshing ||
         el.closest('input,textarea,select,[contenteditable],canvas,[role=dialog],[role=slider]') || !window.getSelection()?.isCollapsed) return;
       const target = el.closest<HTMLElement>('*:not(svg):not(path)') || root;
       if (!atTop(target)) return;
@@ -1169,7 +1180,7 @@ function MainAppContent() {
     if (!changes.length) return;
     if (changes.some(({updated}) => new Blob([JSON.stringify(updated)]).size > 980000)) throw Error(isRtl ? 'تجاوز حجم السجل حد المزامنة.' : 'Record exceeds the sync limit. No changes saved.');
     const uid=authUser?.uid??null;
-    if(uid!==activeUidRef.current || flushingRef.current)throw Error('Sync in progress. Please retry.');
+    if(uid!==activeUidRef.current || syncSession.current.flushing)throw Error('Sync in progress. Please retry.');
     const scope=uid||LOCAL_WORKSPACE_SCOPE;
     const prior=loadOutbox(undefined,scope);
     const byKey=new Map(prior.map(op=>[op.opKey,op]));
@@ -1511,7 +1522,7 @@ function MainAppContent() {
         <SideNavRail currentTab={currentTab} onSelectTab={selectTab} />
 
         <main ref={inventoryMain} style={{overscrollBehaviorY:'contain'}} key={(authUser?.uid || 'guest') + ':' + currentTab} className="trackora-screen relative mx-auto w-full max-w-[1440px] flex min-h-0 flex-1 flex-col overflow-hidden" dir={isRtl ? 'rtl' : 'ltr'}>
-          {(pullDistance > 0 || refreshNotice || (refreshLock.current && syncPhase === 'syncing')) && (
+          {(pullDistance > 0 || refreshNotice || (syncSession.current.refreshing && syncPhase === 'syncing')) && (
             <div role="status" className="absolute inset-x-0 top-2 z-30 flex justify-center pointer-events-none" style={{transform:'translateY('+pullDistance*0.3+'px)'}}>
               <span className="rounded-full bg-[var(--m3-surface-container)] text-[var(--m3-primary)] shadow-md px-5 py-3 text-sm font-semibold">
                 {pullDistance ? (pullDistance >= 84 ? (isRtl ? 'أفلت للتحديث' : 'Release to refresh') : (isRtl ? 'اسحب للتحديث' : 'Pull to refresh')) : refreshNotice || t('syncing')}

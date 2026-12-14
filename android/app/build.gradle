@@ -7,8 +7,8 @@ android {
         applicationId "com.trackora.itassets"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 39
-        versionName "1.10.3"
+        versionCode 40
+        versionName "1.10.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -59,7 +59,5 @@ try {
 // Release 27: transfer history and in-app reminders.
 
 // Release 31: reorganized More menu.
-
-
 
 

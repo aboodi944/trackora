@@ -354,6 +354,7 @@ export async function flushPendingOutbox(
   deviceId: string,
   options: {
     forceRetry?: boolean;
+    isSessionCurrent?: () => boolean;
     onConflictRecord?: (entityType: 'asset' | 'license', record: ITAsset | SoftwareLicense) => void;
     onPrimaryReconciled?: (entityType: 'asset' | 'license', record: ITAsset | SoftwareLicense) => void;
   } = {}
@@ -364,6 +365,8 @@ export async function flushPendingOutbox(
   nextRetryInMs: number | null;
   lastError: string | null;
 }> {
+  // A UID can become current again while an earlier session is still awaiting Firestore.
+  const isActive = () => auth.currentUser?.uid === uid && (options.isSessionCurrent?.() ?? true);
   const ops = loadOutbox(undefined, uid);
   if (ops.length === 0) {
     return { flushedCount: 0, conflictCount: 0, remainingCount: 0, nextRetryInMs: null, lastError: null };
@@ -375,7 +378,7 @@ export async function flushPendingOutbox(
   const now = Date.now();
 
   for (const op of ops) {
-    if (auth.currentUser?.uid !== uid) break;
+    if (!isActive()) break;
     if (!isCurrentUpload(op, uid)) continue;
     if (op.payload.ownerUid && op.payload.ownerUid !== uid) {
       lastError = 'Pending change belongs to another account';
@@ -392,9 +395,10 @@ export async function flushPendingOutbox(
 
     try {
       const { reconciledPrimary, createdConflictCopy } = await runTransaction(db, async (tx) => {
-        if (auth.currentUser?.uid !== uid) throw new Error('Account changed');
+        if (!isActive()) throw new Error('Account changed');
         let createdConflictCopy: ITAsset | SoftwareLicense | null = null;
         const snap = await tx.get(docRef);
+        if (!isActive()) throw new Error('Account changed');
         const remote = snap.exists()
           ? op.entityType === 'asset'
             ? normalizeAssetForSync({ ...(snap.data() as ITAsset), id: snap.id, ownerUid: uid }, deviceId)
@@ -431,6 +435,7 @@ export async function flushPendingOutbox(
             if (id === op.entityId) continue;
             const ref = doc(db, 'users', uid, subCol, id);
             const prior = await tx.get(ref);
+            if (!isActive()) throw new Error('Account changed');
             if (prior.exists()) {
               const data = prior.data();
               if (data.ownerUid === uid && data.conflictCopyOf === op.entityId &&
@@ -452,7 +457,7 @@ export async function flushPendingOutbox(
         return { reconciledPrimary, createdConflictCopy };
       });
 
-      if (auth.currentUser?.uid !== uid) break;
+      if (!isActive()) break;
       const current = acknowledgeUpload(op, uid, createdConflictCopy ? null : reconciledPrimary.version ?? null);
       if (current && options.onPrimaryReconciled) {
         options.onPrimaryReconciled(op.entityType, reconciledPrimary);
@@ -467,7 +472,7 @@ export async function flushPendingOutbox(
       flushedCount += 1;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      if (auth.currentUser?.uid !== uid) break;
+      if (!isActive()) break;
       if (!isCurrentUpload(op, uid)) continue;
       lastError = message;
       incrementPendingRetry(op.opKey, undefined, uid, Date.now(), message);
@@ -487,7 +492,7 @@ export async function flushPendingOutbox(
   const syncedKey = getLastSyncedStorageKey(uid);
   const conflictKey = getConflictCountStorageKey(uid);
 
-  if (remaining.length === 0) {
+  if (isActive() && remaining.length === 0) {
     try {
       localStorage.setItem(syncedKey, String(Date.now()));
     } catch {
@@ -495,7 +500,7 @@ export async function flushPendingOutbox(
     }
   }
 
-  if (conflictCount > 0) {
+  if (isActive() && conflictCount > 0) {
     try {
       const prev = parseInt(localStorage.getItem(conflictKey) || '0', 10) || 0;
       localStorage.setItem(conflictKey, String(prev + conflictCount));
