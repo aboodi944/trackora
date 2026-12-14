@@ -779,8 +779,12 @@ it('retains guest data until the account queue can be persisted and retries once
   expect(failed.saveSuccess).toBe(false);
   expect(failed.newlyMigratedCount).toBe(0);
   const guest = loadLocalUnownedWorkspace('phone', storage);
-  expect(guest.assets).toHaveLength(1);
-  expect(guest.licenses).toHaveLength(1);
+  // The source remains on disk but is reserved for the original signed-in account.
+  expect(JSON.parse(storage.getItem(LOCAL_UNOWNED_ASSETS_KEY) || '[]')).toHaveLength(1);
+  expect(JSON.parse(storage.getItem(LOCAL_UNOWNED_LICENSES_KEY) || '[]')).toHaveLength(1);
+  expect(guest.assets).toHaveLength(0);
+  expect(guest.licenses).toHaveLength(0);
+  expect(activateAccountWorkspace('other', 'phone', storage).outbox).toHaveLength(0);
   const retry = activateAccountWorkspace(uid, 'phone', storage);
   expect(retry.newlyMigratedCount).toBe(2);
   expect(activateAccountWorkspace(uid, 'phone', storage).outbox).toHaveLength(2);
@@ -800,3 +804,30 @@ it('ignores Firestore map ordering while preserving list order and real edits', 
   expect(outcome([second, sorted])).toBe('conflict_preserved');
   expect(outcome([{ ...sorted, assignedTo: 'C' }, second])).toBe('conflict_preserved');
 });
+
+for (const key of ['trackora_acct_assets_v1_A', 'trackora_acct_licenses_v1_A', getOutboxStorageKey('A')]) {
+  it('isolates an interrupted migration when storage fails at ' + key, () => {
+    const storage = createMemoryStorage();
+    const local = makeAsset({ id: 'first', ownerUid: undefined });
+    saveLocalUnownedWorkspace([local], [makeLicense({ownerUid: undefined})], storage);
+    enqueuePendingOp('asset', local.id, 'upsert', local, 0, storage);
+    const blocked = { ...storage, setItem(k: string, v: string) {
+      if (k === key) throw new Error('Full');
+      storage.setItem(k, v);
+    }};
+    expect(activateAccountWorkspace('A', 'phone', blocked).saveSuccess).toBe(false);
+    expect(loadLocalUnownedWorkspace('phone', storage).assets).toHaveLength(0);
+    expect(loadOutbox(storage)).toHaveLength(0);
+    saveLocalUnownedWorkspace([makeAsset({id: 'second', ownerUid: undefined})], [], storage);
+    const b = activateAccountWorkspace('B', 'phone', storage);
+    expect(b.assets.map(item => item.id)).toEqual(['second']);
+    expect(b.licenses).toHaveLength(0);
+    expect(b.outbox.map(item => item.entityId)).toEqual(['second']);
+    const a = activateAccountWorkspace('A', 'phone', storage);
+    expect(a.assets.map(item => item.id)).toEqual(['first']);
+    expect(a.licenses).toHaveLength(1);
+    expect(a.outbox).toHaveLength(2);
+    expect(activateAccountWorkspace('A', 'phone', storage).outbox).toHaveLength(2);
+    clearLastStorageError();
+  });
+}

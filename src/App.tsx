@@ -166,6 +166,8 @@ function MainAppContent() {
     getDynamicColorOptIn()
   );
   const [isDynamicColorSupported, setIsDynamicColorSupported] = useState(false);
+  const [migrationPaused, setMigrationPaused] = useState(false);
+  const migrationNotice = isRtl ? 'تعذر حفظ بعض السجلات المحلية. وفر مساحة ثم اضغط على المزامنة الآن بالحساب نفسه.' : 'Some local records could not be saved to your account. Free up storage and tap Sync Now with the same account.';
   const [syncPhase, setSyncPhase] = useState<SyncPhase>('signed_out');
   const [pendingCount, setPendingCount] = useState<number>(() => initialLocalWorkspace.outbox.length);
   const [conflictCount, setConflictCount] = useState<number>(0);
@@ -291,6 +293,7 @@ function MainAppContent() {
     return subscribeAuthState((user) => {
       const prevUid = activeUidRef.current;
       if (prevUid !== (user?.uid ?? null)) {
+        setMigrationPaused(false);
         tabTrail.current = [];
         setPickup(undefined); setLoanTask(null); setIsScannerOpen(false); setIsSignatureOpen(false); setTargetAssetForHandover(null);
         setSelectedAsset(null); setIsDetailOpen(false); setIsFormOpen(false); setEditingAsset(null);
@@ -333,6 +336,7 @@ function MainAppContent() {
       if (prevUid !== uid) {
         const guest = loadLocalUnownedWorkspace(deviceId);
     const snapshot = activateAccountWorkspace(uid, deviceId);
+    setMigrationPaused(snapshot.saveSuccess === false);
     assetsRef.current = snapshot.assets;
     licensesRef.current = snapshot.licenses;
     setAssets(snapshot.assets);
@@ -724,6 +728,20 @@ function MainAppContent() {
     }
     const uid = authUser.uid;
     if (activeUidRef.current !== uid) return;
+    if (migrationPaused) {
+      if (!saveAccountWorkspace(uid, assetsRef.current, licensesRef.current)) {
+        setRefreshNotice(migrationNotice);
+        return;
+      }
+      const retry = activateAccountWorkspace(uid, deviceId);
+      if (!retry.saveSuccess) { setRefreshNotice(migrationNotice); return; }
+      assetsRef.current = retry.assets;
+      licensesRef.current = retry.licenses;
+      setAssets(retry.assets);
+      setLicenses(retry.licenses);
+      setPendingCount(retry.outbox.length);
+      setMigrationPaused(false);
+    }
     refreshLock.current = true;
     setRefreshNotice('');
     setSyncPhase('syncing');
@@ -1459,11 +1477,11 @@ function MainAppContent() {
   };
 
   const syncStatus: SyncStatusInfo = {
-    phase: syncPhase,
+    phase: migrationPaused ? 'error' : syncPhase,
     pendingCount,
     conflictCount,
     lastSyncedAt,
-    errorMessage: syncErrorMessage,
+    errorMessage: migrationPaused ? migrationNotice : syncErrorMessage,
     nextRetryAt,
   };
 

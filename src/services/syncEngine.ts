@@ -385,18 +385,36 @@ export function writeJsonSafe(key: string, value: unknown, storage: StorageLike 
   }
 }
 
+// Claim the entire guest generation with one localStorage write before copying any
+// data. A failed copy can be resumed by its owner without exposing it on sign-out.
+const GUEST_ROUTE = 'trackora_guest_route_v1';
+type GuestRoute = { active: number; pending: { generation: number; uid: string }[] };
+function guestRoute(storage: StorageLike | null): GuestRoute {
+  const raw = storage?.getItem(GUEST_ROUTE);
+  if (raw == null) return {active: 0, pending: []};
+  try {
+    const route: GuestRoute = JSON.parse(raw);
+    if (Number.isSafeInteger(route.active) && route.active > 0 && Array.isArray(route.pending) &&
+        route.pending.every(p => isValidStableId(p.uid) && Number.isSafeInteger(p.generation) &&
+          p.generation >= 0 && p.generation < route.active)) return route;
+  } catch { /* Never reopen generation zero when ownership metadata is unreadable. */ }
+  return {active: -1, pending: []};
+}
+function guestKey(key: string, generation: number): string {
+  return generation === 0 ? key : key + ':' + generation;
+}
+function queueKey(scope: string, storage: StorageLike | null): string {
+  const key = getOutboxStorageKey(scope);
+  return scope === LOCAL_WORKSPACE_SCOPE ? guestKey(key, guestRoute(storage).active) : key;
+}
+
 export function loadOutbox(
   storage: StorageLike | null = getDefaultStorage(),
   scope: string = LOCAL_WORKSPACE_SCOPE
 ): PendingSyncOp[] {
   if (!storage) return [];
-  const scopedKey = getOutboxStorageKey(scope);
-  const ops = readJsonArray<PendingSyncOp>(scopedKey, storage);
-  if (ops.length > 0) return ops;
-
-  // Fallback read from legacy un-scoped v1 outbox only for un-migrated upgrades
-  const legacyOps = readJsonArray<PendingSyncOp>(SYNC_OUTBOX_KEY, storage);
-  return legacyOps;
+  // Only the explicit adoption flow may read the unscoped legacy queue.
+  return readJsonArray<PendingSyncOp>(queueKey(scope, storage), storage);
 }
 
 export function saveOutbox(
@@ -405,7 +423,7 @@ export function saveOutbox(
   scope: string = LOCAL_WORKSPACE_SCOPE
 ): boolean {
   if (!storage) return false;
-  return writeJsonSafe(getOutboxStorageKey(scope), ops, storage);
+  return writeJsonSafe(queueKey(scope, storage), ops, storage);
 }
 
 export function enqueuePendingOp<T extends ITAsset | SoftwareLicense>(
@@ -419,7 +437,7 @@ export function enqueuePendingOp<T extends ITAsset | SoftwareLicense>(
   scope: string = LOCAL_WORKSPACE_SCOPE
 ): PendingSyncOp[] {
   const opKey = `${entityType}:${entityId}`;
-  const current = readJsonArray<PendingSyncOp>(getOutboxStorageKey(scope), storage);
+  const current = readJsonArray<PendingSyncOp>(queueKey(scope, storage), storage);
   const existingIdx = current.findIndex((op) => op.opKey === opKey);
 
   if (existingIdx >= 0) {
@@ -483,7 +501,7 @@ export function removePendingOp(
   storage: StorageLike | null = getDefaultStorage(),
   scope: string = LOCAL_WORKSPACE_SCOPE
 ): PendingSyncOp[] {
-  const next = readJsonArray<PendingSyncOp>(getOutboxStorageKey(scope), storage).filter(
+  const next = readJsonArray<PendingSyncOp>(queueKey(scope, storage), storage).filter(
     (op) => op.opKey !== opKey
   );
   saveOutbox(next, storage, scope);
@@ -502,7 +520,7 @@ export function incrementPendingRetry(
   now = Date.now(),
   errorMessage?: string
 ): PendingSyncOp[] {
-  const current = readJsonArray<PendingSyncOp>(getOutboxStorageKey(scope), storage);
+  const current = readJsonArray<PendingSyncOp>(queueKey(scope, storage), storage);
   const next = current.map((op) => {
     if (op.opKey !== opKey) return op;
     const retryCount = (op.retryCount || 0) + 1;
@@ -641,32 +659,36 @@ export function loadLocalUnownedWorkspace(
   storage: StorageLike | null = getDefaultStorage(),
   now = Date.now()
 ): WorkspaceSnapshot {
-  if (!storage) {
+  return readGuest(deviceId, storage, now, guestRoute(storage).active);
+}
+
+function readGuest(deviceId: string, storage: StorageLike | null, now: number, generation: number): WorkspaceSnapshot {
+  if (!storage || generation < 0) {
     return { assets: [], licenses: [], outbox: [], newlyMigratedCount: 0 };
   }
 
-  const hasLocalAssetsKey = storage.getItem(LOCAL_UNOWNED_ASSETS_KEY) !== null;
-  const hasLocalLicensesKey = storage.getItem(LOCAL_UNOWNED_LICENSES_KEY) !== null;
+  const hasLocalAssetsKey = storage.getItem(guestKey(LOCAL_UNOWNED_ASSETS_KEY, generation)) !== null;
+  const hasLocalLicensesKey = storage.getItem(guestKey(LOCAL_UNOWNED_LICENSES_KEY, generation)) !== null;
 
   const rawAssets = hasLocalAssetsKey
-    ? readJsonArray<ITAsset>(LOCAL_UNOWNED_ASSETS_KEY, storage)
-    : readJsonArray<ITAsset>(LEGACY_ASSETS_KEY, storage).filter((a) => !a.ownerUid);
+    ? readJsonArray<ITAsset>(guestKey(LOCAL_UNOWNED_ASSETS_KEY, generation), storage)
+    : generation !== 0 || storage.getItem(LEGACY_ADOPTED_KEY) !== null ? [] : readJsonArray<ITAsset>(LEGACY_ASSETS_KEY, storage).filter((a) => !a.ownerUid);
 
   const rawLicenses = hasLocalLicensesKey
-    ? readJsonArray<SoftwareLicense>(LOCAL_UNOWNED_LICENSES_KEY, storage)
-    : readJsonArray<SoftwareLicense>(LEGACY_LICENSES_KEY, storage).filter((l) => !l.ownerUid);
+    ? readJsonArray<SoftwareLicense>(guestKey(LOCAL_UNOWNED_LICENSES_KEY, generation), storage)
+    : generation !== 0 || storage.getItem(LEGACY_ADOPTED_KEY) !== null ? [] : readJsonArray<SoftwareLicense>(LEGACY_LICENSES_KEY, storage).filter((l) => !l.ownerUid);
 
-  const assets = rawAssets.map((a) => {
+  const assets = rawAssets.filter(a => !a.ownerUid).map((a) => {
     const norm = normalizeAssetForSync(a, deviceId, now);
     delete norm.ownerUid;
     return norm;
   });
-  const licenses = rawLicenses.map((l) => {
+  const licenses = rawLicenses.filter(l => !l.ownerUid).map((l) => {
     const norm = normalizeLicenseForSync(l, deviceId, now);
     delete norm.ownerUid;
     return norm;
   });
-  const outbox = readJsonArray<PendingSyncOp>(getOutboxStorageKey(LOCAL_WORKSPACE_SCOPE), storage);
+  const outbox = readJsonArray<PendingSyncOp>(guestKey(getOutboxStorageKey(LOCAL_WORKSPACE_SCOPE), generation), storage);
 
   return { assets, licenses, outbox, newlyMigratedCount: 0 };
 }
@@ -677,12 +699,12 @@ export function saveLocalUnownedWorkspace(
   storage: StorageLike | null = getDefaultStorage()
 ): boolean {
   if (!storage) return false;
+  const generation = guestRoute(storage).active;
+  if (generation < 0) return false;
   const localAssets = assets.filter((a) => !a.ownerUid);
   const localLicenses = licenses.filter((l) => !l.ownerUid);
-  const s1 = writeJsonSafe(LOCAL_UNOWNED_ASSETS_KEY, localAssets, storage);
-  const s2 = writeJsonSafe(LOCAL_UNOWNED_LICENSES_KEY, localLicenses, storage);
-  writeJsonSafe(LEGACY_ASSETS_KEY, localAssets, storage);
-  writeJsonSafe(LEGACY_LICENSES_KEY, localLicenses, storage);
+  const s1 = writeJsonSafe(guestKey(LOCAL_UNOWNED_ASSETS_KEY, generation), localAssets, storage);
+  const s2 = writeJsonSafe(guestKey(LOCAL_UNOWNED_LICENSES_KEY, generation), localLicenses, storage);
   return s1 && s2;
 }
 
@@ -733,13 +755,29 @@ export function activateAccountWorkspace(
   now = Date.now()
 ): WorkspaceSnapshot {
   const existingAcct = loadAccountWorkspace(uid, deviceId, storage, now);
-  const localUnowned = loadLocalUnownedWorkspace(deviceId, storage, now);
-
-  // Adopt legacy v1.5.5 global outbox once (if present and not yet adopted)
-  let legacyOutbox: PendingSyncOp[] = [];
-  if (storage && storage.getItem(LEGACY_ADOPTED_KEY) === null) {
-    legacyOutbox = readJsonArray<PendingSyncOp>(SYNC_OUTBOX_KEY, storage);
+  const route = guestRoute(storage);
+  const failed = { ...existingAcct, newlyMigratedCount: 0, saveSuccess: false };
+  if (!storage || route.active < 0 || !isValidStableId(uid) || uid === LOCAL_WORKSPACE_SCOPE) return failed;
+  const guest = readGuest(deviceId, storage, now, route.active);
+  const legacyOpen = storage.getItem(LEGACY_ADOPTED_KEY) === null;
+  const legacyOps = legacyOpen ? readJsonArray<PendingSyncOp>(SYNC_OUTBOX_KEY, storage) : [];
+  const legacyAssets = legacyOpen ? readJsonArray<ITAsset>(LEGACY_ASSETS_KEY, storage) : [];
+  const legacyLicenses = legacyOpen ? readJsonArray<SoftwareLicense>(LEGACY_LICENSES_KEY, storage) : [];
+  const hasLegacy = route.active === 0 && (legacyOps.length || legacyAssets.length || legacyLicenses.length);
+  if (guest.assets.length || guest.licenses.length || guest.outbox.length || hasLegacy) {
+    route.pending.push({generation: route.active, uid});
+    route.active++;
+    if (!writeJsonSafe(GUEST_ROUTE, route, storage)) return failed;
   }
+  const mine = route.pending.filter(p => p.uid === uid);
+  const sources = mine.map(p => readGuest(deviceId, storage, now, p.generation));
+  const localUnowned = {
+    assets: sources.flatMap(s => s.assets), licenses: sources.flatMap(s => s.licenses),
+    outbox: sources.flatMap(s => s.outbox),
+  };
+  const adoptsLegacy = mine.some(p => p.generation === 0);
+  const eligible = (owner?: string | null) => owner ? owner === uid : adoptsLegacy;
+  const legacyOutbox = legacyOps.filter(op => eligible(op.payload.ownerUid));
 
   const acctOutbox = [...existingAcct.outbox];
   const queuedKeys = new Set(acctOutbox.map((op) => op.opKey));
@@ -758,20 +796,9 @@ export function activateAccountWorkspace(
 
   // Also ensure any legacy assets/licenses not yet migrated on first v1.5.6 upgrade are included
   const existingIds = new Set(existingAcct.assets.map((a) => a.id));
-  const legacyAssetsForUpgrade =
-    storage && storage.getItem(LEGACY_ADOPTED_KEY) === null
-      ? readJsonArray<ITAsset>(LEGACY_ASSETS_KEY, storage).filter(
-          (a) => (!a.ownerUid || a.ownerUid === uid) && !existingIds.has(a.id)
-        )
-      : [];
-
-  const existingLicIds = new Set(existingAcct.licenses.map((l) => l.id));
-  const legacyLicensesForUpgrade =
-    storage && storage.getItem(LEGACY_ADOPTED_KEY) === null
-      ? readJsonArray<SoftwareLicense>(LEGACY_LICENSES_KEY, storage).filter(
-          (l) => (!l.ownerUid || l.ownerUid === uid) && !existingLicIds.has(l.id)
-        )
-      : [];
+  const legacyAssetsForUpgrade = legacyAssets.filter(a => eligible(a.ownerUid) && !existingIds.has(a.id));
+  const existingLicIds = new Set(existingAcct.licenses.map(l => l.id));
+  const legacyLicensesForUpgrade = legacyLicenses.filter(l => eligible(l.ownerUid) && !existingLicIds.has(l.id));
 
   const unownedAssetsToMigrate = [...localUnowned.assets, ...legacyAssetsForUpgrade];
   const unownedLicensesToMigrate = [...localUnowned.licenses, ...legacyLicensesForUpgrade];
@@ -810,16 +837,30 @@ export function activateAccountWorkspace(
 
   const saveSuccess = saveAccountWorkspace(uid, mergedAssets, mergedLicenses, storage);
 
-  // Clear ONLY the unowned local workspace bucket AFTER account partition is durably saved,
-  // so another account signing in later does not re-claim records already adopted by `uid`.
-  // CRITICAL: NEVER clear original unowned records if the account workspace failed to save!
-  if (storage && saveSuccess) {
-    writeJsonSafe(LOCAL_UNOWNED_ASSETS_KEY, [], storage);
-    writeJsonSafe(LOCAL_UNOWNED_LICENSES_KEY, [], storage);
-    saveOutbox([], storage, LOCAL_WORKSPACE_SCOPE);
-    if (storage.getItem(LEGACY_ADOPTED_KEY) === null) {
-      storage.setItem(LEGACY_ADOPTED_KEY, uid);
-      storage.removeItem(SYNC_OUTBOX_KEY);
+  // Only retire this owner's source after the queue and both caches are durable.
+  // Concurrent sign-outs already use the next generation, so cleanup cannot erase their edits.
+  if (saveSuccess) {
+    const prune = <T,>(key: string, rows: T[], owns: (row: T) => boolean) => {
+      const keep = rows.filter(row => !owns(row));
+      return keep.length === rows.length || writeJsonSafe(key, keep, storage);
+    };
+    if (!prune(SYNC_OUTBOX_KEY, legacyOps, op => eligible(op.payload.ownerUid)) ||
+        !prune(LEGACY_ASSETS_KEY, legacyAssets, a => eligible(a.ownerUid)) ||
+        !prune(LEGACY_LICENSES_KEY, legacyLicenses, l => eligible(l.ownerUid))) {
+      return { assets: mergedAssets, licenses: mergedLicenses, outbox: loadOutbox(storage, uid),
+        newlyMigratedCount: migration.newlyQueuedCount, saveSuccess: false };
+    }
+    if (mine.length) {
+      const latest = guestRoute(storage);
+      if (latest.active !== route.active || !writeJsonSafe(GUEST_ROUTE, {
+        active: latest.active, pending: latest.pending.filter(p => p.uid !== uid),
+      }, storage)) return { assets: mergedAssets, licenses: mergedLicenses, outbox: loadOutbox(storage, uid),
+        newlyMigratedCount: migration.newlyQueuedCount, saveSuccess: false };
+      for (const {generation} of mine) {
+        for (const key of [LOCAL_UNOWNED_ASSETS_KEY, LOCAL_UNOWNED_LICENSES_KEY, getOutboxStorageKey(LOCAL_WORKSPACE_SCOPE)]) {
+          try { storage.removeItem(guestKey(key, generation)); } catch { /* Retired generations stay inaccessible. */ }
+        }
+      }
     }
   }
 

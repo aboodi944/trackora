@@ -20,10 +20,36 @@
     <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   </head>
   <body class="antialiased font-sans">
-    <div id="root"></div>
+    <div id="root">
+      <div id="startup" role="status" style="color-scheme:light dark;background:Canvas;color:CanvasText;min-height:100dvh;display:grid;place-content:center;text-align:center;font:16px system-ui;padding-inline:24px">
+        <strong style="font-size:24px">Trackora</strong>
+        <p id="opening">Opening your workspace…</p>
+        <button hidden id="retry-start" type="button" style="min-height:48px;color:white;background:#0b57d0;border:0;border-radius:24px;padding:0 24px;font:inherit">Try again</button>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const panel = document.getElementById('startup');
+        const message = document.getElementById('opening');
+        const retry = document.getElementById('retry-start');
+        const ar = navigator.language.startsWith('ar');
+        if (ar) {
+          panel.lang = 'ar'; panel.dir = 'rtl';
+          message.textContent = 'جارٍ فتح مساحة العمل…';
+          retry.textContent = 'حاول مرة أخرى';
+        }
+        // Only offer a manual retry if React has not mounted. Never auto-reload a limited host.
+        window.setTimeout(() => {
+          if (!panel.isConnected) return;
+          message.textContent = ar ? 'يستغرق بدء التشغيل وقتًا أطول من المعتاد. تحقق من الاتصال ثم حاول مجددًا.' : 'Startup is taking longer than usual. Check your connection and try again.';
+          retry.hidden = false;
+          retry.onclick = () => { retry.disabled = true; window.location.reload(); };
+        }, 15000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
