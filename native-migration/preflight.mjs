@@ -7,9 +7,13 @@ export function inspectPartition(storage, uid) {
   const guest = uid === null
   requireValid(guest || (valid(uid) && uid !== 'local'))
   const raw = new Map()
-  function read(key, fallback) {
+  function capture(key) {
     const value = storage.getItem(key)
     raw.set(key, value)
+    return value
+  }
+  function read(key, fallback) {
+    const value = capture(key)
     return value === null ? fallback : JSON.parse(value)
   }
   const route = read('trackora_guest_route_v1', {active:0, pending:[]})
@@ -42,8 +46,8 @@ export function inspectPartition(storage, uid) {
   }
   const result = {uid,assets:records('assets'), licenses:records('licenses'), outbox:records('outbox'),
     needsOwnerRecovery:!guest && route.pending.some(p=>p.uid===uid),
-    needsLegacyReview:storage.getItem('trackora_legacy_adopted_v1')===null &&
-      ['assetpulse_fleet_v1','assetpulse_licenses_v1','trackora_sync_outbox_v1'].some(k=>storage.getItem(k)!==null)}
+    needsLegacyReview:capture('trackora_legacy_adopted_v1')===null &&
+      ['assetpulse_fleet_v1','assetpulse_licenses_v1','trackora_sync_outbox_v1'].some(k=>capture(k)!==null)}
   for (const [key,value] of raw) requireValid(storage.getItem(key) === value)
   return result
 }
