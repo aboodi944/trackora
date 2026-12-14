@@ -79,4 +79,32 @@ class InventoryTest {
         assertEquals("Book", repo.getAssetById("one", "a")?.model)
         assertEquals(1, dao.getMutationsForWorkspace("one").size)
     }
+
+    @Test fun duplicateEditPreservesRowsAndQueue() = runBlocking {
+        save().getOrThrow()
+        save(id = "b", tag = "T-10").getOrThrow()
+        val before = dao.getAssetsForWorkspace("one").first().associateBy { it.id }
+        val pending = dao.getMutationsForWorkspace("one")
+        assertTrue(save(id = "b", tag = "  t-9 ", version = 1, model = "Changed").isFailure)
+        assertEquals(before, dao.getAssetsForWorkspace("one").first().associateBy { it.id })
+        assertEquals(pending, dao.getMutationsForWorkspace("one"))
+    }
+
+    @Test fun archiveAndRestoreSurviveSeparateRestarts() = runBlocking {
+        save().getOrThrow()
+        for ((index, archived) in listOf(true, false).withIndex()) {
+            repo.archiveAsset("one", "a", archived, index + 1).getOrThrow()
+            val pending = dao.getMutationsForWorkspace("one")
+            db.close()
+            db = open()
+            val asset = requireNotNull(repo.getAssetById("one", "a"))
+            assertEquals(archived, asset.isArchived)
+            assertEquals(index + 2, asset.version)
+            assertEquals("00091", asset.serialNumber)
+            assertEquals(pending, dao.getMutationsForWorkspace("one"))
+            assertEquals(index + 2, pending.size)
+            assertEquals(if (archived) "ARCHIVE" else "UNARCHIVE", pending.last().mutationType)
+            assertEquals("00091", JSONObject(pending.last().payloadJson).getString("serialNumber"))
+        }
+    }
 }
