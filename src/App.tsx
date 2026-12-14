@@ -589,7 +589,7 @@ function MainAppContent() {
       });
       void runAccountRestore().then(() => {
         if (!cancelled && activeUidRef.current === uid) {
-          void runOutboxFlush(uid, true);
+          void runOutboxFlush(uid, false);
         }
       });
     };
@@ -645,7 +645,7 @@ function MainAppContent() {
     enqueuePendingOp('asset', scopedAsset.id, action, scopedAsset, baseVersion, undefined, Date.now(), scope);
     setPendingCount(loadOutbox(undefined, scope).length);
     if (authUser && authUser.emailVerified && isOnline) {
-      void runOutboxFlush(authUser.uid, true);
+      void runOutboxFlush(authUser.uid, false);
     } else if (authUser && !isOnline) {
       setSyncPhase('offline');
     }
@@ -661,7 +661,7 @@ function MainAppContent() {
     enqueuePendingOp('license', scopedLicense.id, action, scopedLicense, baseVersion, undefined, Date.now(), scope);
     setPendingCount(loadOutbox(undefined, scope).length);
     if (authUser && authUser.emailVerified && isOnline) {
-      void runOutboxFlush(authUser.uid, true);
+      void runOutboxFlush(authUser.uid, false);
     } else if (authUser && !isOnline) {
       setSyncPhase('offline');
     }
@@ -888,7 +888,7 @@ function MainAppContent() {
 
     setPendingCount(loadOutbox(undefined, scope).length);
     if (authUser && authUser.emailVerified && isOnline) {
-      void runOutboxFlush(authUser.uid, true);
+      void runOutboxFlush(authUser.uid, false);
     }
   };
 
@@ -1187,14 +1187,16 @@ function MainAppContent() {
     for(const {updated,baseVersion} of changes){
       const opKey='asset:'+updated.id;
       const previous=byKey.get(opKey);
-      byKey.set(opKey,{opKey,entityType:'asset',entityId:updated.id,action:'upsert',payload:uid?{...updated,ownerUid:uid}:updated,baseVersion:previous?.baseVersion??baseVersion,queuedAt:Date.now(),retryCount:0});
+      byKey.set(opKey,{opKey,entityType:'asset',entityId:updated.id,action:'upsert',payload:uid?{...updated,ownerUid:uid}:updated,baseVersion:previous?.baseVersion??baseVersion,queuedAt:Date.now(),
+        retryCount: previous?.networkRetry ? previous.retryCount : 0,
+        networkRetry: previous?.networkRetry, nextRetryAt: previous?.networkRetry ? previous.nextRetryAt : undefined});
     }
     const pending=Array.from(byKey.values());
     if(!saveOutbox(pending,undefined,scope))throw Error('Insufficient storage. Try a smaller batch.');
     const ok=uid?saveAccountWorkspace(uid,next,licensesRef.current):saveLocalUnownedWorkspace(next,licensesRef.current);
     if(!ok){saveOutbox(prior,undefined,scope);throw Error('Insufficient storage. Try a smaller batch.');}
     assetsRef.current=next;setAssets(next);setPendingCount(pending.length);
-    if(uid && authUser?.emailVerified && isOnline)void runOutboxFlush(uid,true);
+    if(uid && authUser?.emailVerified && isOnline)void runOutboxFlush(uid, false);
   };
   const handleCommitPeopleHandover = (requested: ITAsset[], bookingId?: string) => {
     if (!requested.length) return;
@@ -1324,7 +1326,7 @@ function MainAppContent() {
       setLicenses(licTombstones);
       setPendingCount(loadOutbox(undefined, authUser.uid).length);
       if (authUser.emailVerified && isOnline) {
-        void runOutboxFlush(authUser.uid, true);
+        void runOutboxFlush(authUser.uid, false);
       }
     } else {
       setAssets([]);

@@ -19,6 +19,7 @@ import {
   getConflictCountStorageKey,
   getLastSyncedStorageKey,
   getNextRetryDelayMs,
+  getNetworkRetryDelayMs,
   incrementPendingRetry,
   isValidStableId,
   loadOutbox,
@@ -376,18 +377,23 @@ export async function flushPendingOutbox(
   let conflictCount = 0;
   let lastError: string | null = null;
   const now = Date.now();
+  const pause = getNetworkRetryDelayMs(ops, now);
+  if (pause && !options.forceRetry) {
+    return { flushedCount, conflictCount, remainingCount: ops.length, nextRetryInMs: pause,
+      lastError: ops.find(op => op.networkRetry && op.nextRetryAt === now + pause)?.lastError ?? null };
+  }
+  let networkDelay = 0;
 
   for (const op of ops) {
     if (!isActive()) break;
     if (!isCurrentUpload(op, uid)) continue;
+    if (!options.forceRetry && op.nextRetryAt && op.nextRetryAt > now && op.nextRetryAt - now <= 60_000) continue;
     if (op.payload.ownerUid && op.payload.ownerUid !== uid) {
       lastError = 'Pending change belongs to another account';
       incrementPendingRetry(op.opKey, undefined, uid, Date.now(), lastError);
       continue;
     }
-    if (!options.forceRetry && op.nextRetryAt && op.nextRetryAt > now) {
-      continue;
-    }
+
 
     const subCol = op.entityType === 'asset' ? 'assets' : 'licenses';
     const docPath = `users/${uid}/${subCol}/${op.entityId}`;
@@ -475,14 +481,21 @@ export async function flushPendingOutbox(
       if (!isActive()) break;
       if (!isCurrentUpload(op, uid)) continue;
       lastError = message;
-      incrementPendingRetry(op.opKey, undefined, uid, Date.now(), message);
+      const code = String((err as { code?: string } | null)?.code ?? '');
+      const transient = isTransientNetworkError(err) ||
+        /^(firestore\/)?(resource-exhausted|unavailable|deadline-exceeded|aborted)$/.test(code) ||
+        (typeof navigator !== 'undefined' && !navigator.onLine);
+      const failedAt = Date.now();
+      const updated = incrementPendingRetry(op.opKey, undefined, uid, failedAt, message, transient);
 
       if (isPermissionOrRuleError(err)) {
         handleFirestoreError(err, OperationType.WRITE, docPath);
       }
 
       // Transient network/offline error: pause remaining queue and schedule automatic retry
-      if (isTransientNetworkError(err) || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      if (transient) {
+        // Also bound this timer if the device cannot persist new retry metadata.
+        networkDelay = getNetworkRetryDelayMs(updated, failedAt) || 2000;
         break;
       }
     }
@@ -513,7 +526,7 @@ export async function flushPendingOutbox(
     flushedCount,
     conflictCount,
     remainingCount: remaining.length,
-    nextRetryInMs: getNextRetryDelayMs(remaining, Date.now()),
+    nextRetryInMs: remaining.length ? networkDelay || getNextRetryDelayMs(remaining, Date.now()) : null,
     lastError,
   };
 }

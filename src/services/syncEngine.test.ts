@@ -18,6 +18,7 @@ import {
   getLastStorageError,
   getOutboxStorageKey,
   getNextRetryDelayMs,
+  getNetworkRetryDelayMs,
   getOrCreateDeviceId,
   incrementPendingRetry,
   isValidStableId,
@@ -875,5 +876,41 @@ describe('Interrupted inventory saves', () => {
     expect(restored.assets.length).toBe(1);
     expect(restored.assets[0].version).toBe(4);
     expect(restored.assets[0].deleted).toBe(false);
+  });
+});
+
+
+describe('Batch network retry', () => {
+  it('pauses untouched rows, survives a restart and edits, and isolates the other account', () => {
+    const storage = createMemoryStorage();
+    const asset = makeAsset({ownerUid: 'A'});
+    const lic = makeLicense({ownerUid: 'A'});
+    enqueuePendingOp('asset', asset.id, 'upsert', asset, 0, storage, 100, 'A');
+    enqueuePendingOp('license', lic.id, 'upsert', lic, 0, storage, 100, 'A');
+    enqueuePendingOp('asset', asset.id, 'upsert', {...asset, ownerUid: 'B'}, 0, storage, 100, 'B');
+    const key = 'asset:' + asset.id;
+    incrementPendingRetry(key, storage, 'A', 1000, 'offline', true);
+    const queue = loadOutbox(storage, 'A');
+    expect(getNextRetryDelayMs(queue, 1000)).toBe(2000);
+    expect(getNextRetryDelayMs(loadOutbox(storage, 'B'), 1000)).toBe(0);
+    expect(queue[1].retryCount).toBe(0);
+    enqueuePendingOp('asset', asset.id, 'delete', {...asset, deleted: true, version: 2}, 1, storage, 1500, 'A');
+    expect(getNetworkRetryDelayMs(loadOutbox(storage, 'A'), 1500)).toBe(1500);
+    expect(getNextRetryDelayMs(loadOutbox(storage, 'A'), 3000)).toBe(0);
+    const retry = incrementPendingRetry(key, storage, 'A', 3000, 'offline', true);
+    expect(getNextRetryDelayMs(retry, 3000)).toBe(4000);
+    expect(retry[0].action).toBe('delete');
+    expect(retry[0].baseVersion).toBe(0);
+  });
+  it('does not delay unrelated rows after a record failure or a backwards clock jump', () => {
+    const storage = createMemoryStorage();
+    const row = makeAsset();
+    enqueuePendingOp('asset', row.id, 'upsert', row, 0, storage, 1, 'A');
+    enqueuePendingOp('asset', 'other', 'upsert', {...row, id:'other'}, 0, storage, 1, 'A');
+    const key = 'asset:' + row.id;
+    const failed = incrementPendingRetry(key, storage, 'A', 200, 'invalid');
+    expect(getNextRetryDelayMs(failed, 201)).toBe(0);
+    const future = incrementPendingRetry(key, storage, 'A', 90000, 'offline', true);
+    expect(getNextRetryDelayMs(future, 1)).toBe(0);
   });
 });

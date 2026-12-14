@@ -65,6 +65,7 @@ export interface PendingSyncOp<T = ITAsset | SoftwareLicense> {
   retryCount: number;
   lastAttemptAt?: number;
   nextRetryAt?: number;
+  networkRetry?: boolean;
   lastError?: string;
 }
 
@@ -448,7 +449,7 @@ export function enqueuePendingOp<T extends ITAsset | SoftwareLicense>(
       action,
       payload,
       queuedAt: now,
-      nextRetryAt: undefined,
+      nextRetryAt: prev.networkRetry ? prev.nextRetryAt : undefined,
       lastError: undefined,
     };
   } else {
@@ -490,7 +491,7 @@ export function acknowledgeUpload(
       sent.payload.ownerUid === scope && (current.payload.version ?? 0) > (sent.payload.version ?? 0)) {
     // Only advance past our own write. A conflict must still be resolved against the original base.
     queue[index] = { ...current, baseVersion: committedVersion, retryCount: 0,
-      lastAttemptAt: undefined, nextRetryAt: undefined, lastError: undefined };
+      lastAttemptAt: undefined, nextRetryAt: undefined, networkRetry: undefined, lastError: undefined };
   } else return false;
   if (!saveOutbox(queue, storage, scope)) throw new Error('Unable to save pending sync changes');
   return exact;
@@ -518,7 +519,8 @@ export function incrementPendingRetry(
   storage: StorageLike | null = getDefaultStorage(),
   scope: string = LOCAL_WORKSPACE_SCOPE,
   now = Date.now(),
-  errorMessage?: string
+  errorMessage?: string,
+  networkRetry = false
 ): PendingSyncOp[] {
   const current = readJsonArray<PendingSyncOp>(queueKey(scope, storage), storage);
   const next = current.map((op) => {
@@ -530,6 +532,7 @@ export function incrementPendingRetry(
       retryCount,
       lastAttemptAt: now,
       nextRetryAt: now + backoffMs,
+      networkRetry,
       ...(errorMessage ? { lastError: errorMessage.slice(0, 300) } : {}),
     };
   });
@@ -537,11 +540,26 @@ export function incrementPendingRetry(
   return next;
 }
 
+// One failed network request pauses the account's whole batch. Otherwise every
+// untouched row schedules another immediate transaction during the same outage.
+export function getNetworkRetryDelayMs(ops: PendingSyncOp[], now = Date.now()): number {
+  let delay = 0;
+  for (const op of ops) {
+    if (!op.networkRetry || !op.nextRetryAt) continue;
+    const remaining = op.nextRetryAt - now;
+    // Ignore stale deadlines after a backwards clock change.
+    if (remaining > delay && remaining <= 60_000) delay = remaining;
+  }
+  return delay;
+}
+
 export function getNextRetryDelayMs(ops: PendingSyncOp[], now = Date.now()): number | null {
   if (ops.length === 0) return null;
+  const pause = getNetworkRetryDelayMs(ops, now);
+  if (pause) return pause;
   let minDelay = Infinity;
   for (const op of ops) {
-    if (!op.nextRetryAt || op.nextRetryAt <= now) {
+    if (!op.nextRetryAt || op.nextRetryAt <= now || op.nextRetryAt - now > 60_000) {
       return 0;
     }
     minDelay = Math.min(minDelay, op.nextRetryAt - now);
