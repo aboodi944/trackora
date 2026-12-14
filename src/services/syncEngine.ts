@@ -662,6 +662,38 @@ export function loadLocalUnownedWorkspace(
   return readGuest(deviceId, storage, now, guestRoute(storage).active);
 }
 
+// A process can stop after the durable queue write but before the UI saves its
+// snapshot. Replay only newer revisions in this partition, without acknowledging
+// uploads, changing their base versions, or resetting retry metadata.
+function recoverQueuedChanges(
+  assets: ITAsset[], licenses: SoftwareLicense[], outbox: PendingSyncOp[],
+  uid: string | undefined, deviceId: string, now: number
+) {
+  if (!outbox.length) return { assets, licenses, outbox };
+  const assetIndex = new Map(assets.map((row, i) => [row.id, i] as const));
+  const licenseIndex = new Map(licenses.map((row, i) => [row.id, i] as const));
+  for (const op of outbox) {
+    const row = op?.payload;
+    if (!row || (row.ownerUid ?? undefined) !== uid || !isValidStableId(row.id) ||
+        row.id !== op.entityId || op.opKey !== op.entityType + ':' + row.id ||
+        (op.action !== 'upsert' && op.action !== 'delete') ||
+        !Number.isSafeInteger(row.version) || (row.version ?? 0) < 1) continue;
+    const deleted = op.action === 'delete' || row.deleted === true;
+    if (op.entityType === 'asset') {
+      const i = assetIndex.get(row.id) ?? assets.length;
+      if ((assets[i]?.version ?? 0) >= (row.version ?? 0)) continue;
+      assets[i] = normalizeAssetForSync({ ...row as ITAsset, deleted }, deviceId, now);
+      assetIndex.set(row.id, i);
+    } else if (op.entityType === 'license') {
+      const i = licenseIndex.get(row.id) ?? licenses.length;
+      if ((licenses[i]?.version ?? 0) >= (row.version ?? 0)) continue;
+      licenses[i] = normalizeLicenseForSync({ ...row as SoftwareLicense, deleted }, deviceId, now);
+      licenseIndex.set(row.id, i);
+    }
+  }
+  return { assets, licenses, outbox };
+}
+
 function readGuest(deviceId: string, storage: StorageLike | null, now: number, generation: number): WorkspaceSnapshot {
   if (!storage || generation < 0) {
     return { assets: [], licenses: [], outbox: [], newlyMigratedCount: 0 };
@@ -690,7 +722,7 @@ function readGuest(deviceId: string, storage: StorageLike | null, now: number, g
   });
   const outbox = readJsonArray<PendingSyncOp>(guestKey(getOutboxStorageKey(LOCAL_WORKSPACE_SCOPE), generation), storage);
 
-  return { assets, licenses, outbox, newlyMigratedCount: 0 };
+  return { ...recoverQueuedChanges(assets, licenses, outbox, undefined, deviceId, now), newlyMigratedCount: 0 };
 }
 
 export function saveLocalUnownedWorkspace(
@@ -738,7 +770,7 @@ export function loadAccountWorkspace(
     normalizeLicenseForSync({ ...l, ownerUid: uid }, deviceId, now)
   );
   const outbox = readJsonArray<PendingSyncOp>(getOutboxStorageKey(uid), storage);
-  return { assets, licenses, outbox };
+  return recoverQueuedChanges(assets, licenses, outbox, uid, deviceId, now);
 }
 
 /**

@@ -21,6 +21,7 @@ import {
   getOrCreateDeviceId,
   incrementPendingRetry,
   isValidStableId,
+  loadAccountWorkspace,
   loadLocalUnownedWorkspace,
   loadOutbox,
   mergeRemoteWithLocal,
@@ -831,3 +832,48 @@ for (const key of ['trackora_acct_assets_v1_A', 'trackora_acct_licenses_v1_A', g
     clearLastStorageError();
   });
 }
+
+
+describe('Interrupted inventory saves', () => {
+  for (const scope of ['owner-a', LOCAL_WORKSPACE_SCOPE]) {
+    it('recovers offline writes exactly once before the snapshot save for ' + scope, () => {
+      const storage = createMemoryStorage();
+      const ownerUid = scope === LOCAL_WORKSPACE_SCOPE ? undefined : scope;
+      const asset = makeAsset({ownerUid});
+      const license = makeLicense({ownerUid});
+      if (ownerUid) saveAccountWorkspace(ownerUid, [asset], [license], storage);
+      else saveLocalUnownedWorkspace([asset], [license], storage);
+      enqueuePendingOp('asset', asset.id, 'upsert', {...asset, model: 'Updated', version: 2}, 1, storage, 2000, scope);
+      enqueuePendingOp('asset', 'added', 'upsert', {...asset, id: 'added'}, 0, storage, 2001, scope);
+      enqueuePendingOp('license', license.id, 'delete', {...license, version: 2, deleted: true}, 1, storage, 2002, scope);
+      const before = storage.getItem(getOutboxStorageKey(scope));
+      for (let n = 0; n < 2; n++) {
+        const restored = ownerUid ? loadAccountWorkspace(ownerUid, 'dev-a', storage) : loadLocalUnownedWorkspace('dev-a', storage);
+        expect(restored.assets.length).toBe(2);
+        expect(restored.assets[0].model).toBe('Updated');
+        expect(restored.assets[1].id).toBe('added');
+        expect(restored.licenses[0].deleted).toBe(true);
+        expect(restored.outbox.length).toBe(3);
+        expect(storage.getItem(getOutboxStorageKey(scope))).toBe(before);
+      }
+      expect(loadAccountWorkspace('owner-b', 'dev-b', storage).assets.length).toBe(0);
+      const adopted = activateAccountWorkspace('owner-a', 'dev-a', storage);
+      expect(adopted.assets.length).toBe(2);
+      expect(adopted.licenses[0].deleted).toBe(true);
+      expect(adopted.outbox.length).toBe(3);
+    });
+  }
+  it('ignores older, misdirected and foreign payloads during recovery', () => {
+    const storage = createMemoryStorage();
+    const ownerUid = 'owner-a';
+    const asset = makeAsset({ownerUid, version: 4});
+    saveAccountWorkspace(ownerUid, [asset], [], storage);
+    enqueuePendingOp('asset', asset.id, 'delete', {...asset, version: 3, deleted: true}, 2, storage, 3000, ownerUid);
+    enqueuePendingOp('asset', 'other', 'upsert', {...asset, id: 'other', ownerUid: 'owner-b'}, 0, storage, 3001, ownerUid);
+    enqueuePendingOp('asset', 'wrong', 'upsert', {...asset, id: 'mismatch'}, 0, storage, 3002, ownerUid);
+    const restored = loadAccountWorkspace(ownerUid, 'dev-a', storage);
+    expect(restored.assets.length).toBe(1);
+    expect(restored.assets[0].version).toBe(4);
+    expect(restored.assets[0].deleted).toBe(false);
+  });
+});
