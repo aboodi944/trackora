@@ -1239,17 +1239,30 @@ function MainAppContent() {
     });
     commitInventory([...fresh,...assetsRef.current],fresh.map(updated=>({updated,baseVersion:0})));
   };
-  const handleCompleteAudit = (verifiedTagIds:string[], location:string) => {
-    const verified = new Set(verifiedTagIds);
+  const handleCompleteAudit = (verifiedRecords: { id: string; tag: string; location: string }[], location: string) => {
+    const liveMap = new Map(assetsRef.current.filter(a => !a.deleted).map(a => [a.id, a]));
+    const validRecords = (verifiedRecords || []).filter(r => {
+      const live = liveMap.get(r.id);
+      if (!live || live.tag !== r.tag) return false;
+      if (location && live.location !== location) return false;
+      if (!location && r.location && live.location !== r.location) return false;
+      return true;
+    });
+
+    const verifiedIds = new Set(validRecords.map(r => r.id));
     const modified:{updated:ITAsset;baseVersion:number}[]=[];
     const now=Date.now();
     const next=assetsRef.current.map(a=>{
-      if(a.deleted || !verified.has(a.tag) || (location && a.location!==location)) return a;
+      if(a.deleted || !verifiedIds.has(a.id) || (location && a.location!==location)) return a;
       const baseVersion=a.version||1;
       const updated={...a,lastAuditedDate:new Date(now).toISOString().slice(0,10),version:baseVersion+1,updatedAt:now,updatedByDevice:deviceId};
       modified.push({updated,baseVersion});return updated;
     });
-    commitInventory(next,modified);
+    try {
+      commitInventory(next, modified);
+    } catch (err) {
+      throw err;
+    }
   };
 
   const handleUpdateAssetLocation = (tag: string, newLocation: string) => {
@@ -1561,6 +1574,7 @@ function MainAppContent() {
           {currentTab === 'audits' && (
 <React.Suspense fallback={loading}>
             <AuditsView
+              key={authUser?.uid || LOCAL_WORKSPACE_SCOPE}
               assets={visibleAssets}
               onCompleteAudit={handleCompleteAudit}
               onUpdateAssetLocation={handleUpdateAssetLocation}

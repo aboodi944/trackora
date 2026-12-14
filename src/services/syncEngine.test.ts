@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'bun:test';
+import { compareAuditSnapshots } from '../components/AuditsView';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -969,5 +970,47 @@ describe('Guided Inventory Audit Regression Tests', () => {
     const expectedAssets = assets.filter(a => a.location === activeLocation);
     expect(activeLocation).toBe('Room 204');
     expect(expectedAssets.length).toBe(0); // empty expected for that room, NOT all assets!
+  });
+});
+
+describe('Audit Comparison Buckets and Integrity', () => {
+  it('correctly categorizes Found again, Still unverified, Newly unverified, Added to scope, and Left scope', () => {
+    const prevSnapshot = {
+      date: '2026-12-01T00:00:00.000Z',
+      location: 'Room 204',
+      expected: [
+        { id: 'ast-1', tag: 'TAG-101', verified: true },
+        { id: 'ast-2', tag: 'TAG-102', verified: false },
+        { id: 'ast-3', tag: 'TAG-103', verified: true },
+      ],
+    };
+
+    const currSnapshot = {
+      date: '2026-12-13T00:00:00.000Z',
+      location: 'Room 204',
+      expected: [
+        { id: 'ast-1', tag: 'TAG-101', verified: true },
+        { id: 'ast-2', tag: 'TAG-102', verified: false },
+        { id: 'ast-4', tag: 'TAG-104', verified: true },
+      ],
+    };
+
+    const result = compareAuditSnapshots(currSnapshot, prevSnapshot);
+    expect(result.hasPrior).toBe(true);
+    expect(result.foundAgain).toEqual(['TAG-101']);
+    expect(result.stillUnverified).toEqual(['TAG-102']);
+    expect(result.addedToScope).toEqual(['TAG-104']);
+    expect(result.leftScope).toEqual(['TAG-103']);
+  });
+
+  it('handles missing prior snapshot gracefully with hasPrior false', () => {
+    const currSnapshot = {
+      date: '2026-12-13T00:00:00.000Z',
+      location: 'Room 204',
+      expected: [{ id: 'ast-1', tag: 'TAG-101', verified: true }],
+    };
+    const result = compareAuditSnapshots(currSnapshot, undefined);
+    expect(result.hasPrior).toBe(false);
+    expect(result.foundAgain).toEqual([]);
   });
 });

@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   Camera,
   ShieldAlert,
+  GitCompare,
+  ChevronDown,
 } from 'lucide-react';
 import { ITAsset } from '../types/asset';
 import { playBeep } from '../utils/audio';
@@ -17,27 +19,96 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { triggerNativeHaptic } from '../utils/nativeAndroid';
 
 const AuditCamera = React.lazy(() => import('./ScannerModal').then(m=>({default:m.ScannerModal})));
-type AuditReport = { date:string; location:string; verified:string[]; missing:string[]; mismatches:string[]; unknowns:string[] };
-interface AuditsViewProps {
-  assets: ITAsset[];
-  onCompleteAudit: (verifiedTagIds: string[], location: string) => void;
-  onUpdateAssetLocation: (tag: string, newLocation: string) => void;
-  scope: string;
-}
 
-interface ScanRecord {
-  assetId: string;
-  tag: string;
+export type ExpectedItem = { id: string; tag: string; verified: boolean };
+export type AuditReport = {
+  date: string;
   location: string;
+  expected: ExpectedItem[];
+  verifiedIds: string[];
+  missingIds: string[];
+  mismatches: string[];
+  unknowns: string[];
+};
+
+export interface ScanRecord {
+  id: string; // stable asset ID
+  tag: string; // exact tag
+  location: string; // observed location at scan time
 }
 
 interface AuditDraft {
   selectedLocation: string;
   scannedRecords?: ScanRecord[];
-  scannedTags?: string[]; // For backward compatibility
+  scannedTags?: string[];
   unknownTags: string[];
   mismatchTags: { tag: string; originalLocation: string }[];
   isFinished: boolean;
+}
+
+interface AuditsViewProps {
+  assets: ITAsset[];
+  onCompleteAudit: (verifiedRecords: ScanRecord[], location: string) => void;
+  onUpdateAssetLocation: (tag: string, newLocation: string) => void;
+  scope: string;
+}
+
+export interface AuditSnapshot {
+  date: string;
+  location: string;
+  expected: ExpectedItem[];
+}
+
+export function compareAuditSnapshots(current: AuditSnapshot, previous: AuditSnapshot | undefined) {
+  if (!previous) {
+    return {
+      hasPrior: false,
+      foundAgain: [] as string[],
+      stillUnverified: [] as string[],
+      newlyUnverified: [] as string[],
+      addedToScope: [] as string[],
+      leftScope: [] as string[],
+    };
+  }
+
+  const prevMap = new Map(previous.expected.map((e) => [e.id, e]));
+  const currMap = new Map(current.expected.map((e) => [e.id, e]));
+
+  const foundAgain: string[] = [];
+  const stillUnverified: string[] = [];
+  const newlyUnverified: string[] = [];
+  const addedToScope: string[] = [];
+  const leftScope: string[] = [];
+
+  for (const [id, curr] of currMap.entries()) {
+    const prev = prevMap.get(id);
+    if (prev) {
+      if (prev.verified && curr.verified) {
+        foundAgain.push(curr.tag);
+      } else if (!prev.verified && !curr.verified) {
+        stillUnverified.push(curr.tag);
+      } else if (prev.verified && !curr.verified) {
+        newlyUnverified.push(curr.tag);
+      }
+    } else {
+      addedToScope.push(curr.tag);
+    }
+  }
+
+  for (const [id, prev] of prevMap.entries()) {
+    if (!currMap.has(id)) {
+      leftScope.push(prev.tag);
+    }
+  }
+
+  return {
+    hasPrior: true,
+    foundAgain,
+    stillUnverified,
+    newlyUnverified,
+    addedToScope,
+    leftScope,
+  };
 }
 
 export const AuditsView: React.FC<AuditsViewProps> = ({
@@ -60,16 +131,12 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     }
   });
 
-  locationsList: {
-    // defined below
-  }
-
   const locations = useMemo(
-    () => Array.from(new Set(assets.map((a) => a.location).filter(Boolean))),
+    () => Array.from(new Set(assets.filter((a) => !a.deleted).map((a) => a.location).filter(Boolean))),
     [assets]
   );
 
-  // Synchronous state initialization from draft storage to prevent mount race/flash
+  // Synchronous state initialization from draft storage
   const [selectedLocation, setSelectedLocation] = useState<string>(() => {
     try {
       const raw = localStorage.getItem(draftKey);
@@ -90,17 +157,11 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
         const draft: AuditDraft = JSON.parse(raw);
         if (draft && typeof draft === 'object') {
           if (Array.isArray(draft.scannedRecords)) {
-            return draft.scannedRecords.filter((r): r is ScanRecord => Boolean(r && typeof r.assetId === 'string' && typeof r.tag === 'string'));
+            return draft.scannedRecords.filter((r): r is ScanRecord => Boolean(r && typeof r.id === 'string' && typeof r.tag === 'string'));
           }
           if (Array.isArray(draft.scannedTags)) {
-            return draft.scannedTags.map((tag) => {
-              const found = assets.find((a) => a.tag.toUpperCase() === tag.toUpperCase());
-              return {
-                assetId: found ? found.id : tag,
-                tag,
-                location: found ? found.location : '',
-              };
-            });
+            // Never recover stable ID from legacy tag string if not exact match in live assets
+            return [];
           }
         }
       }
@@ -171,32 +232,28 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     }
   }, [selectedLocation, scannedRecords, unknownTags, mismatchTags, isFinished, draftKey, isRtl]);
 
-  // Active location is preserved even if it temporarily disappeared, never turning into all-zones audit
   const activeLocation = selectedLocation;
 
-  // Revalidate scanned records against current workspace assets (stable ID + tag + location check)
+  // Strict validation of each unique stable ID, exact tag and observed location against live nondeleted assets
   const revalidatedRecords = useMemo(() => {
-    const assetMap = new Map(assets.map((a) => [a.id, a]));
-    const tagMap = new Map(assets.map((a) => [a.tag.toUpperCase(), a]));
+    const liveMap = new Map(assets.filter((a) => !a.deleted).map((a) => [a.id, a]));
+    const tagMap = new Map(assets.filter((a) => !a.deleted).map((a) => [a.tag.toUpperCase(), a]));
 
     return scannedRecords.filter((record) => {
-      const currentById = assetMap.get(record.assetId);
-      const currentByTag = tagMap.get(record.tag.toUpperCase());
-
-      // Valid if asset exists with matching stable ID and tag
-      if (currentById && currentById.tag.toUpperCase() === record.tag.toUpperCase()) {
-        return true;
-      }
-      // If tag matches another record or is stale/old tag-only entry, require rescanning
-      return false;
+      const live = liveMap.get(record.id);
+      if (!live || live.tag.toUpperCase() !== record.tag.toUpperCase()) return false;
+      // Reject stale/moved/replaced scans across all zones or specific location
+      if (activeLocation && live.location !== activeLocation) return false;
+      if (!activeLocation && record.location && live.location !== record.location) return false;
+      return true;
     });
-  }, [scannedRecords, assets]);
+  }, [scannedRecords, assets, activeLocation]);
 
-  const scannedTagSet = useMemo(() => new Set(revalidatedRecords.map((r) => r.tag.toUpperCase())), [revalidatedRecords]);
+  const verifiedIdSet = useMemo(() => new Set(revalidatedRecords.map((r) => r.id)), [revalidatedRecords]);
 
   const expectedAssets = activeLocation
-    ? assets.filter((a) => a.location === activeLocation)
-    : assets;
+    ? assets.filter((a) => !a.deleted && a.location === activeLocation)
+    : assets.filter((a) => !a.deleted);
 
   const handleResetSession = () => {
     setScannedRecords([]);
@@ -207,9 +264,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     setShowReviewModal(false);
     try {
       localStorage.removeItem(draftKey);
-    } catch {
-      // Ignore
-    }
+    } catch {}
   };
 
   useBackLayer(camera, 51, () => setCamera(false));
@@ -227,7 +282,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     setScanError(null);
 
     const matches = assets.filter(
-      (a) => a.tag.toUpperCase() === cleanTag || a.serialNumber.toUpperCase() === cleanTag
+      (a) => !a.deleted && (a.tag.toUpperCase() === cleanTag || a.serialNumber.toUpperCase() === cleanTag)
     );
 
     const matchedAsset = matches.length === 1 ? matches[0] : undefined;
@@ -247,14 +302,14 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
       return cleanTag + ' · ' + msg;
     }
 
-    if (scannedRecords.some((r) => r.tag.toUpperCase() === matchedAsset.tag.toUpperCase())) {
+    if (scannedRecords.some((r) => r.id === matchedAsset.id || r.tag.toUpperCase() === matchedAsset.tag.toUpperCase())) {
       playBeep('warning');
       setInputTag('');
       return matchedAsset.tag + ' · ' + (isRtl ? 'مسجل مسبقاً (مكرر)' : 'Already counted (duplicate scan)');
     }
 
     const newRecord: ScanRecord = {
-      assetId: matchedAsset.id,
+      id: matchedAsset.id,
       tag: matchedAsset.tag,
       location: matchedAsset.location,
     };
@@ -291,28 +346,35 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
 
   const handleCommitAudit = () => {
     if (isFinished) return;
-    const currentValidAssets = new Map(assets.map((a) => [a.tag.toUpperCase(), a]));
-    const currentAssetIds = new Map(assets.map((a) => [a.id, a]));
+    const liveMap = new Map(assets.filter((a) => !a.deleted).map((a) => [a.id, a]));
 
-    // Revalidate stable ID + tag + location at commit
-    const validRecords = scannedRecords.filter((r) => {
-      const match = currentAssetIds.get(r.assetId);
-      return match && match.tag.toUpperCase() === r.tag.toUpperCase();
+    // Exclude invalid/stale scans from review & commit
+    const validRecords = revalidatedRecords.filter((r) => {
+      const live = liveMap.get(r.id);
+      if (!live || live.tag.toUpperCase() !== r.tag.toUpperCase()) return false;
+      if (activeLocation && live.location !== activeLocation) return false;
+      return true;
     });
-    const validTagSet = new Set(validRecords.map((r) => r.tag.toUpperCase()));
 
-    const verified = expectedAssets
-      .filter((a) => validTagSet.has(a.tag.toUpperCase()) && currentValidAssets.has(a.tag.toUpperCase()))
-      .map((a) => a.tag);
+    const validIdSet = new Set(validRecords.map((r) => r.id));
+
+    const expected: ExpectedItem[] = expectedAssets.map((a) => ({
+      id: a.id,
+      tag: a.tag,
+      verified: validIdSet.has(a.id),
+    }));
+
+    const verifiedIds = validRecords.map((r) => r.id);
     const unknowns = Array.from(unknownTags);
     const mismatches = mismatchTags.map((m) => m.tag + ' · ' + m.originalLocation);
-    const missing = expectedAssets.filter((a) => !validTagSet.has(a.tag.toUpperCase())).map((a) => a.tag);
+    const missing = expectedAssets.filter((a) => !validIdSet.has(a.id)).map((a) => a.tag);
 
     const report: AuditReport = {
       date: new Date().toISOString(),
       location: activeLocation,
-      verified,
-      missing,
+      expected,
+      verifiedIds,
+      missingIds: missing,
       mismatches,
       unknowns,
     };
@@ -326,8 +388,10 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     }
 
     try {
-      onCompleteAudit(verified, activeLocation);
+      // Pass verified scan records, NOT tag strings
+      onCompleteAudit(validRecords, activeLocation);
     } catch (err) {
+      // Preserve rollback if commit fails
       localStorage.setItem(historyKey, JSON.stringify(reports));
       setScanError(err instanceof Error ? err.message : 'Audit could not be saved');
       return;
@@ -338,26 +402,20 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     setShowReviewModal(false);
     try {
       localStorage.removeItem(draftKey);
-    } catch {
-      // Ignore
-    }
+    } catch {}
 
     playBeep('success');
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!prefersReducedMotion) {
-      confetti({
-        particleCount: 55,
-        spread: 65,
-        origin: { y: 0.65 },
-      });
+      confetti({ particleCount: 55, spread: 65, origin: { y: 0.65 } });
     }
   };
 
-  const verifiedCount = expectedAssets.filter((a) => scannedTagSet.has(a.tag.toUpperCase())).length;
+  const verifiedCount = expectedAssets.filter((a) => verifiedIdSet.has(a.id)).length;
   const missingCount = Math.max(0, expectedAssets.length - verifiedCount);
-  const unverifiedAssets = expectedAssets.filter((a) => !scannedTagSet.has(a.tag.toUpperCase()));
+  const unverifiedAssets = expectedAssets.filter((a) => !verifiedIdSet.has(a.id));
 
   return (
     <div
@@ -377,22 +435,83 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
           </div>
         )}
 
+        {/* Audit History & Comparison */}
         {reports.length > 0 && (
           <details className="trackora-card rounded-3xl p-4">
             <summary className="cursor-pointer font-semibold">
               {isRtl ? 'سجل الجرد على هذا الجهاز' : 'Audit history on this device'} ({reports.length})
             </summary>
-            {reports.map((r) => (
-              <details key={r.date} className="py-3 text-sm break-words border-t mt-2">
-                <summary className="cursor-pointer font-medium">
-                  {new Date(r.date).toLocaleString()} · {r.location || (isRtl ? 'الكل' : 'All')} · {r.verified.length}/{r.verified.length + r.missing.length}
-                </summary>
-                <p className="mt-1">{isRtl ? 'مفقود' : 'Missing'} · {r.missing.join(', ') || '—'}</p>
-                <p>{isRtl ? 'موقع مختلف' : 'Location mismatch'} · {r.mismatches.join(', ') || '—'}</p>
-                {r.unknowns && r.unknowns.length > 0 && <p>{isRtl ? 'غير معروف' : 'Unknown tags'} · {r.unknowns.join(', ')}</p>}
-                <p>{isRtl ? 'تم التحقق' : 'Verified'} · {r.verified.join(', ') || '—'}</p>
-              </details>
-            ))}
+            <div className="mt-3 space-y-4 divide-y">
+              {reports.map((r, reportIndex) => {
+                // Find most recent earlier report at the same location only
+                const priorReport = reports.slice(reportIndex + 1).find((prev) => prev.location === r.location);
+                const comparison = compareAuditSnapshots(r, priorReport);
+
+                return (
+                  <div key={r.date} className="pt-3 first:pt-0 text-sm break-words space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">
+                        {new Date(r.date).toLocaleString()} · {r.location || (isRtl ? 'الكل' : 'All')} · {r.verifiedIds.length}/{r.expected.length}
+                      </span>
+                    </div>
+                    <p className="text-xs">{isRtl ? 'مفقود' : 'Missing'} · {r.missingIds.join(', ') || '—'}</p>
+                    <p className="text-xs">{isRtl ? 'موقع مختلف' : 'Location mismatch'} · {r.mismatches.join(', ') || '—'}</p>
+                    {r.unknowns && r.unknowns.length > 0 && <p className="text-xs">{isRtl ? 'غير معروف' : 'Unknown tags'} · {r.unknowns.join(', ')}</p>}
+
+                    {/* Expandable Compare with previous audit */}
+                    <details className="rounded-2xl bg-[var(--m3-surface-container)] p-3 text-xs">
+                      <summary className="cursor-pointer font-semibold flex items-center gap-2 text-[var(--m3-primary)]">
+                        <GitCompare size={14} aria-hidden="true" />
+                        <span>{isRtl ? 'مقارنة مع الجرد السابق' : 'Compare with previous audit'}</span>
+                      </summary>
+
+                      <div className="mt-3 space-y-2 pt-2 border-t border-[var(--m3-outline-variant)]">
+                        {!comparison.hasPrior ? (
+                          <p className="text-[var(--m3-on-surface-variant)] italic">
+                            {isRtl
+                              ? 'لا يوجد تقرير جرد سابق متوافق لهذا الموقع للمقارنة.'
+                              : 'No earlier compatible audit snapshot found for this location.'}
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            <div>
+                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                                {isRtl ? 'تم العثور عليها مجدداً' : 'Found again'} ({comparison.foundAgain.length}):
+                              </span>{' '}
+                              <span className="font-mono">{comparison.foundAgain.join(', ') || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="font-semibold text-amber-600 dark:text-amber-400">
+                                {isRtl ? 'لا تزال غير محققة' : 'Still unverified'} ({comparison.stillUnverified.length}):
+                              </span>{' '}
+                              <span className="font-mono">{comparison.stillUnverified.join(', ') || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="font-semibold text-rose-600 dark:text-rose-400">
+                                {isRtl ? 'أصبحت غير محققة حديثاً' : 'Newly unverified'} ({comparison.newlyUnverified.length}):
+                              </span>{' '}
+                              <span className="font-mono">{comparison.newlyUnverified.join(', ') || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                                {isRtl ? 'أضيفت إلى نطاق الجرد' : 'Added to scope'} ({comparison.addedToScope.length}):
+                              </span>{' '}
+                              <span className="font-mono">{comparison.addedToScope.join(', ') || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="font-semibold text-slate-500">
+                                {isRtl ? 'غادرت نطاق الجرد' : 'Left scope'} ({comparison.leftScope.length}):
+                              </span>{' '}
+                              <span className="font-mono">{comparison.leftScope.join(', ') || '—'}</span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </details>
+                  </div>
+                );
+              })}
+            </div>
           </details>
         )}
 
@@ -591,7 +710,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
           ) : (
             <div className="trackora-card rounded-3xl divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
               {expectedAssets.map((asset) => {
-                const isVerified = scannedTagSet.has(asset.tag.toUpperCase());
+                const isVerified = verifiedIdSet.has(asset.id);
                 return (
                   <button
                     key={asset.id}
