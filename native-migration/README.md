@@ -1,0 +1,11 @@
+# Trackora 2.0 Android migration
+
+[Native Studio source](https://aistudio.google.com/apps/b29f1230-04ba-4d8c-a455-1aae8d79f977) is separate from the web application. This branch started at f66669eaf44b51d2f828474c59ea8d62c7220075. The initial native Kotlin source is still in Studio. Do not replace the root application with an export. Import reviewed Android sources under native-android/ and exclude secrets, local configuration and build products.
+
+## Checkpoint, December 14
+Studio reported assembleDebug success. Remote device preview stalled connecting. Recheck the latest source and run Android tests before relying on the build. The Studio editor contains manual changes to AppDatabase, AssetDao, AssetRepository, AssetViewModel and AssetDetailScreen. Preserve transaction-scoped queued JSON writes, guest-only scope until authentication, stale version rejection and non-destructive migrations. Check the APK application ID, Room schema, default template package, branding, resource strings and installed screen before distribution.
+
+## Upgrade gate
+Run node --test native-migration/preflight.test.mjs. This read-only partition inspector is not an importer. It covers assets, licenses and queued operations only. Inventory all remaining data stores separately including custody attachments, transfers, kits, reminders, saved views, currencies and settings. Keep account data hidden until verified sign-in. Never assign guest records without explicit adoption. Preserve unknown fields, deleted records and pending guest generations. Never treat missing WebView access as a fresh install.
+
+Before replacing build 43, verify a non-destructive bridge from the old app's private storage in the same signed package. Freeze writes during snapshot, verify ownership and counts, checkpoint in a Room transaction with repeatable IDs, verify after restart and retain source for recovery. Test interruption, low storage, duplicate serials and tags, offline reinstall limitations, expired credentials, cross-account reads and restored sign-in on a second device. Do not allow guest data or cached server results to appear as cloud-confirmed. Test conflict handling, queued deletions and restrictive Firebase rules independently. Keep the existing Play track unchanged until upgrade, recovery and feature parity are verified.
