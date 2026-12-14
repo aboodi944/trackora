@@ -7,6 +7,10 @@ plugins {
 android {
     namespace = "com.trackora.roomcheck"
     compileSdk = 35
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     defaultConfig { minSdk = 24 }
     sourceSets.getByName("main").java.srcDir("../app/src/main/java/com/example/data")
     testOptions.unitTests.isIncludeAndroidResources = true
