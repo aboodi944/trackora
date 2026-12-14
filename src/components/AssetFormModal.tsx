@@ -112,7 +112,7 @@ export const AssetFormModal: React.FC<AssetFormModalProps> = ({
 
   // Keep the preview opt-in. Packaged apps have no same-origin backend.
   const canScanLabel = (import.meta as any).env.DEV && (import.meta as any).env.VITE_TRACKORA_LABEL_SCAN === 'enabled' &&
-    location.protocol === 'https:' && !!labelAuth.currentUser;
+    window.location.protocol === 'https:' && !!labelAuth.currentUser;
   const [isScanningLabel, setIsScanningLabel] = useState(false);
   const [selectedLabelImage, setSelectedLabelImage] = useState<string | null>(null);
   const [labelMimeType, setLabelMimeType] = useState('image/jpeg');

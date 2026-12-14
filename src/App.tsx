@@ -129,6 +129,13 @@ function MainAppContent() {
   });
 
   const [currencyCode, setCurrencyCode] = useState('USD');
+  const [guideOpen, setGuideOpen] = useState(() => {
+    try {
+      return localStorage.getItem('trackora.firstRunGuide.v1') !== 'done';
+    } catch {
+      return true;
+    }
+  });
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const currencyQueue = useRef(Promise.resolve());
   const syncCurrency = useCallback((uid: string, fallback: string) => {
@@ -1502,7 +1509,7 @@ function MainAppContent() {
   if (!workspaceReady) return <AndroidFrame>{loading}</AndroidFrame>;
   return (
     <AndroidFrame>
-      <FirstRunGuide />
+      <FirstRunGuide isOpen={guideOpen} onClose={() => setGuideOpen(false)} />
 
       {/* Compact Material 3 App Bar */}
       <TopBar
@@ -1563,7 +1570,7 @@ function MainAppContent() {
           )}
 
           {currentTab === 'more' && (
-            <MoreView key={authUser?.uid || LOCAL_WORKSPACE_SCOPE} currencyCode={currencyCode} onUpdateCurrency={handleUpdateCurrency}
+            <MoreView key={authUser?.uid || LOCAL_WORKSPACE_SCOPE} currencyCode={currencyCode} onUpdateCurrency={handleUpdateCurrency} onReplayGuide={() => setGuideOpen(true)}
               authUser={authUser}
               syncStatus={syncStatus}
               licenses={visibleLicenses}

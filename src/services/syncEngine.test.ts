@@ -761,7 +761,7 @@ describe('in-flight sync acknowledgements', () => {
       expect(acknowledgeUpload(next,'b',3,storage)).toBe(false);
       expect(acknowledgeUpload(next,'a',3,storage)).toBe(true);
       expect(acknowledgeUpload(sent,'a',2,storage)).toBe(false);
-      expect(loadOutbox(storage,'a')).toHaveLength(0);
+      expect(loadOutbox(storage,'a').length).toBe(0);
     });
   }
 });
@@ -782,15 +782,15 @@ it('retains guest data until the account queue can be persisted and retries once
   expect(failed.newlyMigratedCount).toBe(0);
   const guest = loadLocalUnownedWorkspace('phone', storage);
   // The source remains on disk but is reserved for the original signed-in account.
-  expect(JSON.parse(storage.getItem(LOCAL_UNOWNED_ASSETS_KEY) || '[]')).toHaveLength(1);
-  expect(JSON.parse(storage.getItem(LOCAL_UNOWNED_LICENSES_KEY) || '[]')).toHaveLength(1);
-  expect(guest.assets).toHaveLength(0);
-  expect(guest.licenses).toHaveLength(0);
-  expect(activateAccountWorkspace('other', 'phone', storage).outbox).toHaveLength(0);
+  expect((JSON.parse(storage.getItem(LOCAL_UNOWNED_ASSETS_KEY) || '[]') as unknown[]).length).toBe(1);
+  expect((JSON.parse(storage.getItem(LOCAL_UNOWNED_LICENSES_KEY) || '[]') as unknown[]).length).toBe(1);
+  expect(guest.assets.length).toBe(0);
+  expect(guest.licenses.length).toBe(0);
+  expect(activateAccountWorkspace('other', 'phone', storage).outbox.length).toBe(0);
   const retry = activateAccountWorkspace(uid, 'phone', storage);
   expect(retry.newlyMigratedCount).toBe(2);
-  expect(activateAccountWorkspace(uid, 'phone', storage).outbox).toHaveLength(2);
-  expect(activateAccountWorkspace('other', 'phone', storage).outbox).toHaveLength(0);
+  expect(activateAccountWorkspace(uid, 'phone', storage).outbox.length).toBe(2);
+  expect(activateAccountWorkspace('other', 'phone', storage).outbox.length).toBe(0);
   clearLastStorageError();
 });
 
@@ -818,18 +818,18 @@ for (const key of ['trackora_acct_assets_v1_A', 'trackora_acct_licenses_v1_A', g
       storage.setItem(k, v);
     }};
     expect(activateAccountWorkspace('A', 'phone', blocked).saveSuccess).toBe(false);
-    expect(loadLocalUnownedWorkspace('phone', storage).assets).toHaveLength(0);
-    expect(loadOutbox(storage)).toHaveLength(0);
+    expect(loadLocalUnownedWorkspace('phone', storage).assets.length).toBe(0);
+    expect(loadOutbox(storage).length).toBe(0);
     saveLocalUnownedWorkspace([makeAsset({id: 'second', ownerUid: undefined})], [], storage);
     const b = activateAccountWorkspace('B', 'phone', storage);
     expect(b.assets.map(item => item.id)).toEqual(['second']);
-    expect(b.licenses).toHaveLength(0);
+    expect(b.licenses.length).toBe(0);
     expect(b.outbox.map(item => item.entityId)).toEqual(['second']);
     const a = activateAccountWorkspace('A', 'phone', storage);
     expect(a.assets.map(item => item.id)).toEqual(['first']);
-    expect(a.licenses).toHaveLength(1);
-    expect(a.outbox).toHaveLength(2);
-    expect(activateAccountWorkspace('A', 'phone', storage).outbox).toHaveLength(2);
+    expect(a.licenses.length).toBe(1);
+    expect(a.outbox.length).toBe(2);
+    expect(activateAccountWorkspace('A', 'phone', storage).outbox.length).toBe(2);
     clearLastStorageError();
   });
 }

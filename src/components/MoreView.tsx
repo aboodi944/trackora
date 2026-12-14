@@ -773,6 +773,7 @@ interface MoreViewProps {
   onOpenRepair: (asset: ITAsset) => void;
   onLoan: OpenLoan;
   onCommitHandover: (assets: ITAsset[]) => void;
+  onReplayGuide: () => void;
 }
 
 export const MoreView: React.FC<MoreViewProps> = ({
@@ -796,6 +797,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
   onOpenRepair,
   onLoan,
   onCommitHandover,
+  onReplayGuide,
 }) => {
   const { t, language, setLanguage, isRtl } = useLanguage();
   const [subView, setSubView] = useState<'menu' | 'licenses' | 'people' | 'locations' | 'reminders' | 'consumables' | 'loans' | 'reservations' | 'repairs'>('menu');
@@ -1191,6 +1193,26 @@ export const MoreView: React.FC<MoreViewProps> = ({
               </span>
             </button>
 
+            {/* Replay Welcome Guide & Tour */}
+            <button
+              type="button"
+              onClick={onReplayGuide}
+              className={menuRowClass}
+            >
+              <div className="w-10 h-10 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1 text-start">
+                <div className="text-sm font-semibold text-[var(--m3-on-surface)]">
+                  {isRtl ? 'جولة دليل الترحيب والاستخدام' : 'Welcome Guide & Tour'}
+                </div>
+                <div className="text-xs text-[var(--m3-on-surface-variant)]">
+                  {isRtl ? 'إعادة عرض مميزات التطبيق التفاعلية' : 'Replay interactive app features walkthrough'}
+                </div>
+              </div>
+              <ChevronRight className={`w-5 h-5 text-[var(--m3-on-surface-variant)] ${isRtl ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+
           </div>
         </section>
 
@@ -1241,7 +1263,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </MenuGroup>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.10.5
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.10.6
         </p>
 
         {/* Currency Change Confirmation Modal */}

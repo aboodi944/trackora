@@ -1,5 +1,5 @@
 import { useBackLayer, confirmDiscard } from '../utils/nativeAndroid';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   MapPin,
   ScanBarcode,
@@ -8,6 +8,7 @@ import {
   RefreshCw,
   CheckCircle2,
   Camera,
+  ShieldAlert,
 } from 'lucide-react';
 import { ITAsset } from '../types/asset';
 import { playBeep } from '../utils/audio';
@@ -16,12 +17,20 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { triggerNativeHaptic } from '../utils/nativeAndroid';
 
 const AuditCamera = React.lazy(() => import('./ScannerModal').then(m=>({default:m.ScannerModal})));
-type AuditReport = { date:string; location:string; verified:string[]; missing:string[]; mismatches:string[] };
+type AuditReport = { date:string; location:string; verified:string[]; missing:string[]; mismatches:string[]; unknowns:string[] };
 interface AuditsViewProps {
   assets: ITAsset[];
   onCompleteAudit: (verifiedTagIds: string[], location: string) => void;
   onUpdateAssetLocation: (tag: string, newLocation: string) => void;
   scope: string;
+}
+
+interface AuditDraft {
+  selectedLocation: string;
+  scannedTags: string[];
+  unknownTags: string[];
+  mismatchTags: { tag: string; originalLocation: string }[];
+  isFinished: boolean;
 }
 
 export const AuditsView: React.FC<AuditsViewProps> = ({
@@ -31,9 +40,19 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
   scope,
 }) => {
   const { t, isRtl } = useLanguage();
-  const [camera,setCamera] = useState(false);
-  const key = 'trackora.audit.history.'+scope;
-  const [reports,setReports] = useState<AuditReport[]>(()=>{try { const rows=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(rows)?rows:[];} catch{return [];} });
+  const [camera, setCamera] = useState(false);
+  const historyKey = 'trackora.audit.history.' + scope;
+  const draftKey = 'trackora.audit.draft.' + scope;
+
+  const [reports, setReports] = useState<AuditReport[]>(() => {
+    try {
+      const rows = JSON.parse(localStorage.getItem(historyKey) || '[]');
+      return Array.isArray(rows) ? rows : [];
+    } catch {
+      return [];
+    }
+  });
+
   const locations = useMemo(
     () => Array.from(new Set(assets.map((a) => a.location).filter(Boolean))),
     [assets]
@@ -41,10 +60,57 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
 
   const [selectedLocation, setSelectedLocation] = useState<string>('');
   const [scannedTags, setScannedTags] = useState<Set<string>>(new Set());
+  const [unknownTags, setUnknownTags] = useState<Set<string>>(new Set());
   const [mismatchTags, setMismatchTags] = useState<{ tag: string; originalLocation: string }[]>([]);
   const [inputTag, setInputTag] = useState('');
   const [scanError, setScanError] = useState<string | null>(null);
   const [isFinished, setIsFinished] = useState(false);
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [draftSavedStatus, setDraftSavedStatus] = useState(false);
+
+  // Restore draft on mount or scope change
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const draft: AuditDraft = JSON.parse(raw);
+        if (draft && typeof draft === 'object') {
+          setSelectedLocation(draft.selectedLocation || '');
+          setScannedTags(new Set(Array.isArray(draft.scannedTags) ? draft.scannedTags : []));
+          setUnknownTags(new Set(Array.isArray(draft.unknownTags) ? draft.unknownTags : []));
+          setMismatchTags(Array.isArray(draft.mismatchTags) ? draft.mismatchTags : []);
+          setIsFinished(!!draft.isFinished);
+        }
+      } else {
+        setSelectedLocation('');
+        setScannedTags(new Set());
+        setUnknownTags(new Set());
+        setMismatchTags([]);
+        setIsFinished(false);
+      }
+    } catch {
+      // Ignore draft read error
+    }
+  }, [draftKey]);
+
+  // Persist draft on state changes
+  useEffect(() => {
+    try {
+      const draft: AuditDraft = {
+        selectedLocation,
+        scannedTags: Array.from(scannedTags),
+        unknownTags: Array.from(unknownTags),
+        mismatchTags,
+        isFinished,
+      };
+      localStorage.setItem(draftKey, JSON.stringify(draft));
+      setDraftSavedStatus(true);
+      const timer = setTimeout(() => setDraftSavedStatus(false), 2500);
+      return () => clearTimeout(timer);
+    } catch {
+      setScanError(isRtl ? 'تعذر حفظ المسودة على هذا الجهاز' : 'Storage quota exceeded: Draft could not be saved to device.');
+    }
+  }, [selectedLocation, scannedTags, unknownTags, mismatchTags, isFinished, draftKey, isRtl]);
 
   const activeLocation = selectedLocation && locations.includes(selectedLocation)
     ? selectedLocation
@@ -56,16 +122,27 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
 
   const handleResetSession = () => {
     setScannedTags(new Set());
+    setUnknownTags(new Set());
     setMismatchTags([]);
     setScanError(null);
     setIsFinished(false);
+    setShowReviewModal(false);
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {
+      // Ignore
+    }
   };
 
   useBackLayer(camera, 51, () => setCamera(false));
-  useBackLayer(isFinished || !!selectedLocation || scannedTags.size>0 || !!inputTag, 30, () => {
-    if (!isFinished && (scannedTags.size || inputTag) && !confirmDiscard(isRtl)) return;
-    handleResetSession();setSelectedLocation('');setInputTag('');
+  useBackLayer(showReviewModal, 55, () => setShowReviewModal(false));
+  useBackLayer(isFinished || !!selectedLocation || scannedTags.size > 0 || unknownTags.size > 0 || !!inputTag, 30, () => {
+    if (!isFinished && (scannedTags.size || unknownTags.size || inputTag) && !confirmDiscard(isRtl)) return;
+    handleResetSession();
+    setSelectedLocation('');
+    setInputTag('');
   });
+
   const handleScanTag = (tagInput: string) => {
     const cleanTag = tagInput.trim().toUpperCase();
     if (!cleanTag || isFinished) return '';
@@ -78,11 +155,26 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     const matchedAsset = matches.length === 1 ? matches[0] : undefined;
     if (!matchedAsset) {
       playBeep('error');
-      const msg = matches.length ? (isRtl?'رمز مكرر':'Ambiguous identifier') : t('unregisteredTag');
-      setScanError(cleanTag+' · '+msg); return cleanTag+' · '+msg;
+      if (matches.length > 1) {
+        const msg = isRtl ? 'رمز مكرر · تطابق متعدد' : 'Ambiguous identifier · Multiple matches';
+        setScanError(cleanTag + ' · ' + msg);
+        return cleanTag + ' · ' + msg;
+      }
+      if (!unknownTags.has(cleanTag)) {
+        setUnknownTags((prev) => new Set([...prev, cleanTag]));
+      }
+      const msg = t('unregisteredTag');
+      setScanError(cleanTag + ' · ' + msg);
+      setInputTag('');
+      return cleanTag + ' · ' + msg;
     }
 
-    if (scannedTags.has(matchedAsset.tag)) return matchedAsset.tag+' · '+(isRtl?'مسجل مسبقاً':'Already counted');
+    if (scannedTags.has(matchedAsset.tag)) {
+      playBeep('warning');
+      setInputTag('');
+      return matchedAsset.tag + ' · ' + (isRtl ? 'مسجل مسبقاً (مكرر)' : 'Already counted (duplicate scan)');
+    }
+
     if (!activeLocation || matchedAsset.location === activeLocation) {
       playBeep('success');
       setScannedTags((prev) => new Set([...prev, matchedAsset.tag]));
@@ -98,27 +190,63 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
     }
 
     setInputTag('');
-    return matchedAsset.tag+' · '+(activeLocation && matchedAsset.location !== activeLocation ? (isRtl?'موقع مختلف':'Wrong location') : (isRtl?'تم التحقق':'Verified'));
+    return matchedAsset.tag + ' · ' + (activeLocation && matchedAsset.location !== activeLocation ? (isRtl ? 'موقع مختلف' : 'Wrong location') : (isRtl ? 'تم التحقق' : 'Verified'));
   };
 
   const handleReconcileMismatch = (tag: string) => {
-    if (!activeLocation || isFinished || !window.confirm((isRtl?'نقل الأصل؟ ':'Move asset? ')+tag+' → '+activeLocation)) return;
-    try {onUpdateAssetLocation(tag,activeLocation);}catch(err){setScanError(err instanceof Error?err.message:'Move failed');return;}
+    if (!activeLocation || isFinished || !window.confirm((isRtl ? 'نقل الأصل؟ ' : 'Move asset? ') + tag + ' → ' + activeLocation)) return;
+    try {
+      onUpdateAssetLocation(tag, activeLocation);
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : 'Move failed');
+      return;
+    }
     setMismatchTags((prev) => prev.filter((m) => m.tag !== tag));
     playBeep('success');
   };
 
-  const handleFinishSession = () => {
+  const handleCommitAudit = () => {
     if (isFinished) return;
-    const verified = expectedAssets.filter(a=>scannedTags.has(a.tag)).map(a=>a.tag);
-    const report = {date:new Date().toISOString(),location:activeLocation,verified,missing:expectedAssets.filter(a=>!scannedTags.has(a.tag)).map(a=>a.tag),mismatches:mismatchTags.map(m=>m.tag+' · '+m.originalLocation)};
-    const next = [report,...reports];
-    try {localStorage.setItem(key,JSON.stringify(next));} catch {setScanError(isRtl?'تعذر حفظ التقرير':'Report could not be saved. Check storage.');return;}
-    try {onCompleteAudit(verified,activeLocation);}catch(err){
-      localStorage.setItem(key,JSON.stringify(reports));setScanError(err instanceof Error?err.message:'Audit could not be saved');return;
+    const currentValidAssets = new Map(assets.map(a => [a.tag, a]));
+    const verified = expectedAssets.filter(a => scannedTags.has(a.tag) && currentValidAssets.has(a.tag)).map(a => a.tag);
+    const unknowns = Array.from(unknownTags);
+    const mismatches = mismatchTags.map(m => m.tag + ' · ' + m.originalLocation);
+    const missing = expectedAssets.filter(a => !scannedTags.has(a.tag)).map(a => a.tag);
+
+    const report: AuditReport = {
+      date: new Date().toISOString(),
+      location: activeLocation,
+      verified,
+      missing,
+      mismatches,
+      unknowns,
+    };
+
+    const nextReports = [report, ...reports];
+    try {
+      localStorage.setItem(historyKey, JSON.stringify(nextReports));
+    } catch {
+      setScanError(isRtl ? 'تعذر حفظ التقرير · مساحة التخزين ممتلئة' : 'Report could not be saved. Check storage.');
+      return;
     }
-    setReports(next);
+
+    try {
+      onCompleteAudit(verified, activeLocation);
+    } catch (err) {
+      localStorage.setItem(historyKey, JSON.stringify(reports));
+      setScanError(err instanceof Error ? err.message : 'Audit could not be saved');
+      return;
+    }
+
+    setReports(nextReports);
     setIsFinished(true);
+    setShowReviewModal(false);
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {
+      // Ignore
+    }
+
     playBeep('success');
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
@@ -130,11 +258,11 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
         origin: { y: 0.65 },
       });
     }
-
   };
 
   const verifiedCount = expectedAssets.filter((a) => scannedTags.has(a.tag)).length;
   const missingCount = Math.max(0, expectedAssets.length - verifiedCount);
+  const unverifiedAssets = expectedAssets.filter((a) => !scannedTags.has(a.tag));
 
   return (
     <div
@@ -142,11 +270,37 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
       dir={isRtl ? 'rtl' : 'ltr'}
     >
       <div className="mx-auto max-w-5xl space-y-4">
-        {camera && <React.Suspense fallback={<p>…</p>}><AuditCamera isOpen assets={assets} onClose={()=>setCamera(false)} onAuditScan={handleScanTag} onSelectAsset={()=>{}} onQuickCheckIn={()=>{}} onQuickCheckOut={()=>{}} onAddNewWithSerial={()=>{}} /></React.Suspense>}
-        {reports.length>0 && <details className="trackora-card rounded-3xl p-4"><summary className="cursor-pointer font-semibold">{isRtl?'سجل الجرد على هذا الجهاز':'Audit history on this device'} ({reports.length})</summary>
-          {reports.map(r=><details key={r.date} className="py-3 text-sm break-words"><summary className="cursor-pointer">{new Date(r.date).toLocaleString()} · {r.location || (isRtl?'الكل':'All')} · {r.verified.length}/{r.verified.length+r.missing.length}</summary>
-          <p>{isRtl?'مفقود':'Missing'} · {r.missing.join(', ') || '—'}</p><p>{isRtl?'موقع مختلف':'Location mismatch'} · {r.mismatches.join(', ') || '—'}</p><p>{isRtl?'تم التحقق':'Verified'} · {r.verified.join(', ') || '—'}</p></details>)}
-        </details>}
+        {camera && (
+          <React.Suspense fallback={<p>…</p>}>
+            <AuditCamera isOpen assets={assets} onClose={() => setCamera(false)} onAuditScan={handleScanTag} onSelectAsset={() => {}} onQuickCheckIn={() => {}} onQuickCheckOut={() => {}} onAddNewWithSerial={() => {}} />
+          </React.Suspense>
+        )}
+
+        {draftSavedStatus && (
+          <div role="status" className="text-xs text-[var(--m3-primary)] font-semibold px-1">
+            {isRtl ? '✓ محفوظة على هذا الجهاز' : '✓ Draft saved on this device'}
+          </div>
+        )}
+
+        {reports.length > 0 && (
+          <details className="trackora-card rounded-3xl p-4">
+            <summary className="cursor-pointer font-semibold">
+              {isRtl ? 'سجل الجرد على هذا الجهاز' : 'Audit history on this device'} ({reports.length})
+            </summary>
+            {reports.map((r) => (
+              <details key={r.date} className="py-3 text-sm break-words border-t mt-2">
+                <summary className="cursor-pointer font-medium">
+                  {new Date(r.date).toLocaleString()} · {r.location || (isRtl ? 'الكل' : 'All')} · {r.verified.length}/{r.verified.length + r.missing.length}
+                </summary>
+                <p className="mt-1">{isRtl ? 'مفقود' : 'Missing'} · {r.missing.join(', ') || '—'}</p>
+                <p>{isRtl ? 'موقع مختلف' : 'Location mismatch'} · {r.mismatches.join(', ') || '—'}</p>
+                {r.unknowns && r.unknowns.length > 0 && <p>{isRtl ? 'غير معروف' : 'Unknown tags'} · {r.unknowns.join(', ')}</p>}
+                <p>{isRtl ? 'تم التحقق' : 'Verified'} · {r.verified.join(', ') || '—'}</p>
+              </details>
+            ))}
+          </details>
+        )}
+
         {/* Audit Zone Selector & Live Counters */}
         <section className="trackora-card rounded-3xl p-4 space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -164,7 +318,8 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
                 void triggerNativeHaptic('tap');
                 if (!isFinished) setCamera(true);
               }}
-              disabled={isFinished} aria-label={t('scanWithCamera')}
+              disabled={isFinished}
+              aria-label={t('scanWithCamera')}
               className="min-h-[48px] trackora-btn-tonal rounded-full px-4 py-2 text-xs font-semibold flex items-center gap-1.5 shrink-0"
             >
               <Camera className="w-4 h-4" aria-hidden="true" />
@@ -216,7 +371,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
           </div>
 
           {/* Live Counters */}
-          <div className="grid grid-cols-3 gap-2 pt-1">
+          <div className="grid grid-cols-4 gap-2 pt-1">
             <div className="rounded-2xl bg-[var(--m3-surface-container)] p-3 text-center">
               <span className="text-[11px] font-medium text-[var(--m3-on-surface-variant)] block">
                 {t('expected')}
@@ -232,6 +387,10 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
             <div className="rounded-2xl trackora-tone-amber p-3 text-center">
               <span className="text-[11px] font-medium block">{t('unverified')}</span>
               <span className="text-lg font-bold tabular-nums">{missingCount}</span>
+            </div>
+            <div className="rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 p-3 text-center">
+              <span className="text-[11px] font-medium block">{isRtl ? 'غير معروف' : 'Unknown'}</span>
+              <span className="text-lg font-bold tabular-nums">{unknownTags.size}</span>
             </div>
           </div>
         </section>
@@ -265,6 +424,23 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
           </button>
         </div>
 
+        {/* Unknown Tags Banner */}
+        {unknownTags.size > 0 && (
+          <div className="rounded-3xl bg-rose-500/10 border border-rose-500/30 p-4 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{isRtl ? 'رموز غير معروفة في هذه الجلسة' : 'Unknown Scanned Tags'} ({unknownTags.size})</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {Array.from(unknownTags).map(tag => (
+                <span key={tag} className="font-mono text-xs px-2.5 py-1 rounded-xl bg-rose-500/20 text-rose-700 dark:text-rose-300">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Location Discrepancies */}
         {mismatchTags.length > 0 && (
           <div className="trackora-tone-amber rounded-3xl p-4 space-y-2.5 border border-[var(--m3-outline-variant)]">
@@ -287,7 +463,7 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
                     onClick={() => handleReconcileMismatch(m.tag)}
                     className="min-h-[48px] px-4 py-2 rounded-full trackora-btn-tonal text-xs font-semibold shrink-0"
                   >
-                    {isRtl?'نقل':'Move'}
+                    {isRtl ? 'نقل' : 'Move'}
                   </button>
                 </div>
               ))}
@@ -301,14 +477,14 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
             <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">
               {t('expected')} ({expectedAssets.length})
             </h3>
-            {(isFinished || scannedTags.size > 0) && (
+            {(isFinished || scannedTags.size > 0 || unknownTags.size > 0) && (
               <button
                 type="button"
                 onClick={handleResetSession}
                 className="min-h-[48px] px-3 rounded-full text-xs font-medium text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] flex items-center gap-1"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Reset</span>
+                <span>Reset Draft</span>
               </button>
             )}
           </div>
@@ -379,13 +555,86 @@ export const AuditsView: React.FC<AuditsViewProps> = ({
         {expectedAssets.length > 0 && (
           <button
             type="button"
-            onClick={handleFinishSession}
-            disabled={isFinished || !expectedAssets.length}
+            onClick={() => setShowReviewModal(true)}
+            disabled={isFinished}
             className="w-full min-h-[48px] rounded-full trackora-btn-primary px-6 py-3 text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
             <span>{isFinished ? t('auditCompleted') : t('completeAudit')}</span>
           </button>
+        )}
+
+        {/* Review & Feedback Modal Step */}
+        {showReviewModal && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
+            <div
+              dir={isRtl ? 'rtl' : 'ltr'}
+              className="w-full max-w-lg rounded-3xl bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface)] p-6 space-y-4 shadow-xl border border-[var(--m3-outline-variant)] max-h-[90dvh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-2xl bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] flex items-center justify-center">
+                    <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <h3 className="text-base font-bold">{isRtl ? 'مراجعة نتائج الجرد' : 'Audit Review & Summary'}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowReviewModal(false)}
+                  className="trackora-header-button"
+                >
+                  <RefreshCw className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                <div className="rounded-2xl bg-[var(--m3-surface-container)] p-3 space-y-1">
+                  <p className="font-semibold">{isRtl ? 'المنطقة المستهدفة: ' : 'Target Zone: '} {activeLocation || (isRtl ? 'جميع المناطق' : 'All Zones')}</p>
+                  <p>{isRtl ? 'تم العثور (تم التحقق): ' : 'Found & Verified: '} <strong className="text-emerald-600 dark:text-emerald-400">{verifiedCount}</strong></p>
+                  <p>{isRtl ? 'غير محقق بعد (غير مسحوظ): ' : 'Still Unverified: '} <strong className="text-amber-600 dark:text-amber-400">{missingCount}</strong></p>
+                  <p>{isRtl ? 'رموز غير معروفة: ' : 'Unknown Tags: '} <strong className="text-rose-600 dark:text-rose-400">{unknownTags.size}</strong></p>
+                  <p>{isRtl ? 'مواقع مختلفة (تضارب): ' : 'Location Mismatches: '} <strong className="text-amber-600 dark:text-amber-400">{mismatchTags.length}</strong></p>
+                </div>
+
+                {unverifiedAssets.length > 0 && (
+                  <div className="space-y-1">
+                    <span className="font-semibold text-[var(--m3-on-surface-variant)]">{isRtl ? 'الأجهزة التي لم يتم مسحها في هذه الجلسة:' : 'Unscanned expected items:'}</span>
+                    <div className="max-h-32 overflow-y-auto space-y-1 bg-[var(--m3-surface-container-low)] p-2 rounded-xl font-mono">
+                      {unverifiedAssets.map(a => (
+                        <div key={a.id}>{a.tag} · {a.manufacturer} {a.model}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-[var(--m3-on-surface-variant)] leading-relaxed">
+                  {isRtl ? 'النقر على تأكيد سيقوم بتحديث تواريخ آخر جرد للأصول التي تم التحقق منها بحضورها.' : 'Confirming will update the last audit date for verified assets without auto-marking unscanned items as missing.'}
+                </p>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setShowReviewModal(false)}
+                  className="trackora-btn-surface min-h-[44px] px-4 rounded-full text-xs font-semibold"
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCommitAudit}
+                  className="trackora-btn-primary min-h-[44px] px-5 rounded-full text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" aria-hidden="true" />
+                  <span>{isRtl ? 'تأكيد وإتمام الجرد' : 'Confirm & Complete Audit'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>
