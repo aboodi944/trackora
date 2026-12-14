@@ -189,6 +189,8 @@ function MainAppContent() {
   // An outgoing request may still be pending after switching accounts.
   // Each session owns its locks, including when returning to the same UID.
   const syncSession = useRef({ flushing: false, refreshing: false });
+  const assetsConfirmedRef = useRef(false);
+  const licensesConfirmedRef = useRef(false);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -302,6 +304,7 @@ function MainAppContent() {
     return subscribeAuthState((user) => {
       const prevUid = activeUidRef.current;
       if (prevUid !== (user?.uid ?? null)) {
+        assetsConfirmedRef.current = licensesConfirmedRef.current = false;
         syncSession.current = { flushing: false, refreshing: false };
         clearRetryTimer();
         setNextRetryAt(null);
@@ -368,18 +371,41 @@ function MainAppContent() {
     });
   }, [clearRetryTimer, deviceId]);
 
+  // Only a complete account view can advance the last successful inventory sync.
+  const confirmInventory = useCallback((uid: string) => {
+    if (activeUidRef.current !== uid || !navigator.onLine || !assetsConfirmedRef.current ||
+        !licensesConfirmedRef.current || loadOutbox(undefined, uid).length) return false;
+    if (readInitialInt(getConflictCountStorageKey(uid)) > 0) {
+      setSyncPhase('conflict');
+      return false;
+    }
+    const time = Date.now();
+    try { localStorage.setItem(getLastSyncedStorageKey(uid), String(time)); } catch { /* optional timestamp */ }
+    setLastSyncedAt(time);
+    setSyncPhase('synced');
+    return true;
+  }, []);
+
   const runOutboxFlush = useCallback(
-    async (uid: string, forceRetry = false) => {
+    async (uid: string, forceRetry = false): Promise<{
+      flushedCount: number;
+      conflictCount: number;
+      remainingCount: number;
+      nextRetryInMs: number | null;
+      lastError: string | null;
+    }> => {
       const session = syncSession.current;
       const isSessionCurrent = () => session === syncSession.current && activeUidRef.current === uid;
-      if (session.flushing || !isSessionCurrent()) return;
+      const emptyResult = { flushedCount: 0, conflictCount: 0, remainingCount: loadOutbox(undefined, uid).length, nextRetryInMs: null, lastError: null };
+      if (session.flushing || !isSessionCurrent()) return { ...emptyResult, lastError: 'Sync in progress' };
       clearRetryTimer();
 
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setPendingCount(loadOutbox(undefined, uid).length);
+        const remaining = loadOutbox(undefined, uid).length;
+        setPendingCount(remaining);
         setNextRetryAt(null);
         setSyncPhase('offline');
-        return;
+        return { flushedCount: 0, conflictCount: 0, remainingCount: remaining, nextRetryInMs: null, lastError: 'Offline' };
       }
 
       session.flushing = true;
@@ -419,12 +445,9 @@ function MainAppContent() {
           },
         });
 
-        if (!isSessionCurrent()) return;
+        if (!isSessionCurrent()) return emptyResult;
 
         setPendingCount(result.remainingCount);
-        if (result.remainingCount === 0 && result.flushedCount > 0) {
-          setLastSyncedAt(readInitialTimestamp(getLastSyncedStorageKey(uid)) || Date.now());
-        }
         const storedConflicts = readInitialInt(getConflictCountStorageKey(uid));
         setConflictCount(storedConflicts);
 
@@ -433,7 +456,7 @@ function MainAppContent() {
           setNextRetryAt(retryTarget);
           setSyncPhase('retrying');
           if (result.lastError) {
-            setSyncErrorMessage(result.lastError);
+            setSyncErrorMessage('Some changes are waiting to sync.');
           }
           retryTimerRef.current = setTimeout(() => {
             if (isSessionCurrent()) void runOutboxFlush(uid, false);
@@ -446,20 +469,23 @@ function MainAppContent() {
           setSyncPhase('conflict');
         } else {
           setNextRetryAt(null);
-          setSyncPhase('synced');
+          if (!confirmInventory(uid) && !loadOutbox(undefined, uid).length) setSyncPhase('offline');
         }
+        return result;
       } catch (err: unknown) {
-        if (!isSessionCurrent()) return;
+        if (!isSessionCurrent()) return emptyResult;
         const remaining = loadOutbox(undefined, uid);
         setPendingCount(remaining.length);
         setNextRetryAt(null);
         setSyncPhase(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
-        setSyncErrorMessage(err instanceof Error ? err.message : 'Sync failed.');
+        const msg = err instanceof Error ? err.message : 'Sync failed.';
+        setSyncErrorMessage(msg);
+        return { flushedCount: 0, conflictCount: 0, remainingCount: remaining.length, nextRetryInMs: null, lastError: msg };
       } finally {
         session.flushing = false;
       }
     },
-    [clearRetryTimer, deviceId]
+    [clearRetryTimer, deviceId, confirmInventory]
   );
 
   // Activate account partition, migrate unowned local records idempotently,
@@ -472,6 +498,8 @@ function MainAppContent() {
 
     const uid = authUser.uid;
     activeUidRef.current = uid;
+    assetsConfirmedRef.current = false;
+    licensesConfirmedRef.current = false;
 
     if (!authUser.emailVerified) {
       setSyncPhase('error');
@@ -515,7 +543,7 @@ function MainAppContent() {
           setSyncErrorMessage('Storage quota exceeded: Could not save restored cloud records to device.');
           return;
         }
-        if (remote.fromServer && !pending.length) setLastSyncedAt(Date.now());
+        // The live metadata listeners confirm both collections, even when empty.
       } catch (err: unknown) {
         if (!cancelled && activeUidRef.current === uid) {
           setSyncErrorMessage(err instanceof Error ? err.message : 'Could not restore cloud records.');
@@ -528,9 +556,14 @@ function MainAppContent() {
     const unsubscribeRemote = subscribeAccountCollections(uid, deviceId, {
       getLocalAssets: () => assetsRef.current,
       getLocalLicenses: () => licensesRef.current,
-      onAssetsMerged: (merged, confirmed) => {
+      onAssetsMerged: (merged, confirmed, fromCache, hasPendingWrites) => {
         if (cancelled || activeUidRef.current !== uid) return;
-        if (unchanged(assetsRef.current, merged)) return;
+        assetsConfirmedRef.current = fromCache === false && hasPendingWrites === false;
+        if (!assetsConfirmedRef.current) setSyncPhase(prev => prev === 'synced' ? 'offline' : prev);
+        if (unchanged(assetsRef.current, merged)) {
+          if (confirmed) confirmInventory(uid);
+          return;
+        }
         assetsRef.current = merged;
         setAssets(merged);
         const savedOk = saveAccountWorkspace(uid, merged, licensesRef.current);
@@ -545,19 +578,16 @@ function MainAppContent() {
           if (!updatedSel || updatedSel.deleted) return null;
           return updatedSel;
         });
-        if (!confirmed) return;
-        setLastSyncedAt(Date.now());
-        setSyncPhase((prev) =>
-          prev === 'conflict'
-            ? 'conflict'
-            : loadOutbox(undefined, uid).length > 0
-            ? prev
-            : 'synced'
-        );
+        if (confirmed) confirmInventory(uid);
       },
-      onLicensesMerged: (merged, confirmed) => {
+      onLicensesMerged: (merged, confirmed, fromCache, hasPendingWrites) => {
         if (cancelled || activeUidRef.current !== uid) return;
-        if (unchanged(licensesRef.current, merged)) return;
+        licensesConfirmedRef.current = fromCache === false && hasPendingWrites === false;
+        if (!licensesConfirmedRef.current) setSyncPhase(prev => prev === 'synced' ? 'offline' : prev);
+        if (unchanged(licensesRef.current, merged)) {
+          if (confirmed) confirmInventory(uid);
+          return;
+        }
         licensesRef.current = merged;
         setLicenses(merged);
         const savedOk = saveAccountWorkspace(uid, assetsRef.current, merged);
@@ -566,19 +596,12 @@ function MainAppContent() {
           setSyncErrorMessage('Storage quota exceeded: Could not save synced licenses to device.');
           return;
         }
-        if (!confirmed) return;
-        setLastSyncedAt(Date.now());
-        setSyncPhase((prev) =>
-          prev === 'conflict'
-            ? 'conflict'
-            : loadOutbox(undefined, uid).length > 0
-            ? prev
-            : 'synced'
-        );
+        if (confirmed) confirmInventory(uid);
       },
       onSyncError: (errMsg) => {
         if (cancelled || activeUidRef.current !== uid) return;
         setSyncPhase(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
+        assetsConfirmedRef.current = licensesConfirmedRef.current = false;
         setSyncErrorMessage(errMsg);
       },
     });
@@ -738,6 +761,7 @@ function MainAppContent() {
     if (session.refreshing || session.flushing) return;
     if (!navigator.onLine) {
       setRefreshNotice(isRtl ? 'أنت غير متصل. بياناتك المحلية متاحة' : 'Offline · Local records are still available');
+      setSyncPhase('offline');
       return;
     }
     if (!authUser?.emailVerified) {
@@ -776,15 +800,32 @@ function MainAppContent() {
         setAssets(nextAssets);
         setLicenses(nextLicenses);
       }
-      await runOutboxFlush(uid, true);
+      assetsConfirmedRef.current = licensesConfirmedRef.current = remote.fromServer;
+      const flushResult = await runOutboxFlush(uid, true);
       if (session !== syncSession.current || activeUidRef.current !== uid) return;
       void syncCurrency(uid, getWorkspaceCurrency(uid));
-      setRefreshNotice(loadOutbox(undefined, uid).length ? (isRtl ? 'تغييرات بانتظار المزامنة' : 'Changes pending sync') : (isRtl ? 'تم تحديث المخزون' : 'Inventory refreshed'));
-    } catch {
+
+      const remainingPending = loadOutbox(undefined, uid).length;
+      if (flushResult.lastError && !remainingPending && navigator.onLine) {
+        setRefreshNotice(isRtl ? 'لم يكتمل التحديث' : 'Refresh incomplete. Try again.');
+      } else if (flushResult.conflictCount || readInitialInt(getConflictCountStorageKey(uid))) {
+        setRefreshNotice(isRtl ? 'راجع التغييرات المتعارضة' : 'Review conflicting changes');
+        setSyncPhase('conflict');
+      } else if (!remote.fromServer || !navigator.onLine || !assetsConfirmedRef.current || !licensesConfirmedRef.current) {
+        setRefreshNotice(isRtl ? 'بيانات مخزنة مؤقتاً · جارِ الاتصال' : 'Cached data loaded · Connecting to server...');
+        setSyncPhase('offline');
+      } else if (flushResult.lastError || remainingPending > 0) {
+        setRefreshNotice(isRtl ? 'التغييرات بانتظار مزامنة الخادم' : 'Changes pending server sync');
+        setSyncErrorMessage(isRtl ? 'بعض التغييرات لم تتم مزامنتها بعد' : 'Some changes are pending synchronization.');
+        setSyncPhase('retrying');
+      } else {
+        setRefreshNotice(isRtl ? 'تم تحديث المخزون ومزامنته بنجاح' : 'Inventory refreshed and fully synced');
+      }
+    } catch (err: unknown) {
       if (session !== syncSession.current || activeUidRef.current !== uid) return;
-      const message = isRtl ? 'تعذر التحديث. حاول مجدداً' : 'Refresh failed. Try again.';
+      const message = isRtl ? 'تعذر التحديث. تحقق من الاتصال' : 'Refresh failed. Check your network connection.';
       setRefreshNotice(message);
-      setSyncErrorMessage(message);
+      setSyncErrorMessage(isRtl ? 'تعذر مزامنة الحساب' : 'Account sync could not be completed.');
       setSyncPhase(navigator.onLine ? 'error' : 'offline');
     } finally { session.refreshing = false; }
   };

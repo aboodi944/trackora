@@ -17,7 +17,6 @@ import { ITAsset, SoftwareLicense } from '../types/asset';
 import {
   PendingSyncOp,
   getConflictCountStorageKey,
-  getLastSyncedStorageKey,
   getNextRetryDelayMs,
   getNetworkRetryDelayMs,
   incrementPendingRetry,
@@ -64,25 +63,10 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error:', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  // UIDs, provider details and document paths must not reach the status banner or logs.
+  const code = String((error as {code?: string} | null)?.code ?? '');
+  const reason = code.endsWith('permission-denied') ? 'Permission denied. Check the signed-in account.' : 'Cloud sync failed. Try again.';
+  throw new Error(reason);
 }
 
 export function isPermissionOrRuleError(err: unknown): boolean {
@@ -347,7 +331,7 @@ export async function fetchRemoteCollectionsForAccount(
     normalizeLicenseForSync({ ...(d.data() as SoftwareLicense), id: d.id, ownerUid: uid }, deviceId)
   );
 
-  return { assets, licenses, fromServer };
+  return { assets, licenses, fromServer: fromServer && [assetSnap, licenseSnap].every(s => !s.metadata.fromCache && !s.metadata.hasPendingWrites) };
 }
 
 export async function flushPendingOutbox(
@@ -502,16 +486,8 @@ export async function flushPendingOutbox(
   }
 
   const remaining = loadOutbox(undefined, uid);
-  const syncedKey = getLastSyncedStorageKey(uid);
   const conflictKey = getConflictCountStorageKey(uid);
 
-  if (isActive() && remaining.length === 0) {
-    try {
-      localStorage.setItem(syncedKey, String(Date.now()));
-    } catch {
-      // Ignore
-    }
-  }
 
   if (isActive() && conflictCount > 0) {
     try {
@@ -537,8 +513,8 @@ export function subscribeAccountCollections(
   callbacks: {
     getLocalAssets: () => ITAsset[];
     getLocalLicenses: () => SoftwareLicense[];
-    onAssetsMerged: (merged: ITAsset[], confirmed: boolean) => void;
-    onLicensesMerged: (merged: SoftwareLicense[], confirmed: boolean) => void;
+    onAssetsMerged: (merged: ITAsset[], confirmed: boolean, fromCache?: boolean, hasPendingWrites?: boolean) => void;
+    onLicensesMerged: (merged: SoftwareLicense[], confirmed: boolean, fromCache?: boolean, hasPendingWrites?: boolean) => void;
     onSyncError: (errMsg: string) => void;
   }
 ): () => void {
@@ -547,24 +523,20 @@ export function subscribeAccountCollections(
 
   const assetsQuery = buildOwnerCollectionQuery(uid, 'assets');
   const licensesQuery = buildOwnerCollectionQuery(uid, 'licenses');
-  const syncedKey = getLastSyncedStorageKey(uid);
 
   const unsubAssets = onSnapshot(
     assetsQuery,
+    { includeMetadataChanges: true },
     (snapshot) => {
       const remoteAssets = snapshot.docs.map((d) =>
         normalizeAssetForSync({ ...(d.data() as ITAsset), id: d.id, ownerUid: uid }, deviceId)
       );
       const pending = loadOutbox(undefined, uid);
       const merged = mergeRemoteWithLocal('asset', callbacks.getLocalAssets(), remoteAssets, pending);
-      const confirmed = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites && pending.length === 0;
-      callbacks.onAssetsMerged(merged, confirmed);
-      if (!confirmed) return;
-      try {
-        localStorage.setItem(syncedKey, String(Date.now()));
-      } catch {
-        // Ignore
-      }
+      const fromCache = snapshot.metadata.fromCache;
+      const hasPendingWrites = snapshot.metadata.hasPendingWrites;
+      const confirmed = !fromCache && !hasPendingWrites && pending.length === 0;
+      callbacks.onAssetsMerged(merged, confirmed, fromCache, hasPendingWrites);
     },
     (error) => {
       try {
@@ -577,20 +549,17 @@ export function subscribeAccountCollections(
 
   const unsubLicenses = onSnapshot(
     licensesQuery,
+    { includeMetadataChanges: true },
     (snapshot) => {
       const remoteLicenses = snapshot.docs.map((d) =>
         normalizeLicenseForSync({ ...(d.data() as SoftwareLicense), id: d.id, ownerUid: uid }, deviceId)
       );
       const pending = loadOutbox(undefined, uid);
       const merged = mergeRemoteWithLocal('license', callbacks.getLocalLicenses(), remoteLicenses, pending);
-      const confirmed = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites && pending.length === 0;
-      callbacks.onLicensesMerged(merged, confirmed);
-      if (!confirmed) return;
-      try {
-        localStorage.setItem(syncedKey, String(Date.now()));
-      } catch {
-        // Ignore
-      }
+      const fromCache = snapshot.metadata.fromCache;
+      const hasPendingWrites = snapshot.metadata.hasPendingWrites;
+      const confirmed = !fromCache && !hasPendingWrites && pending.length === 0;
+      callbacks.onLicensesMerged(merged, confirmed, fromCache, hasPendingWrites);
     },
     (error) => {
       try {

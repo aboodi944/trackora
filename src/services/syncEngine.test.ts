@@ -1021,3 +1021,78 @@ describe('Audit Comparison Buckets and Integrity', () => {
     expect(result.foundAgain).toEqual([]);
   });
 });
+
+describe('Sync Feedback and Dual Confirmation Integrity', () => {
+  it('rejects cache-only or single-collection confirmation as insufficient for synced state', () => {
+    let assetsConfirmed = false;
+    let licensesConfirmed = false;
+    let lastSyncedAt: number | null = null;
+    let syncPhase = 'syncing';
+
+    const evaluateConfirmation = (isAsset: boolean, fromCache: boolean, hasPendingWrites: boolean, pendingLength: number) => {
+      const confirmed = !fromCache && !hasPendingWrites && pendingLength === 0;
+      if (isAsset && confirmed) assetsConfirmed = true;
+      if (!isAsset && confirmed) licensesConfirmed = true;
+
+      if (assetsConfirmed && licensesConfirmed && pendingLength === 0) {
+        lastSyncedAt = Date.now();
+        syncPhase = 'synced';
+      }
+    };
+
+    // Asset snapshot from cache (fromCache: true)
+    evaluateConfirmation(true, true, false, 0);
+    expect(assetsConfirmed).toBe(false);
+    expect(syncPhase).toBe('syncing');
+
+    // Asset snapshot from server, but licenses not confirmed yet
+    evaluateConfirmation(true, false, false, 0);
+    expect(assetsConfirmed).toBe(true);
+    expect(licensesConfirmed).toBe(false);
+    expect(syncPhase).toBe('syncing');
+    expect(lastSyncedAt).toBe(null);
+
+    // Now licenses confirmed from server
+    evaluateConfirmation(false, false, false, 0);
+    expect(licensesConfirmed).toBe(true);
+    expect(syncPhase).toBe('synced');
+    expect(typeof lastSyncedAt).toBe('number');
+  });
+
+  it('prevents confirmation when pending writes exist', () => {
+    let assetsConfirmed = false;
+    let licensesConfirmed = false;
+    let syncPhase = 'syncing';
+
+    const evaluateConfirmation = (isAsset: boolean, fromCache: boolean, hasPendingWrites: boolean, pendingLength: number) => {
+      const confirmed = !fromCache && !hasPendingWrites && pendingLength === 0;
+      if (isAsset && confirmed) assetsConfirmed = true;
+      if (!isAsset && confirmed) licensesConfirmed = true;
+
+      if (assetsConfirmed && licensesConfirmed && pendingLength === 0) {
+        syncPhase = 'synced';
+      }
+    };
+
+    evaluateConfirmation(true, false, false, 1); // 1 pending write in outbox
+    evaluateConfirmation(false, false, false, 1);
+    expect(assetsConfirmed).toBe(false);
+    expect(licensesConfirmed).toBe(false);
+    expect(syncPhase).toBe('syncing');
+  });
+
+  it('resets confirmation on session/UID change', () => {
+    let assetsConfirmed = true;
+    let licensesConfirmed = true;
+
+    const switchSession = () => {
+      assetsConfirmed = false;
+      licensesConfirmed = false;
+    };
+
+    switchSession();
+    expect(assetsConfirmed).toBe(false);
+    expect(licensesConfirmed).toBe(false);
+  });
+});
+

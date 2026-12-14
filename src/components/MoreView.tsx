@@ -1263,7 +1263,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
         </MenuGroup>
 
         <p className="text-center text-xs text-[var(--m3-on-surface-subtle)] pb-2">
-          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.10.6
+          {t('appName')} · {isRtl ? 'الإصدار' : 'Version'} 1.10.7
         </p>
 
         {/* Currency Change Confirmation Modal */}
