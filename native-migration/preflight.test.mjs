@@ -28,3 +28,20 @@ test('reject concurrent source changes',()=>{
  const s=store();let reads=0
  assert.throws(()=>inspect({getItem:k=>k==='trackora_acct_assets_v1_alpha' && ++reads===2?'[]':s.getItem(k)},uid))
 })
+test('reject changes to legacy ownership markers and unclaimed data during inspection',()=>{
+ for (const key of ['trackora_legacy_adopted_v1','assetpulse_fleet_v1','assetpulse_licenses_v1','trackora_sync_outbox_v1']) {
+  for (const [before,after] of [[null,'new'],['old',null],['old','new']]) {
+   const s=store()
+   let reads=0
+   const changing={getItem:k=>k===key?(++reads===1?before:after):s.getItem(k)}
+   assert.throws(()=>inspect(changing,uid),/Unsafe legacy partition/,key)
+   assert.equal(reads,2)
+  }
+ }
+})
+test('legacy presence checks do not parse or import opaque values',()=>{
+ const s=store()
+ const result=inspect({getItem:k=>k==='assetpulse_fleet_v1'?'invalid json':s.getItem(k)},uid)
+ assert.equal(result.needsLegacyReview,true)
+ assert.deepEqual(result.assets,[asset])
+})
