@@ -51,7 +51,18 @@ jobs:
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          grep -Eq 'versionCode +43
+          grep -Eq 'versionCode +43$' android/app/build.gradle
+          sed -i '/^    buildTypes {/a\        debug { applicationIdSuffix ".debug" }' android/app/build.gradle
+          # Only dummy cloud settings are needed on the offline emulator.
+          echo '{"projectId":"demo-trackora","appId":"1:000000000000:web:demo","apiKey":"offline-test","authDomain":"localhost","firestoreDatabaseId":"(default)"}' > firebase-applet-config.json
+          cp ../native-android/upgrade-check/seed43.ts src/seed43.ts
+          sed -i '1iimport "./seed43";' src/main.tsx
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          npm run build
+          ./node_modules/.bin/cap sync android
+          cd android
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug
+      - name: Upgrade build 43 to native build 44 and check both saved records
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
