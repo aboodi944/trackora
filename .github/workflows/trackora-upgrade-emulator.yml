@@ -61,6 +61,8 @@ jobs:
           npm run build
           ./node_modules/.bin/cap sync android
           cd android
+          # Use the same Google-hosted Maven Central mirror as the offline Room checks.
+          sed -i 's|mavenCentral()|maven { url "https://maven-central.storage-download.googleapis.com/maven2" }; mavenCentral()|g' build.gradle
           bash gradlew --no-daemon --max-workers=2 :app:assembleDebug
       - name: Upgrade build 43 to native build 44 and check both saved records
         run: |
