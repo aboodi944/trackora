@@ -156,3 +156,17 @@ test('measure current build 43 rules under two concurrent same-tag writes', asyn
   if (rows.size > 1) t.todo('release blocker: no atomic tag claim in deployed rules');
   else assert.equal(rows.size,1);
 });
+
+test('build 43 rules deny the new claim and leave no partially created asset', async () => {
+  const db = client('rollout');
+  const ref = doc(db, 'users', 'rollout', 'assets', 'pending');
+  const lock = doc(db, 'users', 'rollout', 'tagClaims',
+    'f48adae20d0d5a48171df61c1e470d224cdc1b3b7182cafbf8540b3edc4fa4a6');
+  await assertFails(runTransaction(db, async tx => {
+    await tx.get(ref);
+    await tx.get(lock);
+    tx.set(lock, {assetId:'pending'});
+    tx.set(ref, {...record('pending'),ownerUid:'rollout',tag:'IT/0043'});
+  }));
+  assert.equal((await getDocFromServer(ref)).exists(), false);
+});

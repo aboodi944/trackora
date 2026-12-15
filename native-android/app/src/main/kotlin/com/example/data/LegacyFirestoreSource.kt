@@ -175,6 +175,28 @@ internal class LegacyFirestoreSource(
             occupied.putAll(freshMap)
         }
 
+        // Only new or renamed tags need a reservation. Never retry without it.
+        internal fun tagDigest(tag: String): String =
+            java.security.MessageDigest.getInstance("SHA-256")
+                .digest(AssetValidator.normalizeTag(tag).toByteArray(Charsets.UTF_8))
+                .joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+
+        internal fun reserveTag(id: String, previous: String?, next: String,
+            active: () -> Boolean, read: (String) -> Map<String, Any?>?,
+            reserve: (String) -> Unit, release: (String) -> Unit): Boolean {
+            if (!active() || !ID.matches(id) || next.isBlank() || next.length > 80 ||
+                next != AssetValidator.trimTag(next) || previous?.isBlank() == true) return false
+            val destination = tagDigest(next)
+            val source = previous?.let { tagDigest(it) }
+            if (source == destination) return true
+            if (read(destination) != null || !active()) return false
+            if (source != null && (read(source) != mapOf("assetId" to id) || !active())) return false
+            reserve(destination)
+            if (source != null) release(source)
+            check(active()) { "Stale reservation session" }
+            return true
+        }
+
         suspend fun syncExisting(db: AppDatabase, session: OutboxSession,
             active: () -> OutboxSession?): Boolean {
             val reader = reader(db, active)
@@ -209,7 +231,15 @@ internal class LegacyFirestoreSource(
                 val create = row.operation == SyncMutationEntity.OP_CREATE
                 if (!hasUploads || (!create && row.operation != SyncMutationEntity.OP_UPDATE)) return@send null
                 val ref = store.collection("users").document(owner.uid).collection("assets").document(row.entityId)
-                val committed = store.runTransaction { tx ->
+                val claims = store.collection("users").document(owner.uid).collection("tagClaims")
+                val attempt = store.runTransaction { tx ->
+                    fun claim(old: String?, fields: Map<String, Any>): Boolean {
+                        val tag = fields["tag"] as? String ?: return false
+                        return reserveTag(row.entityId, old, tag, { current() === owner },
+                            { key -> tx.get(claims.document(key)).data },
+                            { key -> tx.set(claims.document(key), mapOf("assetId" to row.entityId)) },
+                            { key -> tx.delete(claims.document(key)) })
+                    }
                     if (current() !== owner) return@runTransaction false
                     val snapshot = tx.get(ref)
                     if (current() !== owner) return@runTransaction false
@@ -220,7 +250,7 @@ internal class LegacyFirestoreSource(
                         val fields = queue.legacyCreateFields(owner, row, existing, occupied)
                             ?: return@runTransaction false
                         if (fields.isEmpty()) return@runTransaction true
-                        if (snapshot.exists() || current() !== owner) return@runTransaction false
+                        if (snapshot.exists() || !claim(null, fields)) return@runTransaction false
                         val stamp = com.google.firebase.firestore.FieldValue.serverTimestamp()
                         tx.set(ref, fields + mapOf("serverCreatedAt" to stamp, "serverUpdatedAt" to stamp))
                         return@runTransaction true
@@ -229,11 +259,19 @@ internal class LegacyFirestoreSource(
                     val fields = queue.checkedEdit(owner, row, remote, occupied)
                         ?: return@runTransaction false
                     if (fields.isEmpty()) return@runTransaction true
-                    if (current() !== owner) return@runTransaction false
+                    val old = remote["tag"] as? String ?: return@runTransaction false
+                    if (!claim(old, fields)) return@runTransaction false
                     tx.update(ref, fields + mapOf("updatedByDevice" to row.mutationId,
                         "serverUpdatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()))
                     true
-                }.resultOrThrow()
+                }
+                val committed = try {
+                    attempt.resultOrThrow()
+                } catch (denied: com.google.firebase.firestore.FirebaseFirestoreException) {
+                    // Build 43 rules deny claims. Keep this chain pending and allow other restores.
+                    if (denied.code != com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) throw denied
+                    return@send null
+                }
                 if (!committed || current() !== owner) return@send null
                 val normTag = org.json.JSONObject(row.payloadJson).getString("normalizedTag")
                 val tagChanged = create || occupied[normTag] != row.entityId

@@ -130,4 +130,46 @@ class LegacyFirestoreSourceTest {
         assertEquals("doc2", map?.get(AssetValidator.normalizeTag("Tag2")))
         assertNull(map?.get(AssetValidator.normalizeTag("Tag1")))
     }
+
+    @Test fun digestMatchesRulesForSlashCaseAndArabic() {
+        assertEquals("f48adae20d0d5a48171df61c1e470d224cdc1b3b7182cafbf8540b3edc4fa4a6",
+            LegacyFirestoreSource.tagDigest(" IT/0043 "))
+        assertEquals("dab1dc46aedca1ad060b651bb06173b5a5ecb914756e0bc7d6c2c1e29dcb7019",
+            LegacyFirestoreSource.tagDigest("جهاز-0007"))
+    }
+
+    @Test fun competingCreateCannotTakeAnOccupiedClaim() {
+        val claims = mutableMapOf<String, Map<String, Any?>>()
+        fun create(id: String, tag: String) = LegacyFirestoreSource.reserveTag(id, null, tag,
+            { true }, claims::get, { claims[it] = mapOf("assetId" to id) }, { error("release") })
+        assertTrue(create("one", "IT/0043"))
+        assertFalse(create("two", "it/0043"))
+        assertEquals("one", claims.values.single()["assetId"])
+    }
+
+    @Test fun renameRequiresTheExactOldOwnerAndLiveSession() {
+        val old = LegacyFirestoreSource.tagDigest("old")
+        val next = LegacyFirestoreSource.tagDigest("next")
+        val events = mutableListOf<String>()
+        fun move(holder: String?, expire: Boolean = false): Boolean {
+            var live = true
+            return LegacyFirestoreSource.reserveTag("one", "old", "next", { live }, { key ->
+                if (key == old && holder != null) {
+                    if (expire) live = false
+                    mapOf("assetId" to holder)
+                } else null
+            }, { events.add("create:$it") }, { events.add("delete:$it") })
+        }
+        assertFalse(move(null))
+        assertFalse(move("other"))
+        assertFalse(move("one", true))
+        assertTrue(events.isEmpty())
+        assertTrue(move("one"))
+        assertEquals(listOf("create:$next", "delete:$old"), events)
+    }
+
+    @Test fun caseOnlyUpdateLeavesTheClaimUntouched() {
+        assertTrue(LegacyFirestoreSource.reserveTag("one", "ABC", "abc", { true },
+            { error("read") }, { error("reserve") }, { error("release") }))
+    }
 }
