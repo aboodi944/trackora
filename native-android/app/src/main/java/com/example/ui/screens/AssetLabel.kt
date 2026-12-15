@@ -90,7 +90,8 @@ internal class AssetLabel(val asset: AssetEntity, val compact: Boolean, val copi
               ranges: Array<out PageRange> = arrayOf(PageRange.ALL_PAGES),
               cancelled: () -> Boolean = { false }): Array<PageRange> {
         val written = mutableListOf<PageRange>()
-        PrintedPdfDocument(context, attrs).use { pdf ->
+        val pdf = PrintedPdfDocument(context, attrs)
+        try {
             val (cols, rows, count) = grid(pdf)
             for (i in 0 until count) {
                 if (cancelled()) throw CancellationException()
@@ -113,7 +114,7 @@ internal class AssetLabel(val asset: AssetEntity, val compact: Boolean, val copi
             }
             if (cancelled()) throw CancellationException()
             if (written.isNotEmpty()) pdf.writeTo(output)
-        }
+        } finally { pdf.close() }
         return written.toTypedArray()
     }
 }
@@ -130,8 +131,10 @@ private class LabelAdapter(val context: Context, val label: AssetLabel, val erro
     override fun onLayout(old: PrintAttributes?, new: PrintAttributes, signal: CancellationSignal,
                           callback: LayoutResultCallback, extras: Bundle?) {
         if (signal.isCanceled) return callback.onLayoutCancelled()
-        val count = try { PrintedPdfDocument(context, new).use { label.grid(it).third } }
-            catch (_: Exception) { return callback.onLayoutFailed(error) }
+        val count = try {
+            val document = PrintedPdfDocument(context, new)
+            try { label.grid(document).third } finally { document.close() }
+        } catch (_: Exception) { return callback.onLayoutFailed(error) }
         paper = new
         callback.onLayoutFinished(PrintDocumentInfo.Builder("Trackora.pdf")
             .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(count).build(), old != new)

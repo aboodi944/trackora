@@ -89,9 +89,11 @@ class OfflineEmulatorTest {
                 file.outputStream().use { output ->
                     AssetLabel(item, compact, 5).write(context, labelPaper(), output)
                 }
-                PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
+                val pdf = PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY))
+                try {
                     assertEquals(1, pdf.pageCount)
-                    pdf.openPage(0).use { page ->
+                    val page = pdf.openPage(0)
+                    try {
                         val side = if (compact) 310 else 460
                         val image = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
                         image.eraseColor(android.graphics.Color.WHITE)
@@ -102,8 +104,8 @@ class OfflineEmulatorTest {
                         val source = RGBLuminanceSource(side, side, pixels)
                         assertEquals(tag, QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text)
                         image.recycle()
-                    }
-                }
+                    } finally { page.close() }
+                } finally { pdf.close() }
             } finally { file.delete() }
         }
         node("confirm_label_print").performClick()
