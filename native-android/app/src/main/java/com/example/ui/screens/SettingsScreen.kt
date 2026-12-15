@@ -46,6 +46,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.example.data.Build43GuestBridge
+import com.example.data.UpgradeResult
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.WorkspaceScope
@@ -110,6 +114,12 @@ fun SettingsScreen(viewModel: AssetViewModel) {
                     .widthIn(max = 600.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (authState is AssetViewModel.AuthState.SignedOut &&
+                    currentWorkspace == WorkspaceScope.DEFAULT && isGoogleSignInConfigured &&
+                    Build43GuestBridge.allowed(context.packageName, context.applicationInfo.flags)) {
+                    androidx.compose.runtime.key(state.generation) { DebugGuestRecovery(viewModel) }
+                }
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -319,5 +329,40 @@ fun SettingsScreen(viewModel: AssetViewModel) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DebugGuestRecovery(viewModel: AssetViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var running by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<UpgradeResult?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.debug_guest_scope), style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(enabled = !running, onClick = {
+            if (!running) {
+                running = true
+                result = null
+                scope.launch {
+                    try {
+                        result = viewModel.importDebugGuest(context)
+                    } finally {
+                        running = false
+                    }
+                }
+            }
+        }) {
+            Text(stringResource(if (running) R.string.debug_guest_running else R.string.debug_guest_import))
+        }
+        val status = when (val outcome = result) {
+            is UpgradeResult.Success -> stringResource(R.string.debug_guest_count, outcome.inserted, outcome.unchanged)
+            UpgradeResult.ReviewRequired -> stringResource(R.string.debug_guest_review)
+            UpgradeResult.Failed.CONFLICT -> stringResource(R.string.debug_guest_conflict)
+            UpgradeResult.Failed.SESSION -> stringResource(R.string.debug_guest_session)
+            UpgradeResult.Failed.STORAGE, UpgradeResult.Failed.INVALID -> stringResource(R.string.debug_guest_error)
+            null -> null
+        }
+        if (status != null) Text(status, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

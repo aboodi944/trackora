@@ -30,7 +30,10 @@ class LocalUpgrade(
 
     private fun safeInteger(value: Any?) = (value as? Long)?.takeIf { it in 0L..9_007_199_254_740_991L }
 
-    suspend fun upgrade(generation: LocalUpgradeGeneration): UpgradeResult {
+    suspend fun upgrade(
+        generation: LocalUpgradeGeneration,
+        sourceStillMatches: suspend () -> Boolean = { true }
+    ): UpgradeResult {
         currentCoroutineContext().ensureActive()
         if (generation !== currentGeneration()) {
             return UpgradeResult.Failed.SESSION
@@ -183,6 +186,11 @@ class LocalUpgrade(
                 }
                 currentCoroutineContext().ensureActive()
                 if (generation !== currentGeneration()) throw Abort(UpgradeResult.Failed.SESSION)
+                // Re-read the live WebView, not just the captured input, before committing.
+                val stable = sourceStillMatches()
+                currentCoroutineContext().ensureActive()
+                if (generation !== currentGeneration()) throw Abort(UpgradeResult.Failed.SESSION)
+                if (!stable) throw Abort(UpgradeResult.Failed.CONFLICT)
                 UpgradeResult.Success(inserted, parsedAssets.size - inserted)
             }
         } catch (c: CancellationException) {

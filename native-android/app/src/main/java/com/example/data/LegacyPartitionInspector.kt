@@ -36,6 +36,12 @@ class LegacyPartitionInspector(
         throw IllegalStateException("Legacy data could not be verified. Preserve the original records.")
     }
 
+    internal fun guestSuffix(): String {
+        check(verifiedUid == null)
+        val raw = reader("trackora_guest_route_v1") ?: return ""
+        return ":" + readRoute(raw).first
+    }
+
     private fun snapshot(): LegacyPreflightResult {
         val observed = linkedMapOf<String, String?>()
         fun capture(key: String) = reader(key).also { observed[key] = it }

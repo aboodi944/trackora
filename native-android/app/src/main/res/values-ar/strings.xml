@@ -143,4 +143,12 @@
     <string name="auth_section">حساب Google</string>
     <string name="auth_retry_prompt">فشل تسجيل الدخول. يرجى المحاولة مرة أخرى.</string>
     <string name="auth_retry_action">إعادة المحاولة</string>
+    <string name="debug_guest_scope">للاختبار فقط. ينسخ أصول الضيف من الإصدار 43 داخل تطبيق الاختبار هذا. تبقى السجلات الأصلية وتطبيق Google Play دون تغيير.</string>
+    <string name="debug_guest_import">استيراد أصول الضيف التجريبية</string>
+    <string name="debug_guest_running">جارٍ فحص أصول الضيف…</string>
+    <string name="debug_guest_count">تم استيراد %1$d من الأصول. عدد الأصول الموجودة مسبقًا هو %2$d.</string>
+    <string name="debug_guest_review">لم يتم استيراد أي أصل. راجع المخزون الأصلي وعمليات النقل المعلّقة.</string>
+    <string name="debug_guest_conflict">السجلات مختلفة أو تغيّرت أثناء الاستيراد. التعديلات المحلية محفوظة.</string>
+    <string name="debug_guest_session">تغيّرت مساحة العمل أو حالة تسجيل الدخول. توقّف الاستيراد.</string>
+    <string name="debug_guest_error">تعذّر التحقق من السجلات الأصلية. توقّف الاستيراد.</string>
 </resources>

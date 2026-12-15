@@ -143,4 +143,12 @@
     <string name="auth_section">Google Account</string>
     <string name="auth_retry_prompt">Sign-in failed. Please try again.</string>
     <string name="auth_retry_action">Retry</string>
+    <string name="debug_guest_scope">Debug only. Copies guest assets from build 43 in this test app. The Play app and original records stay untouched.</string>
+    <string name="debug_guest_import">Import test guest assets</string>
+    <string name="debug_guest_running">Checking guest assets…</string>
+    <string name="debug_guest_count">Imported %1$d assets. %2$d were already present.</string>
+    <string name="debug_guest_review">No assets imported. Check the source inventory and any pending transfers.</string>
+    <string name="debug_guest_conflict">Records differ or changed during import. Local edits are safe.</string>
+    <string name="debug_guest_session">The workspace or sign-in changed. Import stopped.</string>
+    <string name="debug_guest_error">Could not verify the original records. Import stopped.</string>
 </resources>
