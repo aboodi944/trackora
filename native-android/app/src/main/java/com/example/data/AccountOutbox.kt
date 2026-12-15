@@ -141,7 +141,7 @@ class AccountOutbox(
                                 json.nextNull()
                                 null
                             } else if (json.peek() == JsonToken.NUMBER) {
-                                json.nextString().toLongOrNull()
+                                json.nextString().toLongOrNull() ?: return false
                             } else {
                                 return false
                             }

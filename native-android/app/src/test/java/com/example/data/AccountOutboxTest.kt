@@ -376,4 +376,28 @@ class AccountOutboxTest {
         assertEquals(listOf("CREATE", "UPDATE", "ARCHIVE", "RESTORE"), acknowledgedOps)
         assertTrue(pending().isEmpty())
     }
+
+    @Test fun invalidNumericArchiveTimeCannotMasqueradeAsNull() = runBlocking {
+        create()
+        val original = pending().single()
+        var row = original
+        var sends = 0
+        val queue = outbox { sends++; ack(it) }
+        val template = JSONObject(original.payloadJson).put("archivedAt", "TIME").toString()
+        for (number in listOf("1.5", "9223372036854775808", "-9223372036854775809")) {
+            assertEquals(1, dao.deleteConfirmed(row.mutationId, workspace, row.entityId, row.operation,
+                row.baseVersion, row.targetVersion, row.payloadJson, row.createdAt))
+            row = original.copy(payloadJson = template.replace("\"TIME\"", number))
+            dao.insertMutation(row)
+            assertEquals(FlushSummary(0, 1, false), queue.flush(session))
+            assertEquals(0, sends)
+            assertEquals(row, pending().single())
+        }
+        assertEquals(1, dao.deleteConfirmed(row.mutationId, workspace, row.entityId, row.operation,
+            row.baseVersion, row.targetVersion, row.payloadJson, row.createdAt))
+        dao.insertMutation(original)
+        assertEquals(FlushSummary(1, 0, false), queue.flush(session))
+        assertEquals(1, sends)
+        assertTrue(pending().isEmpty())
+    }
 }
