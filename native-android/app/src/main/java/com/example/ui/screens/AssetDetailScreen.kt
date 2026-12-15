@@ -280,6 +280,7 @@ fun AssetDetailScreen(
                         }
                     }
 
+                    LabelButton(currentAsset)
                     OutlinedButton(
                         onClick = { showArchiveDialog = true },
                         shape = RoundedCornerShape(10.dp),

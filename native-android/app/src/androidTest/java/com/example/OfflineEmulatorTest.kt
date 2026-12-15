@@ -1,6 +1,7 @@
 package com.example
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -8,6 +9,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import com.example.ui.screens.AssetLabel
+import com.example.ui.screens.labelPaper
+import com.example.data.AssetEntity
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import org.junit.Rule
 import org.junit.Test
 
@@ -60,5 +71,65 @@ class OfflineEmulatorTest {
     @Test fun savedRecordAfterProcessRestart() {
         isolated()
         checkInventory()
+    }
+
+    @Test fun printDialogAndReadableQr() {
+        isolated()
+        checkInventory()
+        node("print_label_button").performScrollTo().performClick()
+        waitForTag("confirm_label_print")
+        node("save_label_pdf").assertIsDisplayed()
+        val context = ui.activity.applicationContext
+        for (compact in listOf(false, true)) {
+            val tag = if (compact) "أصل-٤٣" else "EMU-701"
+            val item = AssetEntity("a", "default", tag, tag.lowercase(), "Test", "Offline", "000719",
+                "Lab", "LAPTOP", "AVAILABLE", createdAt = 1, updatedAt = 1)
+            val file = java.io.File.createTempFile("label", ".pdf", context.cacheDir)
+            try {
+                file.outputStream().use { output ->
+                    AssetLabel(item, compact, 5).write(context, labelPaper(), output)
+                }
+                PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
+                    assertEquals(1, pdf.pageCount)
+                    pdf.openPage(0).use { page ->
+                        val side = if (compact) 310 else 460
+                        val image = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+                        image.eraseColor(android.graphics.Color.WHITE)
+                        page.render(image, null, android.graphics.Matrix().apply { setScale(4f, 4f) },
+                            PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        val pixels = IntArray(side * side)
+                        image.getPixels(pixels, 0, side, 0, 0, side, side)
+                        val source = RGBLuminanceSource(side, side, pixels)
+                        assertEquals(tag, QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text)
+                        image.recycle()
+                    }
+                }
+            } finally { file.delete() }
+        }
+        node("confirm_label_print").performClick()
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        ui.waitUntil(20000) {
+            automation.rootInActiveWindow?.packageName?.toString() == "com.android.printspooler"
+        }
+        automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+    }
+
+    @Test fun copySerialBetweenEditableFields() {
+        isolated()
+        checkInventory()
+        node("edit_asset_button").performClick()
+        waitForTag("input_serial")
+        val serial = node("input_serial")
+        serial.performScrollTo().performClick()
+        serial.performSemanticsAction(SemanticsActions.SetSelection) { it(0, 6, false) }
+        serial.performSemanticsAction(SemanticsActions.CopyText) { it() }
+        val location = node("input_location")
+        location.performScrollTo().performClick()
+        location.performTextClearance()
+        location.performSemanticsAction(SemanticsActions.PasteText) { it() }
+        ui.waitUntil(8000) {
+            location.fetchSemanticsNode().config[SemanticsProperties.EditableText].text == "000719"
+        }
+        assertEquals("000719", serial.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
     }
 }

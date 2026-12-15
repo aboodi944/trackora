@@ -5,12 +5,13 @@ on:
     paths:
       - '.github/workflows/trackora-offline-emulator.yml'
       - 'native-android/app/src/androidTest/**'
+      - 'native-android/app/src/main/java/com/example/ui/screens/AssetLabel.kt'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: trackora-offline-emulator-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   android:
     if: github.ref == 'refs/heads/native-2.0'
@@ -83,4 +84,6 @@ jobs:
           run_check "com.example.OfflineEmulatorTest#blankFormAndOfflineCreate"
           adb shell am force-stop com.trackora.itassets.debug
           run_check "com.example.OfflineEmulatorTest#savedRecordAfterProcessRestart"
+          run_check "com.example.OfflineEmulatorTest#copySerialBetweenEditableFields"
+          run_check "com.example.OfflineEmulatorTest#printDialogAndReadableQr"
           run_check "com.example.data.GuestStorageEmulatorTest#importTwicePreservesGuestSerialAndQueue"
