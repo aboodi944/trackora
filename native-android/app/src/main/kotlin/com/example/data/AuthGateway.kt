@@ -13,6 +13,16 @@ import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
+private val accountIdPattern = Regex("[A-Za-z0-9_-]{1,128}")
+
+// Cached identity may open local data offline. Cloud operations still require a fresh proof.
+internal fun eligibleAccountUid(uid: String?, verified: Boolean, anonymous: Boolean, google: Boolean): String? =
+    uid?.takeIf { verified && !anonymous && google && it != "local" && accountIdPattern.matches(it) }
+
+private fun com.google.firebase.auth.FirebaseUser.accountUid(): String? =
+    eligibleAccountUid(uid, isEmailVerified, isAnonymous,
+        providerData.any { it.providerId == GoogleAuthProvider.PROVIDER_ID })
+
 interface AuthGateway {
     suspend fun signIn(context: Context): Result<Pair<String, String>>
     suspend fun signOut(context: Context)
@@ -43,10 +53,10 @@ class RealAuthGateway : AuthGateway {
                 val authCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
                 val authResult = FirebaseAuth.getInstance().signInWithCredential(authCredential).await()
                 val user = authResult.user
-                if (user != null && user.uid.isNotEmpty()) {
+                if (user != null && user.accountUid() != null) {
                     Result.success(Pair(user.uid, user.email ?: user.uid))
                 } else {
-                    Result.failure(Exception("Firebase user null"))
+                    Result.failure(Exception("Ineligible account"))
                 }
             } else {
                 Result.failure(Exception("Invalid credential type"))
@@ -78,7 +88,7 @@ class RealAuthGateway : AuthGateway {
             val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
                 try {
                     val user = firebaseAuth.currentUser
-                    if (user != null && user.uid.isNotEmpty()) {
+                    if (user != null && user.accountUid() != null) {
                         onAuthChanged(user.uid, user.email ?: user.uid)
                     } else {
                         onAuthChanged(null, null)
@@ -100,7 +110,7 @@ class RealAuthGateway : AuthGateway {
 
     override fun getCurrentUserUid(): String? {
         return try {
-            FirebaseAuth.getInstance().currentUser?.uid
+            FirebaseAuth.getInstance().currentUser?.accountUid()
         } catch (e: Exception) {
             null
         }

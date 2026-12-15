@@ -20,6 +20,21 @@ class LegacyFirestoreSourceTest {
             fetch()
         }
 
+    @Test fun offlineWorkspaceRequiresVerifiedGoogleIdentity() {
+        assertEquals(uid, eligibleAccountUid(uid, true, false, true))
+        assertNull(eligibleAccountUid(uid, false, false, true))
+        assertNull(eligibleAccountUid(uid, true, true, true))
+        assertNull(eligibleAccountUid(uid, true, false, false))
+    }
+
+    @Test fun invalidAccountIdsCannotOpenOfflineWorkspace() {
+        for (bad in listOf(null, "", " ", "local", "user/other", "a".repeat(129))) {
+            assertNull(eligibleAccountUid(bad, true, false, true))
+        }
+        val longest = "a".repeat(128)
+        assertEquals(longest, eligibleAccountUid(longest, true, false, true))
+    }
+
     @Test fun readMatchesBuild43AndNeverUsesCacheFallback() = runBlocking {
         assertSame(ok, source().fetchBatch(token))
         assertEquals(LegacyReadRequest(com.example.BuildConfig.LEGACY_PROJECT,
