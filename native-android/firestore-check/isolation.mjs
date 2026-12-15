@@ -137,3 +137,22 @@ test('stale seat changes cannot revive a deleted license in a version-checked tr
   const row = rows.docs[0].data();
   assert.deepEqual([row.deleted, row.version, row.usedSeats], [true, 2, 0]);
 });
+
+test('emulator-only candidate enforces one owner-scoped claim across competing creates and renames', async t => {
+  const {verifyClaims} = await import('./tag-race.mjs');
+  await verifyClaims(t, record);
+});
+
+test('measure current build 43 rules under two concurrent same-tag writes', async t => {
+  const uid = 'raceBaseline';
+  const tag = 'IT/0043';
+  const send = (id, value) => setDoc(doc(client(uid),'users',uid,'assets',id),
+    {...record(id), ownerUid:uid, tag:value});
+  const replies = await Promise.allSettled([send('left',tag),send('right',tag.toLowerCase())]);
+  for (const r of replies) if (r.status === 'rejected') assert.equal(r.reason.code,'permission-denied');
+  const rows = await getDocsFromServer(query(collection(client(uid),'users',uid,'assets'),where('ownerUid','==',uid)));
+  assert.equal(rows.size,replies.filter(r => r.status === 'fulfilled').length);
+  t.diagnostic('Current rules accepted ' + rows.size + ' of 2 concurrent same-tag writes');
+  if (rows.size > 1) t.todo('release blocker: no atomic tag claim in deployed rules');
+  else assert.equal(rows.size,1);
+});
