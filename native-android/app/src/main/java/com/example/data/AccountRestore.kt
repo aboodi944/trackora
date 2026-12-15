@@ -59,7 +59,8 @@ class AccountRestore(
                     throw Abort(RestoreResult.Failed.CONFLICT)
                 var inserted = 0
                 var updated = 0
-                for (asset in rows) {
+                val plan = if (snapshot.legacyDerivedCreationTime) orderForRestore(rows, confirmed) else rows
+                for (asset in plan) {
                     currentCoroutineContext().ensureActive()
                     if (currentSession() !== session) throw Abort(RestoreResult.Failed.SESSION)
                     val existing = dao.getAssetById(workspace, asset.id)
@@ -109,6 +110,34 @@ class AccountRestore(
         } catch (_: Exception) {
             RestoreResult.Failed.STORAGE
         }
+    }
+
+    // Firestore document order need not match the order of tag changes.
+    // Apply confirmed moves before reusing a released tag. Never guess through a cycle.
+    private fun orderForRestore(rows: List<AssetEntity>, confirmed: Map<String, AssetEntity>): List<AssetEntity> {
+        if (confirmed.isEmpty()) return rows
+        val owners = confirmed.values.associateBy { it.normalizedTag }
+        val incoming = rows.associateBy { it.id }
+        val ordered = ArrayList<AssetEntity>(rows.size)
+        val done = hashSetOf<String>()
+        for (row in rows) {
+            if (row.id in done) continue
+            val chain = mutableListOf<AssetEntity>()
+            val visiting = hashSetOf<String>()
+            var cursor = row
+            while (cursor.id !in done) {
+                if (!visiting.add(cursor.id)) throw Abort(RestoreResult.Failed.CONFLICT)
+                chain.add(cursor)
+                val holder = owners[cursor.normalizedTag] ?: break
+                if (holder.id == cursor.id) break
+                cursor = incoming[holder.id] ?: break
+            }
+            for (asset in chain.asReversed()) {
+                ordered.add(asset)
+                done.add(asset.id)
+            }
+        }
+        return ordered
     }
 
     private fun valid(row: AssetEntity): Boolean = with(row) {

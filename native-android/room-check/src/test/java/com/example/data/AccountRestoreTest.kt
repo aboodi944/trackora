@@ -147,4 +147,34 @@ class AccountRestoreTest {
         assertEquals(setOf(a), local())
         assertTrue(dao.pendingByVersion(workspace).isEmpty())
     }
+
+    @Test fun newRecordCanArriveBeforeTwoConfirmedTagMoves() = runBlocking {
+        fun batch(vararg rows: AssetEntity) = AccountSnapshot(session.uid, true, true, false,
+            rows.toList(), legacyDerivedCreationTime = true)
+        val first = a.copy(createdAt = 20)
+        val second = first.copy(id = "b", assetTag = "IT-2", normalizedTag = "it-2")
+        assertEquals(RestoreResult.Success(2, 0), restore.restore(session, batch(first, second)))
+        val moved = first.copy(assetTag = "IT-2", normalizedTag = "it-2", version = 2, createdAt = 30, updatedAt = 30)
+        val last = second.copy(assetTag = "IT-3", normalizedTag = "it-3", version = 2, createdAt = 31, updatedAt = 31)
+        val added = first.copy(id = "c", createdAt = 32, updatedAt = 32)
+        assertEquals(RestoreResult.Success(1, 0, 2), restore.restore(session, batch(added, moved, last)))
+        assertEquals(setOf(added, moved.copy(createdAt = 20), last.copy(createdAt = 20)), local())
+        assertEquals(RestoreResult.Success(0, 3), restore.restore(session, batch(last, moved, added)))
+        assertTrue(dao.pendingByVersion(workspace).isEmpty())
+    }
+
+    @Test fun cyclicTagSwapRequiresReviewWithoutPartialChanges() = runBlocking {
+        fun batch(vararg rows: AssetEntity) = AccountSnapshot(session.uid, true, true, false,
+            rows.toList(), legacyDerivedCreationTime = true)
+        val first = a.copy(createdAt = 20)
+        val second = first.copy(id = "b", assetTag = "IT-2", normalizedTag = "it-2")
+        assertEquals(RestoreResult.Success(2, 0), restore.restore(session, batch(first, second)))
+        val swappedA = second.copy(id = "a", version = 2, createdAt = 40, updatedAt = 40)
+        val swappedB = first.copy(id = "b", version = 2, createdAt = 41, updatedAt = 41)
+        val extra = first.copy(id = "c", assetTag = "IT-3", normalizedTag = "it-3")
+        assertEquals(RestoreResult.Failed.CONFLICT, restore.restore(session, batch(extra, swappedA, swappedB)))
+        assertEquals(setOf(first, second), local())
+        assertEquals(setOf(first, second), session.confirmedAssets.values.toSet())
+        assertTrue(dao.pendingByVersion(workspace).isEmpty())
+    }
 }
