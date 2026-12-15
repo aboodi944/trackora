@@ -1,0 +1,56 @@
+name: Trackora release compile and lint
+on:
+  push:
+    branches: [native-2.0]
+    paths:
+      - '.github/workflows/trackora-release-check.yml'
+      - 'native-android/app/src/main/**'
+      - 'native-android/app/src/release/**'
+      - 'native-android/**/*.gradle.kts'
+      - 'native-android/gradle/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: trackora-release-check-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  android:
+    if: github.ref == 'refs/heads/native-2.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+          cache-disabled: true
+      - name: Check the standalone release variant without signing or distributing it
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36.1' 'build-tools;36.0.0' >/dev/null
+          gradle -p native-android -PtrackoraStandalone=true --no-configuration-cache --no-daemon --max-workers=2 :app:compileReleaseKotlin :app:processReleaseMainManifest
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          files = list(Path('native-android/app/build/intermediates/merged_manifest/release').rglob('AndroidManifest.xml'))
+          assert len(files) == 1, files
+          root = ET.parse(files[0]).getroot()
+          ns = '{http://schemas.android.com/apk/res/android}'
+          assert root.attrib['package'] == 'com.trackora.itassets'
+          assert int(root.attrib[ns+'versionCode']) > 43
+          assert root.find('application').get(ns+'debuggable', 'false') == 'false'
+          assert any(node.get(ns+'name') == 'android.permission.INTERNET' for node in root.findall('uses-permission'))
+          print('Release package, version, non-debug flag and network permission verified')
+          PY
+      - name: Run Android lint for release
+        run: |
+          set -euo pipefail
+          gradle -p native-android -PtrackoraStandalone=true --no-configuration-cache --no-daemon --max-workers=2 :app:lintRelease
