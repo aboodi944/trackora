@@ -100,6 +100,61 @@ internal class LegacyFirestoreSource(
             }
         }
 
+        private suspend fun <T> com.google.android.gms.tasks.Task<T>.resultOrThrow(): T =
+            suspendCancellableCoroutine { c ->
+                addOnCompleteListener { task ->
+                    if (c.isActive) when {
+                        task.isCanceled -> c.cancel()
+                        task.isSuccessful -> c.resume(task.result)
+                        else -> c.resumeWithException(task.exception ?: java.io.IOException())
+                    }
+                }
+            }
+
+        suspend fun syncExisting(db: AppDatabase, session: OutboxSession,
+            active: () -> OutboxSession?): Boolean {
+            val reader = reader(db, active)
+            val app = FirebaseApp.getInstance()
+            val auth = FirebaseAuth.getInstance(app)
+            val user = auth.currentUser ?: return false
+            val job = currentCoroutineContext()[kotlinx.coroutines.Job] ?: return false
+            fun current() = active()?.takeIf {
+                job.isActive && it === session && auth.currentUser === user &&
+                    canReadLegacy(session, it, app.options.projectId, app.applicationContext.packageName,
+                        user.uid, user.isEmailVerified, user.isAnonymous,
+                        user.providerData.any { info -> info.providerId == GoogleAuthProvider.PROVIDER_ID })
+            }
+            if (current() == null) return false
+            val proof = user.getIdToken(true).resultOrThrow()
+            if (current() == null || proof.claims["sub"] != session.uid ||
+                proof.claims["email_verified"] != true || proof.signInProvider != GoogleAuthProvider.PROVIDER_ID) return false
+            val store = FirebaseFirestore.getInstance(app, DATABASE)
+            lateinit var queue: AccountOutbox
+            queue = AccountOutbox(db.assetDao(), ::current) send@{ owner, row ->
+                if (current() !== owner || row.operation != SyncMutationEntity.OP_UPDATE) return@send null
+                val ref = store.collection("users").document(owner.uid).collection("assets").document(row.entityId)
+                val committed = store.runTransaction { tx ->
+                    if (current() !== owner) return@runTransaction false
+                    val remote = tx.get(ref).data ?: return@runTransaction false
+                    val replay = remote["updatedByDevice"] == row.mutationId &&
+                        remote["version"] == row.targetVersion
+                    val base = if (replay) remote + ("version" to row.baseVersion) else remote
+                    val fields = queue.legacyUpdateFields(owner, row, base) ?: return@runTransaction false
+                    if (replay) return@runTransaction fields.all { (key, value) -> remote[key] == value }
+                    if (current() !== owner) return@runTransaction false
+                    tx.update(ref, fields + mapOf("updatedByDevice" to row.mutationId,
+                        "serverUpdatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()))
+                    true
+                }.resultOrThrow()
+                if (!committed || current() !== owner) null else
+                    SyncAck(row.mutationId, row.workspaceId, row.entityId, row.targetVersion, true)
+            }
+            val result = queue.flush(session)
+            if (result.aborted || current() == null) return false
+            val restored = reader.fetchAndRestore(session)
+            return current() != null && result.retained == 0 && restored is RestoreResult.Success
+        }
+
         private suspend fun serverBatch(app: FirebaseApp, request: LegacyReadRequest): LegacyAssetBatch {
             check(app.options.projectId == request.project && request.source == Source.SERVER)
             val query = FirebaseFirestore.getInstance(app, request.database)

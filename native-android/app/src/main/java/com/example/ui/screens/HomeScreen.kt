@@ -324,16 +324,37 @@ fun HomeScreen(
                                 .size(20.dp)
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val sync by viewModel.testSync.collectAsStateWithLifecycle()
+                            val testing = currentWorkspace is WorkspaceScope.Account &&
+                                androidx.compose.ui.platform.LocalContext.current.packageName == "com.trackora.itassets.debug"
+                            val ar = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
+                            val off = !testing || sync == AssetViewModel.TestSync.OFF
                             Text(
-                                text = stringResource(R.string.offline_local_title),
+                                text = if (off) stringResource(R.string.offline_local_title)
+                                    else if (ar) "مزامنة حساب الاختبار" else "Test account sync",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = stringResource(R.string.offline_local_desc),
+                                text = if (off) stringResource(R.string.offline_local_desc) else when (sync) {
+                                    AssetViewModel.TestSync.RUNNING -> if (ar) "جارٍ التحقق…" else "Checking existing assets…"
+                                    AssetViewModel.TestSync.CHECKED -> if (ar) "اكتمل فحص الأصول الموجودة" else "Existing assets checked"
+                                    else -> if (ar) "تعذرت المزامنة الكاملة. التغييرات محفوظة محليًا." else "Sync incomplete. Local changes are saved."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (testing && currentWorkspace is WorkspaceScope.Account) {
+                                Text(if (ar) "للاختبار فقط. يرسل تعديلات الأصول الموجودة ويستعيد الأصول الناقصة."
+                                    else "Test accounts only. Sends edits to existing assets and restores missing assets.")
+                                OutlinedButton(onClick = {
+                                    if (off) viewModel.startTestSync(currentWorkspace, state.generation)
+                                    else viewModel.stopTestSync()
+                                }) {
+                                    Text(if (off) { if (ar) "تشغيل المزامنة" else "Start test sync" }
+                                        else if (ar) "إيقاف المزامنة" else "Stop test sync")
+                                }
+                            }
                             AnimatedVisibility(visible = summary.pendingMutationCount > 0) {
                                 Text(
                                     text = stringResource(R.string.pending_mutations_count, summary.pendingMutationCount),

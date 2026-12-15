@@ -34,3 +34,21 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
 }
+
+// Compile the real cloud adapters and account lifecycle only in the JVM test variant.
+// No Firebase app, live identifiers or signing material are used.
+val syncCheckSources = tasks.register<Sync>("syncCheckSources") {
+    into(layout.buildDirectory.dir("generated/syncCheck"))
+    from("../app/src/main/kotlin")
+    from("../app/src/main/java") { include("com/example/ui/AssetViewModel.kt") }
+    from("../app/src/test/java") { include("com/example/data/LegacyFirestoreSourceTest.kt") }
+}
+android.sourceSets.getByName("test").java.srcDir(layout.buildDirectory.dir("generated/syncCheck"))
+tasks.matching { it.name.contains("DebugUnitTest") }.configureEach { dependsOn(syncCheckSources) }
+dependencies {
+    testImplementation("com.google.firebase:firebase-firestore:25.1.4")
+    testImplementation("com.google.firebase:firebase-auth:23.2.0")
+    testImplementation("androidx.credentials:credentials:1.5.0")
+    testImplementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    testImplementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
+}

@@ -4,7 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.R
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import com.example.data.AccountSessionGate
 import com.example.data.AppDatabase
 import com.example.data.AssetAvailability
@@ -77,8 +78,49 @@ data class WorkspaceInventoryState(
 
 class AssetViewModel(
     private val repository: AssetRepository,
-    private val authGateway: AuthGateway = RealAuthGateway()
+    private val authGateway: AuthGateway = RealAuthGateway(),
+    private val database: AppDatabase? = null
 ) : ViewModel() {
+
+    enum class TestSync { OFF, RUNNING, CHECKED, PENDING }
+    private val sync = MutableStateFlow(TestSync.OFF)
+    val testSync = sync.asStateFlow()
+    private var syncJob: Job? = null
+
+    fun stopTestSync() {
+        syncJob?.cancel()
+        syncJob = null
+        sync.value = TestSync.OFF
+    }
+
+    fun startTestSync(expected: WorkspaceScope.Account, generation: Long) {
+        val db = database ?: return
+        if (authGateway !is RealAuthGateway || syncJob != null) return
+        val session = com.example.data.OutboxSession(expected.uid)
+        fun active() = session.takeIf {
+            val state = inventoryState.value
+            state.scope == expected && state.generation == generation &&
+                (authState.value as? AuthState.SignedIn)?.uid == expected.uid
+        }
+        if (active() == null) return
+        syncJob = viewModelScope.launch {
+            while (active() != null) {
+                sync.value = TestSync.RUNNING
+                val ok = try {
+                    com.example.data.LegacyFirestoreSource.syncExisting(db, session, ::active)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) { false }
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (active() == null) break
+                sync.value = if (ok) TestSync.CHECKED else TestSync.PENDING
+                kotlinx.coroutines.withTimeoutOrNull(if (ok) 300_000L else 60_000L) {
+                    val count = inventoryState.value.pendingMutationCount
+                    inventoryState.first { it.pendingMutationCount != count || (ok && it.pendingMutationCount > 0) }
+                }
+            }
+        }
+    }
 
     private val accountSessionGate = AccountSessionGate()
     private val _authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
@@ -209,6 +251,7 @@ class AssetViewModel(
     }
 
     private fun launchInventoryCollector(scope: WorkspaceScope, generation: Long) {
+        stopTestSync()
         inventoryCollectorJob?.cancel()
         inventoryCollectorJob = viewModelScope.launch {
             combine(
@@ -341,6 +384,7 @@ class AssetViewModel(
             onResult(false, "Sign-in already in progress")
             return
         }
+        stopTestSync()
         activeTicket = ticket
         _authState.value = AuthState.SigningIn
 
@@ -401,15 +445,15 @@ class AssetViewModel(
 
     companion object {
         fun provideFactory(context: Context, authGateway: AuthGateway = RealAuthGateway()): ViewModelProvider.Factory {
-            val repository = AssetRepository(AppDatabase.getDatabase(context).assetDao())
-            return provideFactory(repository, authGateway)
+            val db = AppDatabase.getDatabase(context)
+            return provideFactory(AssetRepository(db.assetDao()), authGateway, db)
         }
 
-        fun provideFactory(repository: AssetRepository, authGateway: AuthGateway = RealAuthGateway()): ViewModelProvider.Factory {
+        fun provideFactory(repository: AssetRepository, authGateway: AuthGateway = RealAuthGateway(), db: AppDatabase? = null): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return AssetViewModel(repository, authGateway) as T
+                    return AssetViewModel(repository, authGateway, db) as T
                 }
             }
         }
