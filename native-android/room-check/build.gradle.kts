@@ -42,6 +42,12 @@ val syncCheckSources = tasks.register<Sync>("syncCheckSources") {
     from("../app/src/main/kotlin")
     from("../app/src/main/java") { include("com/example/ui/AssetViewModel.kt") }
     from("../app/src/test/java") { include("com/example/data/LegacyFirestoreSourceTest.kt") }
+    // Exercise the app's restore and identity guard tests on this harness's SDK.
+    from("../app/src/test/java") {
+        include("com/example/data/LegacyAssetReaderTest.kt")
+        filteringCharset = "UTF-8"
+        filter { line: String -> line.replace("@Config(sdk = [36])", "@Config(sdk = [35])") }
+    }
 }
 android.sourceSets.getByName("test").java.srcDir(layout.buildDirectory.dir("generated/syncCheck"))
 tasks.matching { it.name.contains("DebugUnitTest") }.configureEach { dependsOn(syncCheckSources) }
