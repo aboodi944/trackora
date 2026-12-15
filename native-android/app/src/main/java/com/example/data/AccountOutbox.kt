@@ -88,6 +88,48 @@ class AccountOutbox(
         }
     }
 
+    // For a verified server snapshot only. Refuse ambiguous tags and foreign rows.
+    internal fun legacyCreateFields(session: OutboxSession, row: SyncMutationEntity,
+        remote: Map<String, Any?>?, occupied: Map<String, String>): Map<String, Any>? {
+        val uid = session.uid
+        if (session !== currentSession() || uid == "local" || !id.matches(uid) ||
+            row.operation != SyncMutationEntity.OP_CREATE || row.baseVersion != 0L ||
+            row.targetVersion != 1L || legacySafeInteger(row.createdAt) == null ||
+            !valid(row, WorkspaceScope.Account(uid).id, uid)) return null
+        val data = org.json.JSONObject(row.payloadJson)
+        val tag = data.getString("assetTag")
+        val existingId = occupied[AssetValidator.normalizeTag(tag)]
+        if (existingId != null && existingId != row.entityId) return null
+        if (tag != AssetValidator.trimTag(tag) || data.getLong("createdAt") != row.createdAt ||
+            data.getString("availability") != AssetAvailability.AVAILABLE.storageKey) return null
+        // Mirror v43's new asset defaults. Never fabricate a custody transfer.
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }.format(java.util.Date(row.createdAt))
+        fun optional(key: String) = if (data.isNull(key)) "" else data.getString(key)
+        val fields = mapOf<String, Any>(
+            "id" to row.entityId, "ownerUid" to uid, "tag" to tag,
+            "manufacturer" to data.getString("manufacturer"), "model" to data.getString("model"),
+            "serialNumber" to optional("serialNumber"), "location" to optional("location"),
+            "category" to data.getString("category").lowercase(), "status" to "available",
+            "purchaseDate" to date, "purchaseCost" to 0L, "residualValue" to 0L,
+            "lifespanMonths" to 36L, "warrantyExpires" to "",
+            "maintenanceHistory" to emptyList<Any>(), "custodyHistory" to emptyList<Any>(),
+            "version" to 1L, "updatedAt" to row.createdAt,
+            "updatedByDevice" to row.mutationId, "deleted" to false
+        )
+        if (currentSession() !== session) return null
+        if (remote == null) return if (row.entityId in occupied.values) null else fields
+        // Only acknowledge a retry of our exact committed creation. Never replace an existing ID.
+        if (remote.keys != fields.keys + setOf("serverCreatedAt", "serverUpdatedAt") ||
+            remote["serverCreatedAt"] == null || remote["serverUpdatedAt"] == null) return null
+        for ((key, expected) in fields) {
+            val actual = if (expected is Long) legacySafeInteger(remote[key]) else remote[key]
+            if (actual != expected) return null
+        }
+        return emptyMap()
+    }
+
     // Null means conflict, empty means an exact replay, otherwise apply this partial update.
     internal fun legacyTransactionFields(session: OutboxSession, row: SyncMutationEntity,
         remote: Map<String, Any?>): Map<String, Any>? {

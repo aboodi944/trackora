@@ -129,13 +129,47 @@ internal class LegacyFirestoreSource(
             if (current() == null || proof.claims["sub"] != session.uid ||
                 proof.claims["email_verified"] != true || proof.signInProvider != GoogleAuthProvider.PROVIDER_ID) return false
             val store = FirebaseFirestore.getInstance(app, DATABASE)
+            val occupied = mutableMapOf<String, String>()
+            val hasCreates = db.assetDao().pendingByVersion(WorkspaceScope.Account(session.uid).id)
+                .any { it.operation == SyncMutationEntity.OP_CREATE }
+            if (hasCreates) {
+                val batch = serverBatch(app, LegacyReadRequest(PROJECT, DATABASE,
+                    "users/${session.uid}/assets", "ownerUid", session.uid, Source.SERVER))
+                if (current() == null || batch.ownerUid != session.uid || !batch.complete ||
+                    batch.hasPendingWrites || batch.fromCache) return false
+                for (doc in batch.documents) {
+                    val data = doc.fields
+                    if (data["id"] != doc.id || data["ownerUid"] != session.uid) return false
+                    if (data["deleted"] == true) continue
+                    if (data["deleted"] != false || "deletedAt" in data) return false
+                    val tag = data["tag"] as? String ?: return false
+                    if (tag.isBlank() || occupied.put(AssetValidator.normalizeTag(tag), doc.id) != null)
+                        return false
+                }
+            }
             lateinit var queue: AccountOutbox
             queue = AccountOutbox(db.assetDao(), ::current) send@{ owner, row ->
-                if (current() !== owner || row.operation != SyncMutationEntity.OP_UPDATE) return@send null
+                if (current() !== owner) return@send null
+                val create = row.operation == SyncMutationEntity.OP_CREATE
+                if (create && !hasCreates || !create && row.operation != SyncMutationEntity.OP_UPDATE) return@send null
                 val ref = store.collection("users").document(owner.uid).collection("assets").document(row.entityId)
                 val committed = store.runTransaction { tx ->
                     if (current() !== owner) return@runTransaction false
-                    val remote = tx.get(ref).data ?: return@runTransaction false
+                    val snapshot = tx.get(ref)
+                    if (current() !== owner) return@runTransaction false
+                    if (create) {
+                        val existing = if (snapshot.exists()) {
+                            snapshot.data ?: return@runTransaction false
+                        } else null
+                        val fields = queue.legacyCreateFields(owner, row, existing, occupied)
+                            ?: return@runTransaction false
+                        if (fields.isEmpty()) return@runTransaction true
+                        if (snapshot.exists() || current() !== owner) return@runTransaction false
+                        val stamp = com.google.firebase.firestore.FieldValue.serverTimestamp()
+                        tx.set(ref, fields + mapOf("serverCreatedAt" to stamp, "serverUpdatedAt" to stamp))
+                        return@runTransaction true
+                    }
+                    val remote = snapshot.data ?: return@runTransaction false
                     val fields = queue.legacyTransactionFields(owner, row, remote)
                         ?: return@runTransaction false
                     if (fields.isEmpty()) return@runTransaction true

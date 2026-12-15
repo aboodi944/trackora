@@ -337,16 +337,16 @@ fun HomeScreen(
                             )
                             Text(
                                 text = if (off) stringResource(R.string.offline_local_desc) else when (sync) {
-                                    AssetViewModel.TestSync.RUNNING -> if (ar) "جارٍ التحقق…" else "Checking existing assets…"
-                                    AssetViewModel.TestSync.CHECKED -> if (ar) "اكتمل فحص الأصول الموجودة" else "Existing assets checked"
+                                    AssetViewModel.TestSync.RUNNING -> if (ar) "جارٍ التحقق…" else "Syncing assets…"
+                                    AssetViewModel.TestSync.CHECKED -> if (ar) "اكتمل فحص الأصول الموجودة" else "Asset sync checked"
                                     else -> if (ar) "تعذرت المزامنة الكاملة. التغييرات محفوظة محليًا." else "Sync incomplete. Local changes are saved."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (testing && currentWorkspace is WorkspaceScope.Account) {
-                                Text(if (ar) "للاختبار فقط. يرسل تعديلات الأصول الموجودة ويستعيد الأصول الناقصة."
-                                    else "Test accounts only. Sends edits to existing assets and restores missing assets.")
+                                Text(if (ar) "لحسابات الاختبار فقط. تُرفع الأصول المتاحة الجديدة وتعديلات الأصول، وتُستعاد الأصول الناقصة. تبقى الأرشفة محلية."
+                                    else "Test accounts only. Uploads new available assets and edits, and restores missing assets. Archiving stays local.")
                                 OutlinedButton(onClick = {
                                     if (off) viewModel.startTestSync(currentWorkspace, state.generation)
                                     else viewModel.stopTestSync()

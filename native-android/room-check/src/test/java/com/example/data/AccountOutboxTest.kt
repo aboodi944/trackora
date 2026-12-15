@@ -339,4 +339,75 @@ class AccountOutboxTest {
         assertNull(queue.legacyUpdateFields(session, row, remote))
         assertEquals(row, pending().single())
     }
+
+    @Test fun newAvailableAssetRetriesOnceAfterLostReceipt() = runBlocking {
+        val asset = create()
+        val before = pending().single()
+        var server: Map<String, Any?>? = null
+        var writes = 0
+        lateinit var queue: AccountOutbox
+        queue = outbox { row ->
+            val tags = if (server == null) emptyMap() else mapOf(asset.normalizedTag to asset.id)
+            val fields = requireNotNull(queue.legacyCreateFields(session, row, server, tags))
+            if (fields.isEmpty()) ack(row) else {
+                writes++
+                server = fields + mapOf("serverCreatedAt" to 1L, "serverUpdatedAt" to 1L)
+                throw java.io.IOException("lost receipt")
+            }
+        }
+        assertEquals(FlushSummary(0, 1, true), queue.flush(session))
+        assertEquals(before, pending().single())
+        val saved = requireNotNull(server)
+        assertEquals(asset.id, saved["id"])
+        assertEquals(session.uid, saved["ownerUid"])
+        assertEquals("00091", saved["serialNumber"])
+        assertEquals("1970-01-01", saved["purchaseDate"])
+        assertEquals("available", saved["status"])
+        assertEquals("laptop", saved["category"])
+        assertEquals(36L, saved["lifespanMonths"])
+        assertEquals(before.mutationId, saved["updatedByDevice"])
+        assertEquals(FlushSummary(1, 0, false), queue.flush(session))
+        assertEquals(1, writes)
+        assertTrue(pending().isEmpty())
+    }
+
+    @Test fun createRejectsDuplicateTagStaleSessionOrDisappearingRecord() = runBlocking {
+        val asset = create()
+        val row = pending().single()
+        val queue = outbox { null }
+        assertNull(queue.legacyCreateFields(session, row, null, mapOf(asset.normalizedTag to "other")))
+        assertNull(queue.legacyCreateFields(session, row, null, mapOf("another" to asset.id)))
+        assertNull(queue.legacyCreateFields(session, row.copy(workspaceId = "guest"), null, emptyMap()))
+        assertNull(queue.legacyCreateFields(session, row.copy(targetVersion = 2), null, emptyMap()))
+        current = OutboxSession(session.uid)
+        assertNull(queue.legacyCreateFields(session, row, null, emptyMap()))
+        assertEquals(row, pending().single())
+    }
+
+    @Test fun createNeverReplacesDifferentOrDeletedDocument() = runBlocking {
+        create()
+        val row = pending().single()
+        val queue = outbox { null }
+        val first = requireNotNull(queue.legacyCreateFields(session, row, null, emptyMap()))
+        val saved = first + mapOf("serverCreatedAt" to 1L, "serverUpdatedAt" to 1L)
+        assertNull(queue.legacyCreateFields(session, row, first, emptyMap()))
+        for (change in listOf("id" to "other", "ownerUid" to "foreign", "updatedByDevice" to "other",
+            "deleted" to true, "deletedAt" to 1L, "location" to "Moved", "version" to 2L,
+            "custodyHistory" to listOf("existing"), "updatedAt" to 1.5, "notes" to "keep")) {
+            assertNull(queue.legacyCreateFields(session, row, saved + change, emptyMap()))
+        }
+        assertEquals(row, pending().single())
+    }
+
+    @Test fun createDefersCustodyAndRejectsUnsafeTimestamps() = runBlocking {
+        create()
+        val row = pending().single()
+        val queue = outbox { null }
+        val assigned = JSONObject(row.payloadJson).put("availability", "ASSIGNED").toString()
+        assertNull(queue.legacyCreateFields(session, row.copy(payloadJson = assigned), null, emptyMap()))
+        val unsafe = 9_007_199_254_740_992L
+        val json = JSONObject(row.payloadJson).put("updatedAt", unsafe).put("createdAt", unsafe)
+        assertNull(queue.legacyCreateFields(session, row.copy(createdAt = unsafe, payloadJson = json.toString()), null, emptyMap()))
+        assertEquals(row, pending().single())
+    }
 }
