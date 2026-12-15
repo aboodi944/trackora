@@ -62,7 +62,7 @@ jobs:
           ./node_modules/.bin/cap sync android
           cd android
           # Use the same Google-hosted Maven Central mirror as the offline Room checks.
-          sed -i 's|mavenCentral()|maven { url "https://maven-central.storage-download.googleapis.com/maven2" }; mavenCentral()|g' build.gradle
+          find . ../node_modules/@capacitor -type f -name '*.gradle' -exec sed -i 's|mavenCentral()|maven { url "https://maven-central.storage-download.googleapis.com/maven2" }; mavenCentral()|g' {} +
           bash gradlew --no-daemon --max-workers=2 :app:assembleDebug
       - name: Upgrade build 43 to native build 44 and check both saved records
         run: |
@@ -123,6 +123,7 @@ jobs:
           adb shell am force-stop "$pkg"
           adb shell run-as "$pkg" ls app_webview > /dev/null
           echo 'Replacing build 43 in place without uninstalling or clearing storage'
+          sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }; mavenCentral()|g' native-android/settings.gradle.kts
           gradle -p native-android -PtrackoraStandalone=true --no-configuration-cache --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
           sign_fixture native-android/app/build/outputs/apk/debug/app-debug.apk native44
           adb install -r -t "$RUNNER_TEMP/native44.apk"
