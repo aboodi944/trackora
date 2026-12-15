@@ -284,6 +284,83 @@ class LocalUpgradeTest {
         return LocalUpgrade(db, { generation }) { store[it] }.upgrade(generation)
     }
 
+    // A test-only, file-backed database. Each open gets a fresh migration generation.
+    private suspend fun withDisk(name: String, block: suspend (AppDatabase, LocalUpgradeGeneration) -> Unit) {
+        val disk = androidx.room.Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(AppDatabase.MIGRATION_1_2).allowMainThreadQueries().build()
+        try {
+            block(disk, LocalUpgradeGeneration())
+        } finally {
+            disk.close()
+        }
+    }
+
+    @Test fun upgradeReplayAfterReopenKeepsOfflineEditAndQueue() = runBlocking {
+        val name = "upgrade-test-" + java.util.UUID.randomUUID() + ".db"
+        val source = mapOf(localKey to validAssetJson)
+        var queue = emptyList<SyncMutationEntity>()
+        try {
+            withDisk(name) { disk, token ->
+                val action = LocalUpgrade(disk, { token }) { source[it] }
+                assertEquals(UpgradeResult.Success(1, 0), action.upgrade(token))
+            }
+            withDisk(name) { disk, token ->
+                val action = LocalUpgrade(disk, { token }) { source[it] }
+                assertEquals(UpgradeResult.Success(0, 1), action.upgrade(token))
+                val local = disk.assetDao()
+                assertTrue(local.pendingByVersion(destination).isEmpty())
+                val repo = AssetRepository(local, clock = { 1000001L })
+                assertTrue(repo.updateAsset(destination, "asset-1", 1L,
+                    AssetDraft("حاسوب-٠١", "Dell", "Latitude", "00091", "المكتب")) is AssetWriteResult.Success)
+                queue = local.pendingByVersion(destination)
+                assertEquals(1, queue.size)
+            }
+            withDisk(name) { disk, token ->
+                val action = LocalUpgrade(disk, { token }) { source[it] }
+                assertEquals(UpgradeResult.Failed.CONFLICT, action.upgrade(token))
+                val local = disk.assetDao()
+                val asset = requireNotNull(local.getAssetById(destination, "asset-1"))
+                assertEquals(2L, asset.version)
+                assertEquals("المكتب", asset.location)
+                assertEquals("00091", asset.serialNumber)
+                assertEquals(queue, local.pendingByVersion(destination))
+                assertEquals(1, local.workspaceAssetCount(destination))
+                assertEquals(0, local.workspaceAssetCount(WorkspaceScope.Account("other").id))
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun cancelledImportLeavesNoPartialRowsAfterReopen() = runBlocking {
+        val name = "upgrade-test-" + java.util.UUID.randomUUID() + ".db"
+        val raw = "[$one,$two]"
+        try {
+            withDisk(name) { disk, token ->
+                var reads = 0
+                val action = LocalUpgrade(disk, { token }) { key ->
+                    if (key != localKey) null else if (++reads > 2) throw CancellationException("interrupted") else raw
+                }
+                try {
+                    action.upgrade(token)
+                    throw AssertionError("Expected cancellation")
+                } catch (_: CancellationException) {
+                    assertEquals(3, reads)
+                }
+            }
+            withDisk(name) { disk, token ->
+                val local = disk.assetDao()
+                assertEquals(0, local.workspaceAssetCount(destination))
+                val action = LocalUpgrade(disk, { token }) { if (it == localKey) raw else null }
+                assertEquals(UpgradeResult.Success(2, 0), action.upgrade(token))
+                assertEquals(2, local.workspaceAssetCount(destination))
+                assertTrue(local.pendingByVersion(destination).isEmpty())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun multipleRecordsAndTombstoneNeverCreateOutboundWrites() = runBlocking {
         val deleted = two.replace("asset-2", "asset-3").replace("false", "true")
         val rich = one.dropLast(1) + """, "custodyHistory":[{"name":"sample"}],"purchaseCost":10.5}"""
