@@ -101,7 +101,16 @@ jobs:
           adb shell svc wifi disable
           adb shell svc data disable
           pkg=com.trackora.itassets.debug
-          adb install -t previous/android/app/build/outputs/apk/debug/app-debug.apk
+          # Different Gradle versions may choose different local debug keys.
+          # Use one disposable signer for both installs and the instrumentation APK.
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          keytool -genkeypair -alias fixture -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=Emulator only' -keystore "$RUNNER_TEMP/fixture.p12" -storepass android -keypass android
+          sign_fixture() {
+            "$signer" sign --ks "$RUNNER_TEMP/fixture.p12" --ks-pass pass:android --ks-key-alias fixture --out "$RUNNER_TEMP/$2.apk" "$1"
+            "$signer" verify "$RUNNER_TEMP/$2.apk"
+          }
+          sign_fixture previous/android/app/build/outputs/apk/debug/app-debug.apk previous43
+          adb install -t "$RUNNER_TEMP/previous43.apk"
           adb shell dumpsys package "$pkg" | grep 'versionCode=43 '
           adb shell am start -W -n "$pkg/com.trackora.itassets.MainActivity"
           for wait in {1..8}; do
@@ -115,8 +124,10 @@ jobs:
           adb shell run-as "$pkg" ls app_webview > /dev/null
           echo 'Replacing build 43 in place without uninstalling or clearing storage'
           gradle -p native-android -PtrackoraStandalone=true --no-configuration-cache --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
-          adb install -r -t native-android/app/build/outputs/apk/debug/app-debug.apk
+          sign_fixture native-android/app/build/outputs/apk/debug/app-debug.apk native44
+          adb install -r -t "$RUNNER_TEMP/native44.apk"
           adb shell dumpsys package "$pkg" | grep 'versionCode=44 '
-          adb install -t native-android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          sign_fixture native-android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk tests44
+          adb install -t "$RUNNER_TEMP/tests44.apk"
           timeout 120 adb shell am instrument -w -e isolated yes -e upgrade43 yes -e class "com.example.data.GuestStorageEmulatorTest#upgradeFromCapacitorPreservesRecords" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/upgrade-result.log"
           grep -Fq 'OK (1 test)' "$RUNNER_TEMP/upgrade-result.log"
