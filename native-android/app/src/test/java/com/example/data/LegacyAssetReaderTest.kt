@@ -428,6 +428,49 @@ class VerifiedReaderTest {
         empty()
     }
 
+    @Test fun onlyConfiguredNonDebugPlayInstallsCanStartReleaseRestore() {
+        val pkg = "com.trackora.itassets"
+        val debug = android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE
+        assertTrue(LegacyFirestoreSource.releaseEligible(pkg, 0, true))
+        assertTrue(!LegacyFirestoreSource.releaseEligible(pkg, 0, false))
+        assertTrue(!LegacyFirestoreSource.releaseEligible(pkg, debug, true))
+        assertTrue(!LegacyFirestoreSource.releaseEligible("$pkg.debug", 0, true))
+        assertTrue(!LegacyFirestoreSource.releaseEligible("com.example", 0, true))
+        // The default write-capable policy must still reject the release package.
+        assertTrue(!canReadLegacy(original, original, valid.project, pkg, uid, true, false, true))
+    }
+
+    @Test fun releaseRestoreOnlyImportsVerifiedOwnerAndNeverUploads() = runBlocking {
+        identity = valid.copy(pkg = "com.trackora.itassets", releaseRestore = true)
+        val active = reader()
+        assertEquals(RestoreResult.Success(1, 0), active.fetchAndRestore(original))
+        assertEquals(RestoreResult.Success(0, 1), active.fetchAndRestore(original))
+        assertEquals(2, reads)
+        assertEquals(2, refreshes)
+        assertEquals("T-57", dao.getAssetById(scope, "id1")?.assetTag)
+        assertEquals(null, dao.getAssetById(WorkspaceScope.DEFAULT.id, "id1"))
+        assertTrue(dao.pendingByVersion(scope).isEmpty())
+    }
+
+    @Test fun releaseRestoreRejectsWrongIdentityAndStaleProof() = runBlocking {
+        val play = valid.copy(pkg = "com.trackora.itassets", releaseRestore = true)
+        for (bad in listOf(play.copy(pkg = valid.pkg), play.copy(pkg = "com.example"),
+            play.copy(uid = "another"), play.copy(anonymous = true), play.copy(verified = false),
+            play.copy(google = false), play.copy(project = "other"))) {
+            identity = bad
+            assertEquals(RestoreResult.Failed.SESSION, reader().fetchAndRestore(original))
+        }
+        assertEquals(0, refreshes)
+        identity = play
+        assertEquals(RestoreResult.Failed.SESSION,
+            reader(token = { evidence.copy(provider = "password") }).fetchAndRestore(original))
+        assertEquals(0, reads)
+        assertEquals(RestoreResult.Failed.SESSION,
+            reader(server = { session = OutboxSession(uid); batch }).fetchAndRestore(original))
+        assertEquals(1, reads)
+        empty()
+    }
+
     @Test fun verifiedRecoveryIsIdempotentAndNeverEnqueuesUploads() = runBlocking {
         val active = reader()
         assertEquals(RestoreResult.Success(1, 0), active.fetchAndRestore(original))

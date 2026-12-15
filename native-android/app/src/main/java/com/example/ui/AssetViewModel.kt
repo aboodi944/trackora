@@ -125,6 +125,37 @@ class AssetViewModel(
         }
     }
 
+    // Kept for one authenticated workspace generation. No cloud writes on the Play path.
+    @Volatile private var restoreSession: com.example.data.OutboxSession? = null
+    private var restoring = false
+
+    suspend fun restoreAccountAssets(expected: WorkspaceScope.Account, generation: Long): com.example.data.RestoreResult {
+        val noSession = com.example.data.RestoreResult.Failed.SESSION
+        val db = database ?: return noSession
+        if (restoring || activeTicket != null || authGateway !is RealAuthGateway) return noSession
+        val session = restoreSession?.takeIf { it.uid == expected.uid }
+            ?: com.example.data.OutboxSession(expected.uid)
+        fun matches(): Boolean {
+            val state = inventoryState.value
+            return state.scope == expected && state.generation == generation &&
+                (authState.value as? AuthState.SignedIn)?.uid == expected.uid
+        }
+        if (!matches()) return noSession
+        restoreSession = session
+        restoring = true
+        return try {
+            com.example.data.LegacyFirestoreSource.restoreAccount(db, session) {
+                session.takeIf { restoreSession === session && matches() }
+            }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            com.example.data.RestoreResult.Failed.STORAGE
+        } finally {
+            restoring = false
+        }
+    }
+
     private val accountSessionGate = AccountSessionGate()
     private val _authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
@@ -238,6 +269,7 @@ class AssetViewModel(
 
     override fun onCleared() {
         guestImport = null
+        restoreSession = null
         super.onCleared()
         try {
             removeListener()
@@ -286,6 +318,7 @@ class AssetViewModel(
     }
 
     private fun launchInventoryCollector(scope: WorkspaceScope, generation: Long) {
+        restoreSession = null
         stopTestSync()
         inventoryCollectorJob?.cancel()
         inventoryCollectorJob = viewModelScope.launch {
@@ -420,6 +453,7 @@ class AssetViewModel(
             onResult(false, "Sign-in already in progress")
             return
         }
+        restoreSession = null
         stopTestSync()
         activeTicket = ticket
         _authState.value = AuthState.SigningIn

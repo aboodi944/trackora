@@ -40,7 +40,8 @@ internal class LegacyFirestoreSource(
     }
 
     internal data class Identity(val project: String?, val pkg: String, val uid: String?,
-        val verified: Boolean, val anonymous: Boolean, val google: Boolean)
+        val verified: Boolean, val anonymous: Boolean, val google: Boolean,
+        val releaseRestore: Boolean = false)
     internal data class Evidence(val subject: String?, val provider: String?, val verified: Boolean)
 
     companion object {
@@ -48,19 +49,43 @@ internal class LegacyFirestoreSource(
         private val DATABASE = com.example.BuildConfig.LEGACY_DATABASE
         private val ID = Regex("[A-Za-z0-9_-]{1,128}")
 
-        fun reader(db: AppDatabase, session: () -> OutboxSession?): LegacyAssetReader {
+        // Uploads keep using the original debug-only reader. The Play entry point can only fetch.
+        fun reader(db: AppDatabase, session: () -> OutboxSession?): LegacyAssetReader =
+            createReader(db, session, releaseRestore = false)
+
+        internal fun releaseEligible(pkg: String, flags: Int, configured: Boolean): Boolean =
+            configured && pkg == "com.trackora.itassets" &&
+                flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0
+
+        suspend fun restoreAccount(db: AppDatabase, expected: OutboxSession,
+            session: () -> OutboxSession?): RestoreResult {
+            if (session() !== expected) return RestoreResult.Failed.SESSION
+            return createReader(db, session, releaseRestore = true).fetchAndRestore(expected)
+        }
+
+        private fun createReader(db: AppDatabase, session: () -> OutboxSession?,
+            releaseRestore: Boolean): LegacyAssetReader {
             require(com.example.BuildConfig.LEGACY_CONFIGURED) { "Legacy backend is unconfigured" }
             val app = FirebaseApp.getInstance()
-            require(app.options.projectId == PROJECT && app.applicationContext.packageName == "com.trackora.itassets.debug")
+            val context = app.applicationContext
+            require(app.options.projectId == PROJECT)
+            if (releaseRestore) {
+                require(releaseEligible(context.packageName, context.applicationInfo.flags,
+                    com.example.BuildConfig.LEGACY_CONFIGURED))
+            } else {
+                require(context.packageName == "com.trackora.itassets.debug")
+            }
             val auth = FirebaseAuth.getInstance(app)
+            val originalUser = auth.currentUser
             return guardedReader(db, session, identity = {
-                val user = auth.currentUser
-                Identity(app.options.projectId, app.applicationContext.packageName, user?.uid,
+                val user = auth.currentUser?.takeIf { it === originalUser }
+                Identity(app.options.projectId, context.packageName, user?.uid,
                     user?.isEmailVerified == true, user?.isAnonymous != false,
-                    user?.providerData?.any { it.providerId == GoogleAuthProvider.PROVIDER_ID } == true)
+                    user?.providerData?.any { it.providerId == GoogleAuthProvider.PROVIDER_ID } == true,
+                    releaseRestore)
             }, refresh = { expected ->
                 val user = auth.currentUser
-                if (user == null || user.uid != expected.uid) null else
+                if (user == null || user !== originalUser || user.uid != expected.uid) null else
                     suspendCancellableCoroutine<Evidence?> { cont ->
                         user.getIdToken(true).addOnCompleteListener { task ->
                             if (cont.isActive) when {
@@ -85,7 +110,7 @@ internal class LegacyFirestoreSource(
                 session()?.takeIf { current ->
                     val who = identity()
                     canReadLegacy(current, session(), who.project, who.pkg, who.uid,
-                        who.verified, who.anonymous, who.google)
+                        who.verified, who.anonymous, who.google, who.releaseRestore)
                 }
             }
             val source = LegacyFirestoreSource({ identity().project }, { identity().uid }, verified, fetch)

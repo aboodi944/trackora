@@ -142,8 +142,10 @@ class LegacyAssetReader(
 }
 
 internal fun canReadLegacy(session: OutboxSession, current: OutboxSession?, project: String?,
-    packageName: String, uid: String?, verified: Boolean, anonymous: Boolean, google: Boolean): Boolean =
+    packageName: String, uid: String?, verified: Boolean, anonymous: Boolean, google: Boolean,
+    releaseRestore: Boolean = false): Boolean =
     session === current && session.uid == uid && session.uid != "local" &&
         session.uid.matches(Regex("[A-Za-z0-9_-]{1,128}")) && project == com.example.BuildConfig.LEGACY_PROJECT &&
-        packageName == "com.trackora.itassets.debug" && verified && !anonymous && google
+        verified && !anonymous && google &&
+        packageName == (if (releaseRestore) "com.trackora.itassets" else "com.trackora.itassets.debug")
 
