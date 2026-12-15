@@ -75,4 +75,32 @@ class GuestStorageEmulatorTest {
         assertEquals(before + 1, dao.workspaceAssetCount(guest))
         assertEquals(queue, dao.pendingByVersion(guest))
     }
+
+    // The runner installed native build 44 directly over the build 43 debug app.
+    // Do not seed WebView here. All guest data must survive the package update.
+    @Test fun upgradeFromCapacitorPreservesRecords() = runBlocking {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue(args.getString("isolated") == "yes" && args.getString("upgrade43") == "yes")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assertTrue(BuildConfig.DEBUG)
+        assertFalse(BuildConfig.LEGACY_CONFIGURED)
+        assertEquals("com.trackora.itassets.debug", context.packageName)
+        assertEquals(44, BuildConfig.VERSION_CODE)
+        val db = AppDatabase.getDatabase(context)
+        val dao = db.assetDao()
+        val guest = WorkspaceScope.DEFAULT.id
+        assertEquals(0, dao.workspaceAssetCount(guest))
+        val token = LocalUpgradeGeneration()
+        assertEquals(UpgradeResult.Success(2, 0), Build43GuestBridge.run(context, db, token) { token })
+        assertEquals(UpgradeResult.Success(0, 2), Build43GuestBridge.run(context, db, token) { token })
+        val first = requireNotNull(dao.getAssetById(guest, "previous43"))
+        val second = requireNotNull(dao.getAssetById(guest, "previous43b"))
+        assertEquals("TR-043", first.assetTag)
+        assertEquals("000043", first.serialNumber)
+        assertEquals("جهاز-٤٣", second.assetTag)
+        assertEquals("مختبر", second.location)
+        assertEquals(2, dao.workspaceAssetCount(guest))
+        assertTrue(dao.pendingByVersion(guest).isEmpty())
+        assertEquals(0, dao.workspaceAssetCount(WorkspaceScope.Account("another").id))
+    }
 }

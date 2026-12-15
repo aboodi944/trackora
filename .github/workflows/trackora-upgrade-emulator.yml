@@ -1,0 +1,109 @@
+name: Trackora upgrade emulator
+on:
+  push:
+    branches: [native-2.0]
+    paths:
+      - '.github/workflows/trackora-upgrade-emulator.yml'
+      - 'native-android/upgrade-check/**'
+      - 'native-android/app/src/androidTest/java/com/example/data/GuestStorageEmulatorTest.kt'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: trackora-upgrade-emulator-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    if: github.ref == 'refs/heads/native-2.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: f66669eaf44b51d2f828474c59ea8d62c7220075
+          path: previous
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+          cache-disabled: true
+      - name: Install Android tools and API 35 image
+        run: |
+          set -euo pipefail
+          test ! -e native-android/app/src/debug/google-services.json
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36.1' 'build-tools;36.0.0' 'emulator' 'system-images;android-35;google_apis;x86_64' >/dev/null
+      - name: Rebuild pinned 1.10.7 for the isolated test package
+        working-directory: previous
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          grep -Eq 'versionCode +43
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          # Only the runner on this disposable VM needs access to its virtual CPU.
+          if [ ! -w /dev/kvm ]; then
+            if command -v setfacl >/dev/null; then
+              sudo -n setfacl -m "u:$(id -un):rw" /dev/kvm
+            else
+              sudo -n chown "$(id -un)" /dev/kvm
+            fi
+          fi
+          test -w /dev/kvm
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name trackora -k 'system-images;android-35;google_apis;x86_64' --device pixel_6 --path "$ANDROID_AVD_HOME/trackora.avd" <<<no
+          test -f "$ANDROID_AVD_HOME/trackora.avd/config.ini"
+          if [ ! -f "$ANDROID_AVD_HOME/trackora.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/trackora.avd" > "$ANDROID_AVD_HOME/trackora.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx trackora
+          "$ANDROID_HOME/emulator/emulator" -avd trackora -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          adb start-server
+          for attempt in {1..100}; do
+            if ! kill -0 "$pid" 2>/dev/null; then tail -35 "$RUNNER_TEMP/emulator.log"; exit 1; fi
+            if timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell getprop sys.boot_completed | grep -q 1 || { tail -35 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb shell getprop ro.build.version.sdk
+          adb shell input keyevent 82
+          adb shell svc wifi disable
+          adb shell svc data disable
+          pkg=com.trackora.itassets.debug
+          adb install -t previous/android/app/build/outputs/apk/debug/app-debug.apk
+          adb shell dumpsys package "$pkg" | grep 'versionCode=43 '
+          adb shell am start -W -n "$pkg/com.trackora.itassets.MainActivity"
+          for wait in {1..8}; do
+            sleep 2
+            if timeout 12 adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep 'TRACKORA43READY' > /dev/null; then
+              echo 'Build 43 confirmed the test inventory'
+              break
+            fi
+          done
+          adb shell am force-stop "$pkg"
+          adb shell run-as "$pkg" ls app_webview > /dev/null
+          echo 'Replacing build 43 in place without uninstalling or clearing storage'
+          gradle -p native-android -PtrackoraStandalone=true --no-configuration-cache --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+          adb install -r -t native-android/app/build/outputs/apk/debug/app-debug.apk
+          adb shell dumpsys package "$pkg" | grep 'versionCode=44 '
+          adb install -t native-android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          timeout 120 adb shell am instrument -w -e isolated yes -e upgrade43 yes -e class "com.example.data.GuestStorageEmulatorTest#upgradeFromCapacitorPreservesRecords" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/upgrade-result.log"
+          grep -Fq 'OK (1 test)' "$RUNNER_TEMP/upgrade-result.log"
