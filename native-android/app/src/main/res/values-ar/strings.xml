@@ -1,0 +1,142 @@
+<resources>
+    <string name="app_name">تراكورا ٢.٠</string>
+    <string name="app_tagline">سجل الأصول التقنية للعمل دون اتصال</string>
+    <string name="brand_logo_cd">شعار تراكورا بحرف T والباركود</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_assets">الأصول</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="cd_navigate_back">رجوع</string>
+    <string name="cd_switch_workspace">تبديل مساحة العمل</string>
+    <string name="cd_toggle_filters">إظهار أو إخفاء التصفية</string>
+    <string name="cd_clear_search">مسح البحث</string>
+
+    <!-- Workspaces -->
+    <string name="workspace">مساحة العمل</string>
+    <string name="workspace_default_name">مساحة العمل الرئيسية</string>
+    <string name="workspace_default_desc">جرد أصول تقنية المعلومات المحلي</string>
+    <string name="workspace_guest_name">مساحة الضيف</string>
+    <string name="workspace_guest_desc">مساحة محلية معزولة للتجربة</string>
+    <string name="workspace_guest_notice">مساحة الضيف معزولة على الجهاز ومنفصلة تماماً عن مساحة العمل الرئيسية.</string>
+    <string name="switch_workspace">تبديل مساحة العمل</string>
+
+    <!-- Home -->
+    <string name="home_empty_title">مساحة العمل جاهزة</string>
+    <string name="home_empty_body">لا توجد أصول تقنية مسجلة في مساحة العمل هذه بعد. أضف أول جهاز لبدء التتبع محلياً.</string>
+    <string name="home_overview_title">ملخص مساحة العمل</string>
+    <string name="stat_active">نشط</string>
+    <string name="stat_available">متاح</string>
+    <string name="stat_assigned">مخصص</string>
+    <string name="stat_maintenance">صيانة</string>
+    <string name="stat_archived">مؤرشف</string>
+    <string name="offline_local_title">تخزين محلي دون اتصال</string>
+    <string name="offline_local_desc">يتم الحفظ في قاعدة بيانات Room المحلية. المزامنة السحابية غير متصلة في هذه المرحلة.</string>
+    <string name="pending_mutations_count">التعديلات المحلية المعلقة: %1$d</string>
+
+    <!-- Asset List -->
+    <string name="search_hint">ابحث برمز الأصل، الطراز، التسلسلي، الموقع…</string>
+    <string name="empty_assets">لا توجد أصول نشطة في مساحة العمل هذه.</string>
+    <string name="empty_archived_assets">لا توجد أصول مؤرشفة في مساحة العمل هذه.</string>
+    <string name="empty_search_assets">لا توجد أصول تطابق البحث أو التصفية الحالية.</string>
+    <string name="filter_active">النشطة</string>
+    <string name="filter_archived">المؤرشفة</string>
+    <string name="filter_all">الكل</string>
+    <string name="filter_category_label">الفئة</string>
+    <string name="filter_availability_label">الحالة</string>
+    <string name="add_asset">إضافة أصل</string>
+    <string name="edit_asset">تعديل الأصل</string>
+    <string name="asset_details">تفاصيل الأصل</string>
+    <string name="serial_prefix">ت.س</string>
+    <string name="archived_badge">مؤرشف</string>
+    <string name="version_badge">إصدار %1$d</string>
+
+    <!-- Form Fields -->
+    <string name="asset_tag">رمز الأصل</string>
+    <string name="asset_tag_required">رمز الأصل *</string>
+    <string name="asset_tag_supporting">فريد داخل مساحة العمل (غير حساس لحالة الأحرف)</string>
+    <string name="manufacturer">الشركة المصنعة</string>
+    <string name="manufacturer_required">الشركة المصنعة *</string>
+    <string name="model">الطراز</string>
+    <string name="model_required">الطراز *</string>
+    <string name="serial_number">الرقم التسلسلي</string>
+    <string name="serial_number_supporting">اختياري • يحفظ الأصفار البادئة كما هي</string>
+    <string name="location">الموقع</string>
+    <string name="location_supporting">اختياري • المكتب أو الرف أو الغرفة</string>
+    <string name="category">الفئة</string>
+    <string name="availability">الحالة</string>
+    <string name="save">حفظ الأصل</string>
+    <string name="save_changes">حفظ التعديلات</string>
+    <string name="cancel">إلغاء</string>
+    <string name="not_specified">غير محدد</string>
+
+    <!-- Categories -->
+    <string name="cat_laptop">حاسوب محمول / مكتبي</string>
+    <string name="cat_monitor">شاشة عرض</string>
+    <string name="cat_mobile">جهاز محمول</string>
+    <string name="cat_network">معدات شبكات</string>
+    <string name="cat_peripheral">ملحق طرفي</string>
+    <string name="cat_other">أجهزة أخرى</string>
+
+    <!-- Availability -->
+    <string name="status_available">متاح</string>
+    <string name="status_assigned">مخصص</string>
+    <string name="status_maintenance">قيد الصيانة</string>
+    <string name="status_retired">متقاعد</string>
+
+    <!-- Details & Tombstone Archive -->
+    <string name="detail_record_metadata">بيانات السجل</string>
+    <string name="detail_uuid">المعرف الثابت UUID</string>
+    <string name="detail_version">إصدار السجل</string>
+    <string name="detail_status_state">حالة السجل</string>
+    <string name="state_active">نشط</string>
+    <string name="state_archived_tombstone">مؤرشف (سجل تومبستون)</string>
+    <string name="archive">أرشفة الأصل</string>
+    <string name="unarchive">استعادة الأصل</string>
+    <string name="confirm_archive_title">أرشفة هذا الأصل؟</string>
+    <string name="confirm_archive_message">سيتم تعليم الأصل %1$s كمؤرشف عبر سجل تومبستون وإخفاؤه من القائمة النشطة مع إمكانية استعادته في أي وقت.</string>
+    <string name="confirm_restore_title">استعادة هذا الأصل؟</string>
+    <string name="confirm_restore_message">سيعود الأصل %1$s إلى قائمة الأصول النشطة في مساحة العمل.</string>
+    <string name="confirm_archive_action">أرشفة</string>
+    <string name="confirm_restore_action">استعادة</string>
+
+    <!-- Unsaved Changes & Conflicts -->
+    <string name="unsaved_changes_title">تجاهل التغييرات غير المحفوظة؟</string>
+    <string name="unsaved_changes_message">لديك تعديلات غير محفوظة على هذا الأصل. الخروج الآن سيؤدي إلى تجاهلها.</string>
+    <string name="discard">تجاهل</string>
+    <string name="keep_editing">متابعة التعديل</string>
+    <string name="error_tag_required">رمز الأصل مطلوب.</string>
+    <string name="error_tag_unique">يوجد أصل آخر بنفس الرمز في مساحة العمل الحالية.</string>
+    <string name="error_manufacturer_required">الشركة المصنعة مطلوبة.</string>
+    <string name="error_model_required">الطراز مطلوب.</string>
+    <string name="error_stale_version">تم تعديل هذا الأصل من مكان آخر (الإصدار الحالي %1$d). أعد تحميل أحدث نسخة قبل الحفظ.</string>
+    <string name="error_asset_not_found">تعذر العثور على سجل الأصل في مساحة العمل هذه.</string>
+    <string name="reload_latest">إعادة تحميل الأحدث</string>
+
+    <!-- Settings / Architecture -->
+    <string name="settings_title">البيئة والتخزين</string>
+    <string name="settings_identity_section">هوية التطبيق والبناء</string>
+    <string name="settings_current_id">معرف تطبيق الاستوديو الحالي</string>
+    <string name="settings_prod_id">معرف الإنتاج المخطط</string>
+    <string name="settings_debug_id">معرف التطوير المعزول</string>
+    <string name="settings_storage_section">التخزين المحلي</string>
+    <string name="settings_storage_engine">محرك قاعدة البيانات</string>
+    <string name="settings_storage_engine_value">Room SQLite v2 (ترحيلات صريحة)</string>
+    <string name="settings_cloud_status">المزامنة السحابية وتسجيل الدخول</string>
+    <string name="settings_cloud_status_value">غير متصل (شريحة محلية فقط)</string>
+    <string name="settings_pending_queue">التعديلات المعلقة في مساحة العمل</string>
+    <string name="settings_workspaces_section">مساحات العمل</string>
+
+    <!-- Auth & Account Workspaces -->
+    <string name="sign_in_google">تسجيل الدخول بواسطة جوجل</string>
+    <string name="signing_in">جاري تسجيل الدخول…</string>
+    <string name="sign_out">تسجيل الخروج</string>
+    <string name="account_workspace_name">مساحة حساب جوجل</string>
+    <string name="account_workspace_desc">محمية عبر حساب جوجل موثق</string>
+    <string name="auth_status_signed_in">مسجل الدخول باسم %1$s</string>
+    <string name="auth_status_signed_out">غير مسجل الدخول (تسجيل الدخول الاختصاري متاح)</string>
+    <string name="auth_unavailable">تسجيل الدخول بواسطة جوجل بحاجة إلى إعداد. المخزون المحلي دون اتصال متاح.</string>
+    <string name="auth_section">حساب جوجل والمصادقة</string>
+    <string name="auth_retry_prompt">فشل تسجيل الدخول. يرجى المحاولة مرة أخرى.</string>
+    <string name="auth_retry_action">إعادة المحاولة</string>
+</resources>

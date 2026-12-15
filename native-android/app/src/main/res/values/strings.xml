@@ -1,0 +1,142 @@
+<resources>
+    <string name="app_name">Trackora 2.0</string>
+    <string name="app_tagline">Offline-first IT Asset Registry</string>
+    <string name="brand_logo_cd">Trackora barcode T logo</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_assets">Assets</string>
+    <string name="nav_settings">Settings</string>
+    <string name="cd_navigate_back">Navigate back</string>
+    <string name="cd_switch_workspace">Switch workspace</string>
+    <string name="cd_toggle_filters">Toggle filters</string>
+    <string name="cd_clear_search">Clear search</string>
+
+    <!-- Workspaces -->
+    <string name="workspace">Workspace</string>
+    <string name="workspace_default_name">Primary Workspace</string>
+    <string name="workspace_default_desc">Local organization IT inventory</string>
+    <string name="workspace_guest_name">Guest Workspace</string>
+    <string name="workspace_guest_desc">Isolated local scratchpad workspace</string>
+    <string name="workspace_guest_notice">Guest workspace is isolated on-device and kept separate from your primary workspace.</string>
+    <string name="switch_workspace">Switch Workspace</string>
+
+    <!-- Home -->
+    <string name="home_empty_title">Workspace is ready</string>
+    <string name="home_empty_body">No IT assets recorded in this workspace yet. Add your first hardware item to start tracking locally.</string>
+    <string name="home_overview_title">Workspace Inventory</string>
+    <string name="stat_active">Active</string>
+    <string name="stat_available">Available</string>
+    <string name="stat_assigned">Assigned</string>
+    <string name="stat_maintenance">Maintenance</string>
+    <string name="stat_archived">Archived</string>
+    <string name="offline_local_title">Local Offline Storage</string>
+    <string name="offline_local_desc">Saved to on-device Room database. Cloud sync is not connected in this slice.</string>
+    <string name="pending_mutations_count">Pending local mutations: %1$d</string>
+
+    <!-- Asset List -->
+    <string name="search_hint">Search tag, model, serial, location…</string>
+    <string name="empty_assets">No active assets in this workspace.</string>
+    <string name="empty_archived_assets">No archived assets in this workspace.</string>
+    <string name="empty_search_assets">No assets match your current search or filters.</string>
+    <string name="filter_active">Active</string>
+    <string name="filter_archived">Archived</string>
+    <string name="filter_all">All</string>
+    <string name="filter_category_label">Category</string>
+    <string name="filter_availability_label">Availability</string>
+    <string name="add_asset">Add Asset</string>
+    <string name="edit_asset">Edit Asset</string>
+    <string name="asset_details">Asset Details</string>
+    <string name="serial_prefix">S/N</string>
+    <string name="archived_badge">Archived</string>
+    <string name="version_badge">v%1$d</string>
+
+    <!-- Form Fields -->
+    <string name="asset_tag">Asset Tag</string>
+    <string name="asset_tag_required">Asset Tag *</string>
+    <string name="asset_tag_supporting">Unique per workspace (case-insensitive)</string>
+    <string name="manufacturer">Manufacturer</string>
+    <string name="manufacturer_required">Manufacturer *</string>
+    <string name="model">Model</string>
+    <string name="model_required">Model *</string>
+    <string name="serial_number">Serial Number</string>
+    <string name="serial_number_supporting">Optional • Leading zeros preserved exactly</string>
+    <string name="location">Location</string>
+    <string name="location_supporting">Optional • Office, rack, or room</string>
+    <string name="category">Category</string>
+    <string name="availability">Availability</string>
+    <string name="save">Save Asset</string>
+    <string name="save_changes">Save Changes</string>
+    <string name="cancel">Cancel</string>
+    <string name="not_specified">Not specified</string>
+
+    <!-- Categories -->
+    <string name="cat_laptop">Laptop / Workstation</string>
+    <string name="cat_monitor">Monitor / Display</string>
+    <string name="cat_mobile">Mobile Device</string>
+    <string name="cat_network">Network Gear</string>
+    <string name="cat_peripheral">Peripheral</string>
+    <string name="cat_other">Other Hardware</string>
+
+    <!-- Availability -->
+    <string name="status_available">Available</string>
+    <string name="status_assigned">Assigned</string>
+    <string name="status_maintenance">In Maintenance</string>
+    <string name="status_retired">Retired</string>
+
+    <!-- Details & Tombstone Archive -->
+    <string name="detail_record_metadata">Record Metadata</string>
+    <string name="detail_uuid">Stable UUID</string>
+    <string name="detail_version">Record Version</string>
+    <string name="detail_status_state">Record State</string>
+    <string name="state_active">Active</string>
+    <string name="state_archived_tombstone">Archived (Tombstone)</string>
+    <string name="archive">Archive Asset</string>
+    <string name="unarchive">Restore Asset</string>
+    <string name="confirm_archive_title">Archive this asset?</string>
+    <string name="confirm_archive_message">Asset %1$s will be marked archived via a tombstone record and hidden from the active list. You can restore it anytime.</string>
+    <string name="confirm_restore_title">Restore this asset?</string>
+    <string name="confirm_restore_message">Asset %1$s will return to your active workspace inventory.</string>
+    <string name="confirm_archive_action">Archive</string>
+    <string name="confirm_restore_action">Restore</string>
+
+    <!-- Unsaved Changes & Conflicts -->
+    <string name="unsaved_changes_title">Discard unsaved changes?</string>
+    <string name="unsaved_changes_message">You have unsaved edits on this asset. Leaving now will discard them.</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep Editing</string>
+    <string name="error_tag_required">Asset tag is required.</string>
+    <string name="error_tag_unique">An asset with this tag already exists in the current workspace.</string>
+    <string name="error_manufacturer_required">Manufacturer is required.</string>
+    <string name="error_model_required">Model is required.</string>
+    <string name="error_stale_version">This asset was updated elsewhere (now v%1$d). Reload latest data before saving.</string>
+    <string name="error_asset_not_found">Asset record could not be found in this workspace.</string>
+    <string name="reload_latest">Reload Latest</string>
+
+    <!-- Settings / Architecture -->
+    <string name="settings_title">Environment &amp; Storage</string>
+    <string name="settings_identity_section">Build &amp; App Identity</string>
+    <string name="settings_current_id">Active Studio App ID</string>
+    <string name="settings_prod_id">Planned Production ID</string>
+    <string name="settings_debug_id">Isolated Debug ID (Standalone)</string>
+    <string name="settings_storage_section">Offline Persistence</string>
+    <string name="settings_storage_engine">Database Engine</string>
+    <string name="settings_storage_engine_value">Room SQLite v2 (Explicit Migrations)</string>
+    <string name="settings_cloud_status">Cloud Sync &amp; Auth</string>
+    <string name="settings_cloud_status_value">Not connected (Offline vertical slice)</string>
+    <string name="settings_pending_queue">Queued Workspace Mutations</string>
+    <string name="settings_workspaces_section">Workspaces</string>
+
+    <!-- Auth & Account Workspaces -->
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="account_workspace_name">Google Account Workspace</string>
+    <string name="account_workspace_desc">Secured via verified Google account</string>
+    <string name="auth_status_signed_in">Signed in as %1$s</string>
+    <string name="auth_status_signed_out">Not signed in (Optional local sign-in available)</string>
+    <string name="auth_unavailable">Google Sign-In needs setup. Offline inventory is available.</string>
+    <string name="auth_section">Google Account &amp; Auth</string>
+    <string name="auth_retry_prompt">Sign-in failed. Please try again.</string>
+    <string name="auth_retry_action">Retry</string>
+</resources>

@@ -2,6 +2,9 @@
 
 [Native Studio source](https://aistudio.google.com/apps/b29f1230-04ba-4d8c-a455-1aae8d79f977) is separate from the web application. This branch started at f66669eaf44b51d2f828474c59ea8d62c7220075. The initial native Kotlin source is still in Studio. Do not replace the root application with an export. Import reviewed Android sources under native-android/ and exclude secrets, local configuration and build products.
 
+## Checkpoint, December 15
+The Kotlin inspector is read-only. Run the SDK 35 tests under room-check and the Node reference tests together. The full application is still built in Studio. This branch contains selected source checkpoints, including the Settings screen, both string tables and the authentication retry test. The room-check job does not compile the Compose UI. The standalone Studio debug build uses com.trackora.itassets.debug with -PtrackoraStandalone=true. The Studio preview uses com.example. Do not register the preview package as a production app. Firebase credentials, signing material and real user data stay outside the repository.
+
 ## Checkpoint, December 14
 Studio reported assembleDebug success. Remote device preview stalled connecting. Recheck the latest source and run Android tests before relying on the build. The Studio editor contains manual changes to AppDatabase, AssetDao, AssetRepository, AssetViewModel and AssetDetailScreen. Preserve transaction-scoped queued JSON writes, guest-only scope until authentication, stale version rejection and non-destructive migrations. Check the APK application ID, Room schema, default template package, branding, resource strings and installed screen before distribution.
 
