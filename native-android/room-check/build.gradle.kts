@@ -15,7 +15,13 @@ android {
     sourceSets.getByName("main").java.srcDir("../app/src/main/java/com/example/data")
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {
-        it.testLogging { events("passed", "failed", "skipped") }
+        // Use the same Maven Central mirror as the Android Studio project.
+        it.systemProperty("robolectric.dependency.repo.url",
+            "https://maven-central.storage-download.googleapis.com/maven2")
+        it.testLogging {
+            events("passed", "failed", "skipped")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
     }
 }
 
