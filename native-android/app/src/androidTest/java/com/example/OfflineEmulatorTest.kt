@@ -122,8 +122,41 @@ class OfflineEmulatorTest {
         node("edit_asset_button").performClick()
         waitForTag("input_serial")
         val serial = node("input_serial")
-        serial.performScrollTo().performClick()
-        serial.performSemanticsAction(SemanticsActions.SetSelection) { it(0, 6, false) }
+        serial.performScrollTo()
+        val pixelsPerDp = ui.activity.resources.displayMetrics.density
+        // Press inside the serial, above the supporting text. Do not synthesize selection.
+        serial.performTouchInput {
+            longClick(androidx.compose.ui.geometry.Offset(34f * pixelsPerDp, 32f * pixelsPerDp))
+        }
+        ui.waitUntil(8000) {
+            val range = serial.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+            range.min == 0 && range.max == 6
+        }
+        ui.waitForIdle()
+        // Check the composited window, not just the underlying Compose semantics.
+        // Exclude the navigation bar, keyboard and status bar. Never persist the image.
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val capture = requireNotNull(automation.takeScreenshot())
+        val screen = try {
+            requireNotNull(capture.copy(Bitmap.Config.ARGB_8888, false))
+        } finally {
+            capture.recycle()
+        }
+        try {
+            var visible = 0
+            var samples = 0
+            for (y in screen.height / 8 until screen.height / 2 step 8) {
+                for (x in screen.width / 10 until screen.width * 9 / 10 step 8) {
+                    val pixel = screen.getPixel(x, y)
+                    if (maxOf(android.graphics.Color.red(pixel), android.graphics.Color.green(pixel),
+                            android.graphics.Color.blue(pixel)) > 15) visible++
+                    samples++
+                }
+            }
+            assertTrue("Black screen during serial selection", visible * 2 > samples)
+        } finally {
+            screen.recycle()
+        }
         serial.performSemanticsAction(SemanticsActions.CopyText) { it() }
         val location = node("input_location")
         location.performScrollTo().performClick()
