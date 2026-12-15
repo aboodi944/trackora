@@ -153,4 +153,98 @@ class AccountOutboxTest {
         assertEquals(FlushSummary(1, 2, false), summary)
         assertTrue(pending().all { it.entityId == asset.id })
     }
+
+    @Test fun validLeadingZeroSerialAndEmptyOptionalFields() = runBlocking {
+        repo.createAsset(workspace, AssetDraft("TAG-01", "Maker", "Model", "00789", "", AssetCategory.LAPTOP, AssetAvailability.AVAILABLE))
+        assertEquals(1, outbox { ack(it) }.flush(session).acknowledged)
+    }
+
+    @Test fun rejectMissingAndUnknownFields() = runBlocking {
+        val asset1 = repo.createAsset(workspace, draft.copy(assetTag = "MISSING")) as AssetWriteResult.Success
+        val m1 = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset1.asset.id }
+        val json1 = JSONObject(m1.payloadJson)
+        json1.remove("manufacturer")
+        dao.deleteConfirmed(m1.mutationId, workspace, m1.entityId, m1.operation, m1.baseVersion, m1.targetVersion, m1.payloadJson, m1.createdAt)
+        dao.insertMutation(m1.copy(payloadJson = json1.toString()))
+
+        val asset2 = repo.createAsset(workspace, draft.copy(assetTag = "UNKNOWN")) as AssetWriteResult.Success
+        val m2 = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset2.asset.id }
+        val json2 = JSONObject(m2.payloadJson)
+        json2.put("unknownField", "value")
+        dao.deleteConfirmed(m2.mutationId, workspace, m2.entityId, m2.operation, m2.baseVersion, m2.targetVersion, m2.payloadJson, m2.createdAt)
+        dao.insertMutation(m2.copy(payloadJson = json2.toString()))
+
+        assertEquals(2, pending().size)
+        assertEquals(2, outbox { error("should not upload") }.flush(session).retained)
+    }
+
+    @Test fun rejectTrailingJson() = runBlocking {
+        val asset = repo.createAsset(workspace, draft.copy(assetTag = "TRAIL")) as AssetWriteResult.Success
+        val m = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset.asset.id }
+        val badPayload = m.payloadJson + "{\"extra\":true}"
+        dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+        dao.insertMutation(m.copy(payloadJson = badPayload))
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+    }
+
+    @Test fun rejectUpdatedAtMismatch() = runBlocking {
+        val asset = repo.createAsset(workspace, draft.copy(assetTag = "TIME")) as AssetWriteResult.Success
+        val m = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset.asset.id }
+        val json = JSONObject(m.payloadJson)
+        json.put("updatedAt", m.createdAt + 9999L)
+        dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+        dao.insertMutation(m.copy(payloadJson = json.toString()))
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+    }
+
+    @Test fun rejectInconsistentArchive() = runBlocking {
+        val asset = repo.createAsset(workspace, draft.copy(assetTag = "ARCH")) as AssetWriteResult.Success
+        val m = pending().single()
+        val json = JSONObject(m.payloadJson)
+        json.put("isArchived", true)
+        json.put("archivedAt", JSONObject.NULL)
+        dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+        dao.insertMutation(m.copy(operation = SyncMutationEntity.OP_ARCHIVE, payloadJson = json.toString()))
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+    }
+
+    @Test fun rejectWrongNormalizedTag() = runBlocking {
+        val asset = repo.createAsset(workspace, draft.copy(assetTag = "NORM")) as AssetWriteResult.Success
+        val m = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset.asset.id }
+        val json = JSONObject(m.payloadJson)
+        json.put("normalizedTag", "wrong_tag")
+        dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+        dao.insertMutation(m.copy(payloadJson = json.toString()))
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+    }
+
+    @Test fun rejectStringLengthAndBlankViolations() = runBlocking {
+        val asset = repo.createAsset(workspace, draft.copy(assetTag = "BLANK")) as AssetWriteResult.Success
+        val m = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset.asset.id }
+        val json = JSONObject(m.payloadJson)
+        json.put("assetTag", "")
+        dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+        dao.insertMutation(m.copy(payloadJson = json.toString()))
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+    }
+
+    @Test fun rejectUnsupportedCategoryAndAvailability() = runBlocking {
+        val asset = repo.createAsset(workspace, draft.copy(assetTag = "CAT")) as AssetWriteResult.Success
+        val m = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset.asset.id }
+        val json = JSONObject(m.payloadJson)
+        json.put("category", "INVALID_CAT")
+        dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+        dao.insertMutation(m.copy(payloadJson = json.toString()))
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+    }
+
+    @Test fun rejectMismatchedOwnerUid() = runBlocking {
+        val asset = repo.createAsset(workspace, draft.copy(assetTag = "OWNER")) as AssetWriteResult.Success
+        val m = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset.asset.id }
+        val json = JSONObject(m.payloadJson)
+        json.put("ownerUid", "intruder")
+        dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+        dao.insertMutation(m.copy(payloadJson = json.toString()))
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+    }
 }

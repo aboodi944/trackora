@@ -87,24 +87,138 @@ class AccountOutbox(
         return try {
             JsonReader(StringReader(row.payloadJson)).use { json ->
                 val seen = hashSetOf<String>()
+                var parsedId: String? = null
+                var parsedWorkspaceId: String? = null
+                var parsedVersion: Long? = null
+                var parsedIsArchived: Boolean? = null
+                var parsedArchivedAt: Long? = null
+                var parsedCreatedAt: Long? = null
+                var parsedUpdatedAt: Long? = null
+                var parsedAssetTag: String? = null
+                var parsedNormalizedTag: String? = null
+                var parsedManufacturer: String? = null
+                var parsedModel: String? = null
+                var parsedSerialNumber: String? = null
+                var parsedLocation: String? = null
+                var parsedCategory: String? = null
+                var parsedAvailability: String? = null
+
                 json.beginObject()
                 while (json.hasNext()) {
                     val field = json.nextName()
-                    check(seen.add(field))
+                    if (!seen.add(field)) return false
                     when (field) {
-                        "workspaceId" -> check(json.string() == workspace)
-                        "ownerUid" -> check(json.string() == uid)
-                        "id" -> check(json.string() == row.entityId)
-                        "version" -> check(json.peek() == JsonToken.NUMBER && json.nextString().toLong() == row.targetVersion)
-                        "isArchived" -> check(json.peek() == JsonToken.BOOLEAN && json.nextBoolean() == archived)
-                        "assetTag", "manufacturer", "model" -> check(json.string().isNotBlank())
-                        else -> json.skipValue()
+                        "id" -> parsedId = json.string()
+                        "workspaceId" -> parsedWorkspaceId = json.string()
+                        "assetTag" -> parsedAssetTag = json.string()
+                        "normalizedTag" -> parsedNormalizedTag = json.string()
+                        "manufacturer" -> parsedManufacturer = json.string()
+                        "model" -> parsedModel = json.string()
+                        "serialNumber" -> {
+                            parsedSerialNumber = if (json.peek() == JsonToken.NULL) {
+                                json.nextNull()
+                                ""
+                            } else {
+                                json.string()
+                            }
+                        }
+                        "location" -> {
+                            parsedLocation = if (json.peek() == JsonToken.NULL) {
+                                json.nextNull()
+                                ""
+                            } else {
+                                json.string()
+                            }
+                        }
+                        "category" -> parsedCategory = json.string()
+                        "availability" -> parsedAvailability = json.string()
+                        "isArchived" -> {
+                            if (json.peek() != JsonToken.BOOLEAN) return false
+                            parsedIsArchived = json.nextBoolean()
+                        }
+                        "archivedAt" -> {
+                            parsedArchivedAt = if (json.peek() == JsonToken.NULL) {
+                                json.nextNull()
+                                null
+                            } else if (json.peek() == JsonToken.NUMBER) {
+                                json.nextString().toLongOrNull()
+                            } else {
+                                return false
+                            }
+                        }
+                        "version" -> {
+                            if (json.peek() != JsonToken.NUMBER) return false
+                            parsedVersion = json.nextString().toLongOrNull()
+                        }
+                        "createdAt" -> {
+                            if (json.peek() != JsonToken.NUMBER) return false
+                            parsedCreatedAt = json.nextString().toLongOrNull()
+                        }
+                        "updatedAt" -> {
+                            if (json.peek() != JsonToken.NUMBER) return false
+                            parsedUpdatedAt = json.nextString().toLongOrNull()
+                        }
+                        "ownerUid" -> {
+                            val oUid = if (json.peek() == JsonToken.NULL) {
+                                json.nextNull()
+                                null
+                            } else {
+                                json.string()
+                            }
+                            if (oUid != null && oUid != uid) return false
+                        }
+                        else -> return false
                     }
                 }
                 json.endObject()
-                json.peek() == JsonToken.END_DOCUMENT && seen.containsAll(listOf(
-                    "id", "workspaceId", "version", "isArchived", "assetTag", "manufacturer", "model"
-                ))
+                if (json.peek() != JsonToken.END_DOCUMENT) return false
+
+                val requiredFields = setOf(
+                    "id", "workspaceId", "assetTag", "normalizedTag", "manufacturer", "model",
+                    "serialNumber", "location", "category", "availability", "isArchived",
+                    "archivedAt", "version", "createdAt", "updatedAt"
+                )
+                if (!seen.containsAll(requiredFields)) return false
+
+                if (parsedId != row.entityId || !id.matches(parsedId)) return false
+                if (parsedWorkspaceId != workspace) return false
+                if (parsedVersion != row.targetVersion || parsedVersion !in 1L until Long.MAX_VALUE) return false
+                if (parsedIsArchived != archived) return false
+
+                val createdAt = parsedCreatedAt ?: return false
+                val updatedAt = parsedUpdatedAt ?: return false
+                if (createdAt < 0 || updatedAt < 0 || updatedAt < createdAt) return false
+                if (updatedAt != row.createdAt) return false
+
+                if (archived) {
+                    if (parsedArchivedAt == null || parsedArchivedAt < createdAt || parsedArchivedAt > updatedAt) return false
+                } else {
+                    if (parsedArchivedAt != null) return false
+                }
+
+                val tag = parsedAssetTag ?: return false
+                if (tag.isBlank() || tag.length > 80) return false
+                if (parsedNormalizedTag != AssetValidator.normalizeTag(tag)) return false
+
+                val mfr = parsedManufacturer ?: return false
+                if (mfr.isBlank() || mfr.length > 120) return false
+
+                val mdl = parsedModel ?: return false
+                if (mdl.isBlank() || mdl.length > 160) return false
+
+                val serial = parsedSerialNumber ?: return false
+                if (serial.length > 128) return false
+
+                val loc = parsedLocation ?: return false
+                if (loc.length > 200) return false
+
+                val cat = parsedCategory ?: return false
+                if (AssetCategory.entries.none { it.storageKey == cat }) return false
+
+                val avail = parsedAvailability ?: return false
+                if (AssetAvailability.entries.none { it.storageKey == avail }) return false
+
+                true
             }
         } catch (_: Exception) {
             false
