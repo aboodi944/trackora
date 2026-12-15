@@ -135,7 +135,7 @@ class LegacyPartitionInspector(
                 else -> json.skipValue()
             }
         }
-        check(key.isNotBlank() && entity == payload)
+        check(entity == payload && key == "$type:$entity")
         check(type == "asset" || type == "license")
         check(action == "upsert" || action == "delete")
         return key
