@@ -1,6 +1,10 @@
 package com.example
 
 import android.content.Context
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
@@ -73,6 +77,7 @@ class AuthWorkspaceRobolectricTest {
     private lateinit var db: AppDatabase
     private lateinit var repository: AssetRepository
     private lateinit var fakeGateway: FakeAuthGateway
+    private val store = ViewModelStore()
     private lateinit var viewModel: AssetViewModel
     private val testDispatcher = UnconfinedTestDispatcher()
 
@@ -85,13 +90,20 @@ class AuthWorkspaceRobolectricTest {
             .build()
         repository = AssetRepository(db.assetDao(), clock = { System.currentTimeMillis() })
         fakeGateway = FakeAuthGateway()
-        viewModel = AssetViewModel(repository, fakeGateway)
+        viewModel = ViewModelProvider(store, AssetViewModel.provideFactory(repository, fakeGateway))[AssetViewModel::class.java]
     }
 
     @After
     fun tearDown() {
-        db.close()
-        Dispatchers.resetMain()
+        // Drain Room collectors before replacing Dispatchers.Main for the next test.
+        val job = viewModel.viewModelScope.coroutineContext[Job]
+        try {
+            store.clear()
+            runBlocking { job?.join() }
+        } finally {
+            db.close()
+            Dispatchers.resetMain()
+        }
     }
 
     @Test

@@ -4,6 +4,8 @@ import java.util.Locale
 
 enum class AssetCategory(val storageKey: String) {
     LAPTOP("LAPTOP"),
+    DESKTOP("DESKTOP"),
+    SERVER("SERVER"),
     MONITOR("MONITOR"),
     MOBILE("MOBILE"),
     NETWORK("NETWORK"),
@@ -12,7 +14,7 @@ enum class AssetCategory(val storageKey: String) {
 
     companion object {
         fun fromStorageKey(key: String): AssetCategory {
-            return entries.firstOrNull { it.storageKey == key } ?: OTHER
+            return entries.firstOrNull { it.storageKey.equals(key, ignoreCase = true) } ?: OTHER
         }
     }
 }
@@ -21,11 +23,13 @@ enum class AssetAvailability(val storageKey: String) {
     AVAILABLE("AVAILABLE"),
     ASSIGNED("ASSIGNED"),
     MAINTENANCE("MAINTENANCE"),
-    RETIRED("RETIRED");
+    RESERVED("RESERVED"),
+    RETIRED("RETIRED"),
+    MISSING("MISSING");
 
     companion object {
         fun fromStorageKey(key: String): AssetAvailability {
-            return entries.firstOrNull { it.storageKey == key } ?: AVAILABLE
+            return entries.firstOrNull { it.storageKey.equals(key, ignoreCase = true) } ?: AVAILABLE
         }
     }
 }

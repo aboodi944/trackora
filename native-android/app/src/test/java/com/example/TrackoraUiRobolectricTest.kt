@@ -1,0 +1,173 @@
+package com.example
+
+import android.content.Context
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelProvider
+import android.content.res.Configuration
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.AppDatabase
+import com.example.data.AssetRepository
+import com.example.ui.AssetViewModel
+import com.example.ui.theme.MyApplicationTheme
+import org.junit.After
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.Locale
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class TrackoraUiRobolectricTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private lateinit var db: AppDatabase
+    private val store = ViewModelStore()
+    private lateinit var viewModel: AssetViewModel
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = AppDatabase.createInMemory(context)
+        viewModel = ViewModelProvider(store, AssetViewModel.provideFactory(AssetRepository(db.assetDao()), FakeAuthGateway()))[AssetViewModel::class.java]
+    }
+
+    @After
+    fun tearDown() {
+        store.clear()
+        db.close()
+    }
+
+    @Test
+    fun `home starts clean and empty with no seeded assets`() {
+        composeRule.setContent {
+            MyApplicationTheme {
+                TrackoraApp(viewModel = viewModel)
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("home_empty_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_add_asset_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("offline_status_card").assertIsDisplayed()
+    }
+
+    @Test
+    fun `add asset, view details with leading zero serial, and archive via confirmation dialog`() {
+        composeRule.setContent {
+            MyApplicationTheme {
+                TrackoraApp(viewModel = viewModel)
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Open Add Asset from Home
+        composeRule.onNodeWithTag("home_add_asset_button").performClick()
+        composeRule.waitForIdle()
+
+        // Fill required fields + leading-zero serial
+        composeRule.onNodeWithTag("input_asset_tag").performTextInput("IT-0500")
+        composeRule.onNodeWithTag("input_manufacturer").performTextInput("HP")
+        composeRule.onNodeWithTag("input_model").performTextInput("ZBook Studio")
+        composeRule.onNodeWithTag("input_serial").performTextInput("0008421")
+        composeRule.onNodeWithTag("save_asset_button").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("nav_assets")).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Navigate to Assets tab and verify saved item appears
+        composeRule.onNodeWithTag("nav_assets").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("asset_item_IT-0500")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("asset_item_IT-0500").assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("detail_serial_value")).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Detail screen preserves leading zeros in serial
+        composeRule.onNodeWithTag("detail_serial_value").assertTextContains("0008421")
+
+        // Trigger Archive confirmation dialog and confirm
+        composeRule.onNodeWithTag("archive_asset_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("confirm_archive_button").assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("empty_assets_text")).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Active list should now be empty; Archived filter shows archived item
+        composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
+        composeRule.onNodeWithTag("filter_archived_chip").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("asset_item_IT-0500")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("asset_item_IT-0500").assertIsDisplayed()
+    }
+
+    @Test
+    fun `unsaved changes dialog guards accidental exit when form is dirty`() {
+        composeRule.setContent {
+            MyApplicationTheme {
+                TrackoraApp(viewModel = viewModel)
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("home_add_asset_button").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("input_asset_tag").performTextInput("UNSAVED-1")
+        composeRule.onNodeWithTag("back_button").performClick()
+        composeRule.waitForIdle()
+
+        // Unsaved changes confirmation dialog appears
+        composeRule.onNodeWithTag("dialog_discard_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("dialog_keep_editing_button").performClick()
+        composeRule.waitForIdle()
+
+        // Still on Add screen
+        composeRule.onNodeWithText("UNSAVED-1").assertIsDisplayed()
+
+        // Discard returns to Home cleanly
+        composeRule.onNodeWithTag("back_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("dialog_discard_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_empty_card").assertIsDisplayed()
+    }
+
+    @Test
+    fun `arabic rtl resources are localized and distinct from english`() {
+        val baseContext = ApplicationProvider.getApplicationContext<Context>()
+        val enConfig = Configuration(baseContext.resources.configuration).apply {
+            setLocale(Locale.ENGLISH)
+        }
+        val arConfig = Configuration(baseContext.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag("ar"))
+        }
+
+        val enCtx = baseContext.createConfigurationContext(enConfig)
+        val arCtx = baseContext.createConfigurationContext(arConfig)
+
+        val enAppName = enCtx.getString(R.string.app_name)
+        val arAppName = arCtx.getString(R.string.app_name)
+        assertNotEquals(enAppName, arAppName)
+        assertTrue(arCtx.getString(R.string.confirm_archive_title).isNotBlank())
+        assertTrue(arCtx.getString(R.string.unsaved_changes_title).isNotBlank())
+    }
+}

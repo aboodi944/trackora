@@ -1,0 +1,225 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.ui.AssetViewModel
+import com.example.ui.screens.AddEditAssetScreen
+import com.example.ui.screens.AssetDetailScreen
+import com.example.ui.screens.AssetListScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.theme.MyApplicationTheme
+
+const val ROUTE_HOME = "home"
+const val ROUTE_ASSETS = "assets"
+const val ROUTE_SETTINGS = "settings"
+const val ROUTE_ADD_ASSET = "add_edit_asset"
+const val ROUTE_EDIT_ASSET = "add_edit_asset?assetId={assetId}"
+const val ROUTE_ASSET_DETAIL = "asset_detail/{assetId}"
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            MyApplicationTheme {
+                TrackoraApp()
+            }
+        }
+    }
+}
+
+@Composable
+fun TrackoraApp(
+    viewModel: AssetViewModel = viewModel(factory = AssetViewModel.provideFactory(LocalContext.current))
+) {
+    val state by viewModel.inventoryState.collectAsStateWithLifecycle()
+    key(state.scope.id, state.generation) {
+        val navController = rememberNavController()
+        val navBackStackEntry by navController.currentBackStackEntryAsState()
+        val currentRoute = navBackStackEntry?.destination?.route
+
+        val showBottomBar = currentRoute == ROUTE_HOME ||
+            currentRoute == ROUTE_ASSETS ||
+            currentRoute == ROUTE_SETTINGS
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.testTag("bottom_navigation")
+                ) {
+                    val homeSelected = currentRoute == ROUTE_HOME
+                    NavigationBarItem(
+                        icon = {
+                            Icon(
+                                imageVector = if (homeSelected) Icons.Filled.Home else Icons.Outlined.Home,
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text(stringResource(R.string.nav_home)) },
+                        selected = homeSelected,
+                        onClick = {
+                            navController.navigate(ROUTE_HOME) {
+                                popUpTo(ROUTE_HOME) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        modifier = Modifier.testTag("nav_home")
+                    )
+
+                    val assetsSelected = currentRoute == ROUTE_ASSETS
+                    NavigationBarItem(
+                        icon = {
+                            Icon(
+                                imageVector = if (assetsSelected) Icons.Filled.Inventory2 else Icons.Outlined.Inventory2,
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text(stringResource(R.string.nav_assets)) },
+                        selected = assetsSelected,
+                        onClick = {
+                            navController.navigate(ROUTE_ASSETS) {
+                                popUpTo(ROUTE_HOME) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        modifier = Modifier.testTag("nav_assets")
+                    )
+
+                    val settingsSelected = currentRoute == ROUTE_SETTINGS
+                    NavigationBarItem(
+                        icon = {
+                            Icon(
+                                imageVector = if (settingsSelected) Icons.Filled.Settings else Icons.Outlined.Settings,
+                                contentDescription = null
+                            )
+                        },
+                        label = { Text(stringResource(R.string.nav_settings)) },
+                        selected = settingsSelected,
+                        onClick = {
+                            navController.navigate(ROUTE_SETTINGS) {
+                                popUpTo(ROUTE_HOME) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        modifier = Modifier.testTag("nav_settings")
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = ROUTE_HOME,
+            enterTransition = { fadeIn(animationSpec = tween(180)) },
+            exitTransition = { fadeOut(animationSpec = tween(150)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(180)) },
+            popExitTransition = { fadeOut(animationSpec = tween(150)) },
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable(ROUTE_HOME) {
+                HomeScreen(
+                    viewModel = viewModel,
+                    onNavigateToAssets = {
+                        navController.navigate(ROUTE_ASSETS) {
+                            popUpTo(ROUTE_HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onNavigateToAdd = { navController.navigate(ROUTE_ADD_ASSET) }
+                )
+            }
+            composable(ROUTE_ASSETS) {
+                AssetListScreen(
+                    viewModel = viewModel,
+                    onNavigateToAdd = { navController.navigate(ROUTE_ADD_ASSET) },
+                    onNavigateToDetail = { assetId -> navController.navigate("asset_detail/$assetId") }
+                )
+            }
+            composable(ROUTE_SETTINGS) {
+                SettingsScreen(viewModel = viewModel)
+            }
+            composable(ROUTE_ADD_ASSET) {
+                AddEditAssetScreen(
+                    viewModel = viewModel,
+                    assetId = null,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+            composable(
+                route = ROUTE_EDIT_ASSET,
+                arguments = listOf(
+                    navArgument("assetId") {
+                        type = NavType.StringType
+                        nullable = true
+                    }
+                )
+            ) { backStackEntry ->
+                val assetId = backStackEntry.arguments?.getString("assetId")
+                AddEditAssetScreen(
+                    viewModel = viewModel,
+                    assetId = assetId,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
+            composable(
+                route = ROUTE_ASSET_DETAIL,
+                arguments = listOf(navArgument("assetId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val assetId = backStackEntry.arguments?.getString("assetId") ?: return@composable
+                AssetDetailScreen(
+                    viewModel = viewModel,
+                    assetId = assetId,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToEdit = { id -> navController.navigate("add_edit_asset?assetId=$id") }
+                )
+            }
+        }
+    }
+}
+}

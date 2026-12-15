@@ -1,0 +1,113 @@
+package com.example.data
+
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class AccountRestoreTest {
+    private lateinit var db: AppDatabase
+    private val dao get() = db.assetDao()
+    private val session = OutboxSession("owner")
+    private val workspace = WorkspaceScope.Account(session.uid).id
+    private val restore get() = AccountRestore(db) { session }
+    private val a = AssetEntity("a", workspace, "IT-1", "it-1", "Maker", "Book",
+        "00035", "Lab", "LAPTOP", "AVAILABLE", createdAt = 10, updatedAt = 20)
+    private val b = a.copy(id = "b", assetTag = "IT-2", normalizedTag = "it-2",
+        isArchived = true, archivedAt = 19, version = 2)
+
+    @Before fun open() { db = AppDatabase.createInMemory(ApplicationProvider.getApplicationContext()) }
+    @After fun close() { db.close() }
+
+    private fun snapshot(vararg items: AssetEntity) = AccountSnapshot(session.uid, true, true, false, items.toList())
+    private suspend fun local() = dao.observeAssetsForWorkspace(workspace).first().toSet()
+
+    @Test fun secondDeviceKeepsArchivesAndLeadingZerosWithoutReupload() = runBlocking {
+        assertEquals(RestoreResult.Success(2, 0), restore.restore(session, snapshot(a, b)))
+        assertEquals(setOf(a, b), local())
+        assertEquals("00035", dao.getAssetById(workspace, "a")!!.serialNumber)
+        assertEquals(RestoreResult.Success(0, 2), restore.restore(session, snapshot(b, a)))
+        assertEquals(RestoreResult.Success(0, 0), restore.restore(session, snapshot()))
+        assertEquals(setOf(a, b), local())
+        assertTrue(dao.pendingByVersion(workspace).isEmpty())
+    }
+
+    @Test fun rejectCachePartialResultsUncommittedAndWrongOwner() = runBlocking {
+        for (payload in listOf(
+            AccountSnapshot("other", true, true, false, listOf(a)),
+            AccountSnapshot("owner", false, true, false, listOf(a)),
+            AccountSnapshot("owner", true, false, false, listOf(a)),
+            AccountSnapshot("owner", true, true, true, listOf(a)),
+            snapshot(a.copy(workspaceId = "guest")), snapshot(a, b.copy(workspaceId = "account_other"))
+        )) assertTrue(restore.restore(session, payload) is RestoreResult.Failed)
+        assertTrue(local().isEmpty())
+    }
+
+    @Test fun snapshotCannotChangeWhileWaitingForStorage() = runBlocking {
+        val input = mutableListOf(a)
+        val payload = AccountSnapshot("owner", true, true, false, input)
+        input[0] = b.copy(workspaceId = "guest")
+        assertEquals(RestoreResult.Success(1, 0), restore.restore(session, payload))
+        assertEquals(setOf(a), local())
+    }
+
+    @Test fun invalidBatchWritesNothing() = runBlocking {
+        for (bad in listOf(b.copy(id="a"), b.copy(assetTag="it-1", normalizedTag="it-1"),
+            b.copy(normalizedTag="wrong"), b.copy(archivedAt=25), b.copy(archivedAt=null),
+            b.copy(version=0), b.copy(availability="??"), b.copy(category="??"),
+            b.copy(updatedAt=9), b.copy(model=""), b.copy(id="../private"))) {
+            assertEquals(RestoreResult.Failed.INVALID, restore.restore(session, snapshot(a, bad)))
+        }
+        assertTrue(local().isEmpty())
+    }
+
+    @Test fun sessionChangeAfterFirstInsertRollsBackEveryRow() = runBlocking {
+        var checks = 0
+        val scoped = AccountRestore(db) { if (++checks <= 3) session else OutboxSession("owner") }
+        assertEquals(RestoreResult.Failed.SESSION, scoped.restore(session, snapshot(a, b)))
+        assertTrue(checks >= 4)
+        assertTrue(local().isEmpty())
+    }
+
+    @Test fun pendingLocalEditPreservesBothAssetAndQueue() = runBlocking {
+        dao.insertAsset(a)
+        val repo = AssetRepository(dao)
+        val edited = repo.updateAsset(workspace, a.id, 1, AssetDraft("IT-1","Maker","Local")) as AssetWriteResult.Success
+        val pending = dao.pendingByVersion(workspace)
+        assertEquals(1, pending.size)
+        assertEquals(RestoreResult.Failed.CONFLICT, restore.restore(session, snapshot(b, edited.asset)))
+        assertEquals(setOf(edited.asset), local())
+        assertEquals(pending, dao.pendingByVersion(workspace))
+    }
+
+    @Test fun divergenceAndTagCollisionRollBackEarlierInsert() = runBlocking {
+        dao.insertAsset(a)
+        for (bad in listOf(a.copy(model="Remote"), a.copy(id="other"))) {
+            assertEquals(RestoreResult.Failed.CONFLICT, restore.restore(session, snapshot(b, bad)))
+            assertEquals(setOf(a), local())
+        }
+    }
+
+    @Test fun globalIdCollisionDoesNotReplaceGuest() = runBlocking {
+        val guest = a.copy(workspaceId="guest")
+        dao.insertAsset(guest)
+        assertTrue(restore.restore(session, snapshot(b, a)) is RestoreResult.Failed)
+        assertTrue(local().isEmpty())
+        assertEquals(guest, dao.getAssetById("guest", "a"))
+    }
+
+    @Test fun concurrentReplayOnlyInsertsOnce() = runBlocking {
+        val results = List(2) { async(Dispatchers.IO) {
+            restore.restore(session, snapshot(a, b)) as RestoreResult.Success
+        } }.awaitAll()
+        assertEquals(2, results.sumOf { it.inserted })
+        assertEquals(2, results.sumOf { it.unchanged })
+        assertEquals(setOf(a,b), local())
+    }
+}

@@ -1,0 +1,127 @@
+package com.example.data
+
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Source
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** Query contract for build 43. There is no write or delete path here. */
+internal data class LegacyReadRequest(
+    val project: String, val database: String, val path: String,
+    val field: String, val uid: String, val source: Source
+)
+
+internal class LegacyFirestoreSource(
+    private val projectId: () -> String?,
+    private val authenticatedUid: () -> String?,
+    private val currentSession: () -> OutboxSession?,
+    private val fetch: suspend (LegacyReadRequest) -> LegacyAssetBatch
+) {
+    private fun valid(session: OutboxSession): Boolean =
+        currentSession() === session && session.uid != "local" && ID.matches(session.uid) &&
+            projectId() == PROJECT && authenticatedUid() == session.uid
+
+    suspend fun fetchBatch(session: OutboxSession): LegacyAssetBatch? {
+        currentCoroutineContext().ensureActive()
+        if (!valid(session)) return null
+        val uid = session.uid
+        val result = fetch(LegacyReadRequest(PROJECT, DATABASE, "users/$uid/assets", "ownerUid", uid, Source.SERVER))
+        currentCoroutineContext().ensureActive()
+        if (!valid(session)) return null
+        // LegacyAssetReader distinguishes an unverified snapshot from a stale session.
+        return result
+    }
+
+    internal data class Identity(val project: String?, val pkg: String, val uid: String?,
+        val verified: Boolean, val anonymous: Boolean, val google: Boolean)
+    internal data class Evidence(val subject: String?, val provider: String?, val verified: Boolean)
+
+    companion object {
+        private val PROJECT = com.example.BuildConfig.LEGACY_PROJECT
+        private val DATABASE = com.example.BuildConfig.LEGACY_DATABASE
+        private val ID = Regex("[A-Za-z0-9_-]{1,128}")
+
+        fun reader(db: AppDatabase, session: () -> OutboxSession?): LegacyAssetReader {
+            require(com.example.BuildConfig.LEGACY_CONFIGURED) { "Legacy backend is unconfigured" }
+            val app = FirebaseApp.getInstance()
+            require(app.options.projectId == PROJECT && app.applicationContext.packageName == "com.trackora.itassets.debug")
+            val auth = FirebaseAuth.getInstance(app)
+            return guardedReader(db, session, identity = {
+                val user = auth.currentUser
+                Identity(app.options.projectId, app.applicationContext.packageName, user?.uid,
+                    user?.isEmailVerified == true, user?.isAnonymous != false,
+                    user?.providerData?.any { it.providerId == GoogleAuthProvider.PROVIDER_ID } == true)
+            }, refresh = { expected ->
+                val user = auth.currentUser
+                if (user == null || user.uid != expected.uid) null else
+                    suspendCancellableCoroutine<Evidence?> { cont ->
+                        user.getIdToken(true).addOnCompleteListener { task ->
+                            if (cont.isActive) when {
+                                task.isCanceled -> cont.cancel()
+                                !task.isSuccessful -> cont.resumeWithException(task.exception ?: java.io.IOException())
+                                auth.currentUser !== user -> cont.resume(null)
+                                else -> {
+                                    val result = task.result
+                                    cont.resume(Evidence(result.claims["sub"] as? String,
+                                        result.signInProvider, result.claims["email_verified"] == true))
+                                }
+                            }
+                        }
+                    }
+            }, fetch = { serverBatch(app, it) })
+        }
+
+        internal fun guardedReader(db: AppDatabase, session: () -> OutboxSession?,
+            identity: () -> Identity, refresh: suspend (OutboxSession) -> Evidence?,
+            fetch: suspend (LegacyReadRequest) -> LegacyAssetBatch): LegacyAssetReader {
+            val verified: () -> OutboxSession? = {
+                session()?.takeIf { current ->
+                    val who = identity()
+                    canReadLegacy(current, session(), who.project, who.pkg, who.uid,
+                        who.verified, who.anonymous, who.google)
+                }
+            }
+            val source = LegacyFirestoreSource({ identity().project }, { identity().uid }, verified, fetch)
+            return LegacyAssetReader(AccountRestore(db, verified), verified) { expected ->
+                currentCoroutineContext().ensureActive()
+                if (verified() !== expected) return@LegacyAssetReader null
+                val proof = refresh(expected)
+                currentCoroutineContext().ensureActive()
+                if (verified() !== expected || proof == null || proof.subject != expected.uid ||
+                    !proof.verified || proof.provider != GoogleAuthProvider.PROVIDER_ID) return@LegacyAssetReader null
+                source.fetchBatch(expected)
+            }
+        }
+
+        private suspend fun serverBatch(app: FirebaseApp, request: LegacyReadRequest): LegacyAssetBatch {
+            check(app.options.projectId == request.project && request.source == Source.SERVER)
+            val query = FirebaseFirestore.getInstance(app, request.database)
+                .collection(request.path).whereEqualTo(request.field, request.uid)
+            val result = suspendCancellableCoroutine<QuerySnapshot> { cont ->
+                query.get(request.source).addOnCompleteListener { task ->
+                    if (cont.isActive) when {
+                        task.isCanceled -> cont.cancel()
+                        task.isSuccessful -> cont.resume(task.result)
+                        else -> cont.resumeWithException(task.exception ?: java.io.IOException())
+                    }
+                }
+            }
+            var cached = result.metadata.isFromCache
+            var pending = result.metadata.hasPendingWrites()
+            val docs = result.documents.map { doc ->
+                currentCoroutineContext().ensureActive()
+                cached = cached || doc.metadata.isFromCache
+                pending = pending || doc.metadata.hasPendingWrites()
+                LegacyDocument(doc.id, requireNotNull(doc.data))
+            }
+            return LegacyAssetBatch(request.uid, cached, pending, true, docs)
+        }
+    }
+}

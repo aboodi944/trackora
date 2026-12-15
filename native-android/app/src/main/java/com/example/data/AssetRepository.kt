@@ -38,7 +38,8 @@ class AssetRepository(
             return AssetWriteResult.ValidationFailed(validationErrors)
         }
 
-        val now = clock()
+        val rawNow = clock()
+        val now = maxOf(0L, rawNow)
         val assetId = idGenerator()
         val trimmedTag = AssetValidator.trimTag(draft.assetTag)
         val normalizedTag = AssetValidator.normalizeTag(draft.assetTag)
@@ -90,7 +91,16 @@ class AssetRepository(
             return AssetWriteResult.ValidationFailed(validationErrors)
         }
 
-        val now = clock()
+        val existingBefore = assetDao.getAssetById(workspaceId, assetId)
+            ?: return AssetWriteResult.NotFound
+        if (existingBefore.version != expectedVersion) {
+            return AssetWriteResult.StaleVersion(existingBefore.version)
+        }
+
+        val rawNow = clock()
+        val priorMax = maxOf(existingBefore.createdAt, existingBefore.updatedAt, existingBefore.archivedAt ?: 0L)
+        val now = maxOf(rawNow, priorMax)
+
         val trimmedTag = AssetValidator.trimTag(draft.assetTag)
         val normalizedTag = AssetValidator.normalizeTag(draft.assetTag)
         val trimmedManufacturer = draft.manufacturer.trim()
@@ -98,12 +108,6 @@ class AssetRepository(
         val preservedSerial = AssetValidator.normalizeSerial(draft.serialNumber)
         val trimmedLocation = draft.location.trim()
         val targetVersion = expectedVersion + 1L
-
-        val existingBefore = assetDao.getAssetById(workspaceId, assetId)
-            ?: return AssetWriteResult.NotFound
-        if (existingBefore.version != expectedVersion) {
-            return AssetWriteResult.StaleVersion(existingBefore.version)
-        }
 
         val candidate = existingBefore.copy(
             assetTag = trimmedTag,
@@ -169,8 +173,10 @@ class AssetRepository(
             return AssetWriteResult.StaleVersion(existingBefore.version)
         }
 
-        val now = clock()
-        val archivedAt = if (archive) now else null
+        val rawNow = clock()
+        val priorMax = maxOf(existingBefore.createdAt, existingBefore.updatedAt, existingBefore.archivedAt ?: 0L)
+        val now = maxOf(rawNow, priorMax)
+        val archivedAt = if (archive) maxOf(now, existingBefore.createdAt) else null
         val targetVersion = expectedVersion + 1L
         val candidate = existingBefore.copy(
             isArchived = archive,

@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Trackora 2.0</string>
-    <string name="app_tagline">Offline-first IT Asset Registry</string>
+    <string name="app_tagline">IT asset inventory</string>
     <string name="brand_logo_cd">Trackora barcode T logo</string>
 
     <!-- Navigation -->
@@ -17,22 +17,22 @@
     <string name="workspace_default_name">Primary Workspace</string>
     <string name="workspace_default_desc">Local organization IT inventory</string>
     <string name="workspace_guest_name">Guest Workspace</string>
-    <string name="workspace_guest_desc">Isolated local scratchpad workspace</string>
+    <string name="workspace_guest_desc">Separate inventory on this device</string>
     <string name="workspace_guest_notice">Guest workspace is isolated on-device and kept separate from your primary workspace.</string>
     <string name="switch_workspace">Switch Workspace</string>
 
     <!-- Home -->
     <string name="home_empty_title">Workspace is ready</string>
-    <string name="home_empty_body">No IT assets recorded in this workspace yet. Add your first hardware item to start tracking locally.</string>
+    <string name="home_empty_body">Add your first asset to start tracking it on this device.</string>
     <string name="home_overview_title">Workspace Inventory</string>
     <string name="stat_active">Active</string>
     <string name="stat_available">Available</string>
     <string name="stat_assigned">Assigned</string>
     <string name="stat_maintenance">Maintenance</string>
     <string name="stat_archived">Archived</string>
-    <string name="offline_local_title">Local Offline Storage</string>
-    <string name="offline_local_desc">Saved to on-device Room database. Cloud sync is not connected in this slice.</string>
-    <string name="pending_mutations_count">Pending local mutations: %1$d</string>
+    <string name="offline_local_title">Saved on this device</string>
+    <string name="offline_local_desc">Cloud sync is off. Changes are only available on this device.</string>
+    <string name="pending_mutations_count">Unsynced changes: %1$d</string>
 
     <!-- Asset List -->
     <string name="search_hint">Search tag, model, serial, location…</string>
@@ -72,6 +72,8 @@
 
     <!-- Categories -->
     <string name="cat_laptop">Laptop / Workstation</string>
+    <string name="cat_desktop">Desktop Workstation</string>
+    <string name="cat_server">Server / Blade</string>
     <string name="cat_monitor">Monitor / Display</string>
     <string name="cat_mobile">Mobile Device</string>
     <string name="cat_network">Network Gear</string>
@@ -82,19 +84,21 @@
     <string name="status_available">Available</string>
     <string name="status_assigned">Assigned</string>
     <string name="status_maintenance">In Maintenance</string>
+    <string name="status_reserved">Reserved</string>
     <string name="status_retired">Retired</string>
+    <string name="status_missing">Missing</string>
 
     <!-- Details & Tombstone Archive -->
-    <string name="detail_record_metadata">Record Metadata</string>
-    <string name="detail_uuid">Stable UUID</string>
+    <string name="detail_record_metadata">Asset information</string>
+    <string name="detail_uuid">Asset ID</string>
     <string name="detail_version">Record Version</string>
     <string name="detail_status_state">Record State</string>
     <string name="state_active">Active</string>
-    <string name="state_archived_tombstone">Archived (Tombstone)</string>
+    <string name="state_archived_tombstone">Archived</string>
     <string name="archive">Archive Asset</string>
     <string name="unarchive">Restore Asset</string>
     <string name="confirm_archive_title">Archive this asset?</string>
-    <string name="confirm_archive_message">Asset %1$s will be marked archived via a tombstone record and hidden from the active list. You can restore it anytime.</string>
+    <string name="confirm_archive_message">Asset %1$s will move to the archive. You can restore it at any time.</string>
     <string name="confirm_restore_title">Restore this asset?</string>
     <string name="confirm_restore_message">Asset %1$s will return to your active workspace inventory.</string>
     <string name="confirm_archive_action">Archive</string>
@@ -114,17 +118,17 @@
     <string name="reload_latest">Reload Latest</string>
 
     <!-- Settings / Architecture -->
-    <string name="settings_title">Environment &amp; Storage</string>
-    <string name="settings_identity_section">Build &amp; App Identity</string>
-    <string name="settings_current_id">Active Studio App ID</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_identity_section">App details</string>
+    <string name="settings_current_id">Installed app ID</string>
     <string name="settings_prod_id">Planned Production ID</string>
     <string name="settings_debug_id">Isolated Debug ID (Standalone)</string>
-    <string name="settings_storage_section">Offline Persistence</string>
-    <string name="settings_storage_engine">Database Engine</string>
-    <string name="settings_storage_engine_value">Room SQLite v2 (Explicit Migrations)</string>
-    <string name="settings_cloud_status">Cloud Sync &amp; Auth</string>
-    <string name="settings_cloud_status_value">Not connected (Offline vertical slice)</string>
-    <string name="settings_pending_queue">Queued Workspace Mutations</string>
+    <string name="settings_storage_section">Storage and sync</string>
+    <string name="settings_storage_engine">Inventory location</string>
+    <string name="settings_storage_engine_value">This device</string>
+    <string name="settings_cloud_status">Cloud sync</string>
+    <string name="settings_cloud_status_value">Off</string>
+    <string name="settings_pending_queue">Unsynced changes</string>
     <string name="settings_workspaces_section">Workspaces</string>
 
     <!-- Auth & Account Workspaces -->
@@ -132,11 +136,11 @@
     <string name="signing_in">Signing in…</string>
     <string name="sign_out">Sign Out</string>
     <string name="account_workspace_name">Google Account Workspace</string>
-    <string name="account_workspace_desc">Secured via verified Google account</string>
+    <string name="account_workspace_desc">Inventory for this account on this device</string>
     <string name="auth_status_signed_in">Signed in as %1$s</string>
-    <string name="auth_status_signed_out">Not signed in (Optional local sign-in available)</string>
-    <string name="auth_unavailable">Google Sign-In needs setup. Offline inventory is available.</string>
-    <string name="auth_section">Google Account &amp; Auth</string>
+    <string name="auth_status_signed_out">Signed out. Your local inventory is available.</string>
+    <string name="auth_unavailable">Google Sign-In is unavailable in this build. You can still use your inventory offline.</string>
+    <string name="auth_section">Google Account</string>
     <string name="auth_retry_prompt">Sign-in failed. Please try again.</string>
     <string name="auth_retry_action">Retry</string>
 </resources>
