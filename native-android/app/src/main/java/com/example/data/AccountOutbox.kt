@@ -130,6 +130,25 @@ class AccountOutbox(
         return emptyMap()
     }
 
+    // Check both ends of a rename against the verified owner snapshot.
+    internal fun checkedEdit(session: OutboxSession, row: SyncMutationEntity,
+        remote: Map<String, Any?>, occupied: Map<String, String>): Map<String, Any>? {
+        val oldTag = remote["tag"] as? String ?: return null
+        if (oldTag.isBlank() || occupied[AssetValidator.normalizeTag(oldTag)] != row.entityId) return null
+        val fields = legacyTransactionFields(session, row, remote) ?: return null
+        val tag = if (fields.isEmpty()) oldTag else fields["tag"] as? String ?: return null
+        if (tag != AssetValidator.trimTag(tag)) return null
+        val other = occupied[AssetValidator.normalizeTag(tag)]
+        return fields.takeIf { other == null || other == row.entityId }
+    }
+
+    // Called only after the transaction commits, never from the retried callback.
+    internal fun rememberCommit(row: SyncMutationEntity, occupied: MutableMap<String, String>) {
+        val key = org.json.JSONObject(row.payloadJson).getString("normalizedTag")
+        occupied.entries.removeAll { it.value == row.entityId && it.key != key }
+        occupied[key] = row.entityId
+    }
+
     // Null means conflict, empty means an exact replay, otherwise apply this partial update.
     internal fun legacyTransactionFields(session: OutboxSession, row: SyncMutationEntity,
         remote: Map<String, Any?>): Map<String, Any>? {
@@ -165,10 +184,11 @@ class AccountOutbox(
         val status = if (availability == "ASSIGNED") "in_use" else availability.lowercase()
         // Custody transitions need a separate signed handover.
         if (remote["status"] != status || session !== currentSession()) return null
+        fun optional(key: String) = if (data.isNull(key)) "" else data.getString(key)
         return mapOf(
-            "tag" to data.getString("assetTag"), "serialNumber" to data.getString("serialNumber"),
+            "tag" to data.getString("assetTag"), "serialNumber" to optional("serialNumber"),
             "manufacturer" to data.getString("manufacturer"), "model" to data.getString("model"),
-            "location" to data.getString("location"), "category" to data.getString("category").lowercase(),
+            "location" to optional("location"), "category" to data.getString("category").lowercase(),
             "version" to row.targetVersion, "updatedAt" to row.createdAt
         )
     }

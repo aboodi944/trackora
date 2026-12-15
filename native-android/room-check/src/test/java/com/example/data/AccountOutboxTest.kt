@@ -410,4 +410,65 @@ class AccountOutboxTest {
         assertNull(queue.legacyCreateFields(session, row.copy(createdAt = unsafe, payloadJson = json.toString()), null, emptyMap()))
         assertEquals(row, pending().single())
     }
+
+    @Test fun occupiedRenameStaysQueuedUntilTagIsReleased() = runBlocking {
+        val asset = create()
+        outbox { ack(it) }.flush(session)
+        repo.updateAsset(workspace, asset.id, 1, draft.copy(assetTag = "LT-10"))
+        val row = pending().single()
+        val remote = mapOf("id" to asset.id, "tag" to "LT-09", "ownerUid" to session.uid,
+            "version" to 1L, "updatedAt" to asset.updatedAt, "deleted" to false, "status" to "available",
+            "custodyHistory" to emptyList<String>(), "maintenanceHistory" to emptyList<String>())
+        val target = AssetValidator.normalizeTag("lt-10")
+        val occupied = mutableMapOf(asset.normalizedTag to asset.id, target to "other")
+        lateinit var queue: AccountOutbox
+        queue = outbox { op ->
+            queue.checkedEdit(session, op, remote, occupied)?.let {
+                queue.rememberCommit(op, occupied)
+                ack(op)
+            }
+        }
+        assertEquals(FlushSummary(0, 1, false), queue.flush(session))
+        assertEquals(row, pending().single())
+        assertEquals("other", occupied[target])
+        occupied.remove(target)
+        assertNull(queue.checkedEdit(session, row, remote, emptyMap()))
+        assertNull(queue.checkedEdit(session, row, remote + ("tag" to "Moved"), occupied))
+        assertEquals(FlushSummary(1, 0, false), queue.flush(session))
+        assertEquals(mapOf(target to asset.id), occupied)
+    }
+
+    @Test fun createThenRenameTracksConfirmedTagsAndReplay() = runBlocking {
+        val asset = create()
+        repo.updateAsset(workspace, asset.id, 1, draft.copy(assetTag = "LT-11"))
+        val (first, edit) = pending()
+        val queue = outbox { null }
+        val occupied = mutableMapOf("unrelated" to "other")
+        val remote = requireNotNull(queue.legacyCreateFields(session, first, null, occupied))
+        queue.rememberCommit(first, occupied)
+        val fields = requireNotNull(queue.checkedEdit(session, edit, remote, occupied))
+        assertEquals("LT-11", fields["tag"])
+        assertEquals(asset.id, occupied[asset.normalizedTag])
+        val saved = remote + fields + ("updatedByDevice" to edit.mutationId)
+        assertNull(queue.checkedEdit(session, edit, saved, occupied))
+        queue.rememberCommit(edit, occupied)
+        assertTrue(requireNotNull(queue.checkedEdit(session, edit, saved, occupied)).isEmpty())
+        assertEquals("other", occupied["unrelated"])
+        assertFalse(occupied.containsKey(asset.normalizedTag))
+        assertEquals(asset.id, occupied[AssetValidator.normalizeTag("LT-11")])
+    }
+
+    @Test fun clearedOptionalEditFieldsNeverBecomeLiteralNull() = runBlocking {
+        val asset = create()
+        repo.updateAsset(workspace, asset.id, 1, draft.copy(model = "Revised"))
+        val (first, edit) = pending()
+        val queue = outbox { null }
+        val remote = requireNotNull(queue.legacyCreateFields(session, first, null, emptyMap()))
+        val json = JSONObject(edit.payloadJson).put("serialNumber", JSONObject.NULL).put("location", JSONObject.NULL)
+        val fields = requireNotNull(queue.checkedEdit(session, edit.copy(payloadJson = json.toString()),
+            remote, mapOf(asset.normalizedTag to asset.id)))
+        assertEquals("", fields["serialNumber"])
+        assertEquals("", fields["location"])
+        assertEquals("Revised", fields["model"])
+    }
 }
