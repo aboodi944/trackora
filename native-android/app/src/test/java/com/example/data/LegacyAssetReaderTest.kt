@@ -224,6 +224,33 @@ class LegacyAssetReaderTest {
         assertEquals(RestoreResult.Success(0, 1, 1), read { batch(newer(), second) })
     }
 
+    @Test fun localArchiveAllowsIndependentRecoveryWithoutAcknowledgement() = runBlocking {
+        assertEquals(RestoreResult.Success(1, 0), read { batch(first) })
+        val repo = AssetRepository(dao, clock = { 8700L })
+        val archived = repo.setArchived(workspace, first.id, 4L, true) as AssetWriteResult.Success
+        val queue = dao.pendingByVersion(workspace)
+        assertEquals(1, queue.size)
+        assertEquals(RestoreResult.NeedsReview(RestoreResult.Success(1, 0), 0, 1), read { batch(first, second) })
+        assertEquals(RestoreResult.NeedsReview(RestoreResult.Success(0, 1), 0, 1), read { batch(second, first) })
+        assertEquals(archived.asset, dao.getAssetById(workspace, first.id))
+        assertEquals("00091", dao.getAssetById(workspace, second.id)?.serialNumber)
+        assertEquals(queue, dao.pendingByVersion(workspace))
+    }
+
+    @Test fun changedRemoteWithPendingEditRollsBackIndependentInsert() = runBlocking {
+        assertEquals(RestoreResult.Success(1, 0), read { batch(first) })
+        val repo = AssetRepository(dao, clock = { 8700L })
+        val local = repo.updateAsset(workspace, first.id, 4L,
+            AssetDraft("جهاز-1", "Maker", "Local")) as AssetWriteResult.Success
+        val queue = dao.pendingByVersion(workspace)
+        val changed = first.copy(fields = good + ("model" to "Changed"))
+        assertEquals(RestoreResult.Failed.CONFLICT, read { batch(second, changed) })
+        assertEquals(null, dao.getAssetById(workspace, second.id))
+        assertEquals(local.asset, dao.getAssetById(workspace, first.id))
+        assertEquals(queue, dao.pendingByVersion(workspace))
+        assertEquals(RestoreResult.NeedsReview(RestoreResult.Success(1, 0), 0, 1), read { batch(second, first) })
+    }
+
     @Test fun pendingEditBlocksNewerServerVersion() = runBlocking {
         assertEquals(RestoreResult.Success(1, 0), read { batch(first) })
         val repo = AssetRepository(dao, clock = { 8700L })

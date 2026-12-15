@@ -19,7 +19,7 @@ class AccountSnapshot(
 
 sealed interface RestoreResult {
     data class Success(val inserted: Int, val unchanged: Int, val updated: Int = 0) : RestoreResult
-    data class NeedsReview(val applied: Success, val localOnly: Int) : RestoreResult
+    data class NeedsReview(val applied: Success, val localOnly: Int, val deferred: Int = 0) : RestoreResult
     enum class Failed : RestoreResult { SESSION, UNVERIFIED, INVALID, CONFLICT, STORAGE }
 }
 
@@ -55,8 +55,8 @@ class AccountRestore(
                 // Keep reads, conflict detection and inserts in the same Room transaction.
                 val dao = database.assetDao()
                 if (currentSession() !== session) throw Abort(RestoreResult.Failed.SESSION)
-                if (dao.pendingByVersion(workspace).any { it.entityId in ids })
-                    throw Abort(RestoreResult.Failed.CONFLICT)
+                val pending = dao.pendingByVersion(workspace).mapTo(hashSetOf()) { it.entityId }
+                var deferred = 0
                 var inserted = 0
                 var updated = 0
                 val plan = if (snapshot.legacyDerivedCreationTime) orderForRestore(rows, confirmed) else rows
@@ -66,6 +66,17 @@ class AccountRestore(
                     val existing = dao.getAssetById(workspace, asset.id)
                     if (snapshot.legacyDerivedCreationTime) {
                         next[asset.id] = if (existing == null) asset else asset.copy(createdAt = existing.createdAt)
+                    }
+                    // Preserve local work only when this login already confirmed the same server row.
+                    if (asset.id in pending) {
+                        val prior = confirmed[asset.id]
+                        if (!snapshot.legacyDerivedCreationTime || prior == null || existing == null ||
+                            asset.createdAt != asset.updatedAt || asset.copy(createdAt = prior.createdAt) != prior ||
+                            existing.version <= prior.version || existing.createdAt != prior.createdAt)
+                            throw Abort(RestoreResult.Failed.CONFLICT)
+                        next[asset.id] = prior
+                        deferred++
+                        continue
                     }
                     if (existing == asset) continue
                     // Build 43 has no native creation time. Preserve ours on an otherwise exact echo.
@@ -92,12 +103,12 @@ class AccountRestore(
                 }
                 currentCoroutineContext().ensureActive()
                 if (currentSession() !== session) throw Abort(RestoreResult.Failed.SESSION)
-                val applied = RestoreResult.Success(inserted, rows.size - inserted - updated, updated)
+                val applied = RestoreResult.Success(inserted, rows.size - inserted - updated - deferred, updated)
                 // Every incoming ID is present now. Extra rows may be remote deletions or local creations.
                 val extra = if (snapshot.legacyDerivedCreationTime) dao.workspaceAssetCount(workspace) - rows.size else 0
                 if (currentSession() !== session) throw Abort(RestoreResult.Failed.SESSION)
                 if (extra < 0) throw Abort(RestoreResult.Failed.CONFLICT)
-                if (extra > 0) RestoreResult.NeedsReview(applied, extra) else applied
+                if (extra > 0 || deferred > 0) RestoreResult.NeedsReview(applied, extra, deferred) else applied
             }
             if (snapshot.legacyDerivedCreationTime && currentSession() === session) session.confirmedAssets = next
             outcome

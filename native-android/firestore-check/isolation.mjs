@@ -74,3 +74,66 @@ test('concurrent version-checked edits commit once and the other client sees the
   const row = (await getDocFromServer(asset(client()))).data();
   assert.deepEqual([row.version,row.location,row.serialNumber],[2,winners[0],'000043']);
 });
+
+// Only the demo project and synthetic users above. Do not seed an activation code.
+const licenses = (db, uid) => collection(db, 'users', uid, 'licenses');
+const license = (db, uid, id) => doc(licenses(db, uid), id);
+const readLicenses = (db, uid) => getDocsFromServer(query(licenses(db, uid), where('ownerUid', '==', uid)));
+function entitlement(uid, id, name) {
+  return { id, ownerUid:uid, name, vendor:'Fixture', category:'Design',
+    totalSeats:3, usedSeats:0, annualCost:0, renewalDate:'2027-01-01',
+    licenseKey:'', assignedUsers:[], version:1, updatedAt:1789000000000,
+    updatedByDevice:'fixture43', deleted:false, serverCreatedAt:serverTimestamp(),
+    serverUpdatedAt:serverTimestamp() };
+}
+test('fresh clients recover only their own license even when IDs match', async () => {
+  const id = 'same-id';
+  for (const [uid, name] of [['alpha','تصميم'], ['beta','Design']]) {
+    await setDoc(license(client(uid), uid, id), entitlement(uid, id, name));
+  }
+  for (const [uid, name] of [['alpha','تصميم'], ['beta','Design']]) {
+    const db = client(uid);
+    const result = await readLicenses(db, uid);
+    assert.equal(result.metadata.fromCache, false);
+    assert.equal(result.metadata.hasPendingWrites, false);
+    assert.equal(result.size, 1);
+    const row = result.docs[0].data();
+    assert.deepEqual([row.ownerUid, row.id, row.name, row.totalSeats], [uid, id, name, 3]);
+    await assertFails(getDocsFromServer(licenses(db, uid)));
+  }
+});
+test('foreign, unverified and signed-out clients cannot access the license partition', async () => {
+  const uid = 'isolated', id = 'private-seat';
+  await setDoc(license(client(uid), uid, id), entitlement(uid, id, 'Test'));
+  for (const db of [client('other'), client(uid, false), env.unauthenticatedContext().firestore()]) {
+    const ref = license(db, uid, id);
+    await assertFails(readLicenses(db, uid));
+    await assertFails(getDocFromServer(ref));
+    await assertFails(setDoc(license(db, uid, 'new'), entitlement(uid, 'new', 'New')));
+    await assertFails(updateDoc(ref, {usedSeats:1, version:2, serverUpdatedAt:serverTimestamp()}));
+    await assertFails(deleteDoc(ref));
+  }
+  const original = (await getDocFromServer(license(client(uid), uid, id))).data();
+  assert.deepEqual([original.version, original.usedSeats], [1, 0]);
+});
+test('stale seat changes cannot revive a deleted license in a version-checked transaction', async () => {
+  const uid = 'seats', id = 'removed';
+  const ref = license(client(uid), uid, id);
+  await setDoc(ref, entitlement(uid, id, 'Expired'));
+  const offline = client(uid);
+  const stale = license(offline, uid, id);
+  const base = (await getDocFromServer(stale)).data().version;
+  await updateDoc(ref, {version:2, deleted:true, deletedAt:1789000000001, updatedAt:1789000000001,
+    updatedByDevice:'second', serverUpdatedAt:serverTimestamp()});
+  const applied = await runTransaction(offline, async tx => {
+    const row = (await tx.get(stale)).data();
+    if (row.deleted || row.version !== base) return false;
+    tx.update(stale, {usedSeats:1, version:base+1, serverUpdatedAt:serverTimestamp()});
+    return true;
+  });
+  assert.equal(applied, false);
+  const rows = await readLicenses(client(uid), uid);
+  assert.equal(rows.size, 1);
+  const row = rows.docs[0].data();
+  assert.deepEqual([row.deleted, row.version, row.usedSeats], [true, 2, 0]);
+});
