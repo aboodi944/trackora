@@ -136,11 +136,9 @@ internal class LegacyFirestoreSource(
                 val committed = store.runTransaction { tx ->
                     if (current() !== owner) return@runTransaction false
                     val remote = tx.get(ref).data ?: return@runTransaction false
-                    val replay = remote["updatedByDevice"] == row.mutationId &&
-                        remote["version"] == row.targetVersion
-                    val base = if (replay) remote + ("version" to row.baseVersion) else remote
-                    val fields = queue.legacyUpdateFields(owner, row, base) ?: return@runTransaction false
-                    if (replay) return@runTransaction fields.all { (key, value) -> remote[key] == value }
+                    val fields = queue.legacyTransactionFields(owner, row, remote)
+                        ?: return@runTransaction false
+                    if (fields.isEmpty()) return@runTransaction true
                     if (current() !== owner) return@runTransaction false
                     tx.update(ref, fields + mapOf("updatedByDevice" to row.mutationId,
                         "serverUpdatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()))

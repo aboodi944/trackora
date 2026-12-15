@@ -401,6 +401,45 @@ class AccountOutboxTest {
         assertTrue(pending().isEmpty())
     }
 
+    @Test fun legacyRetryAfterLostReceiptWritesOnce() = runBlocking {
+        val asset = create()
+        assertEquals(1, outbox { ack(it) }.flush(session).acknowledged)
+        repo.updateAsset(workspace, asset.id, 1, draft.copy(location = "Desk"))
+        val row = pending().single()
+        var remote = mapOf<String, Any>("id" to asset.id, "ownerUid" to session.uid,
+            "version" to 1.0, "updatedAt" to asset.updatedAt.toDouble(), "deleted" to false,
+            "status" to "available", "custodyHistory" to emptyList<String>(),
+            "maintenanceHistory" to emptyList<String>(), "notes" to "keep")
+        var writes = 0
+        lateinit var queue: AccountOutbox
+        queue = outbox { op ->
+            val fields = requireNotNull(queue.legacyTransactionFields(session, op, remote))
+            if (fields.isEmpty()) ack(op) else {
+                writes++
+                remote = remote + fields + mapOf("updatedByDevice" to op.mutationId,
+                    "version" to op.targetVersion.toDouble(), "updatedAt" to op.createdAt.toDouble())
+                throw java.io.IOException("lost receipt")
+            }
+        }
+        assertEquals(FlushSummary(0, 1, true), queue.flush(session))
+        assertEquals(row, pending().single())
+        for (change in listOf("version" to 1L, "updatedByDevice" to "other", "ownerUid" to "other",
+            "location" to "Elsewhere", "updatedAt" to row.createdAt - 1L, "deleted" to true)) {
+            assertNull(queue.legacyTransactionFields(session, row, remote + change))
+        }
+        assertEquals(FlushSummary(1, 0, false), queue.flush(session))
+        assertEquals(1, writes)
+        assertEquals("keep", remote["notes"])
+        assertTrue(pending().isEmpty())
+    }
+
+    @Test fun legacyNumbersRejectLossyConversions() {
+        assertEquals(1L, legacySafeInteger(1))
+        assertEquals(9_007_199_254_740_991L, legacySafeInteger(9_007_199_254_740_991.0))
+        for (value in listOf(null, "1", -1L, 1.5, Double.NaN, Double.POSITIVE_INFINITY,
+            9_007_199_254_740_992.0, Long.MAX_VALUE)) assertNull(legacySafeInteger(value))
+    }
+
     @Test fun legacyUpdatePreservesHistoryAndRejectsUnsafeMerges() = runBlocking {
         val asset = create()
         val queue = outbox { ack(it) }

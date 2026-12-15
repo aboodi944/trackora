@@ -8,6 +8,17 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 
+// v43 uses JavaScript numbers. Never truncate a fractional or unsafe version.
+internal fun legacySafeInteger(value: Any?): Long? {
+    val number = when (value) {
+        is Long -> value
+        is Int -> value.toLong()
+        is Double -> if (value.isFinite() && value % 1.0 == 0.0) value.toLong() else null
+        else -> null
+    }
+    return number?.takeIf { it in 0L..9_007_199_254_740_991L }
+}
+
 /** Create once per verified login. Never reuse an instance across sign-out. */
 class OutboxSession(val uid: String)
 
@@ -72,6 +83,22 @@ class AccountOutbox(
         } finally {
             lock.unlock()
         }
+    }
+
+    // Null means conflict, empty means an exact replay, otherwise apply this partial update.
+    internal fun legacyTransactionFields(session: OutboxSession, row: SyncMutationEntity,
+        remote: Map<String, Any?>): Map<String, Any>? {
+        val version = legacySafeInteger(remote["version"]) ?: return null
+        val updated = legacySafeInteger(remote["updatedAt"]) ?: return null
+        val replay = remote["updatedByDevice"] == row.mutationId
+        if (version != (if (replay) row.targetVersion else row.baseVersion)) return null
+        val base = remote + mapOf("version" to row.baseVersion, "updatedAt" to updated)
+        val fields = legacyUpdateFields(session, row, base) ?: return null
+        if (!replay) return fields
+        if (updated != row.createdAt || fields.any { (key, value) ->
+                key != "version" && key != "updatedAt" && remote[key] != value
+            }) return null
+        return emptyMap()
     }
 
     // Only for a transaction that read the existing build 43 document. Never use as a replacement.

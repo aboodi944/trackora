@@ -26,17 +26,6 @@ class LegacyAssetReader(
         private val ID_REGEX = Regex("^[A-Za-z0-9_-]{1,128}$")
     }
 
-    // v43 uses JavaScript numbers. Never truncate a fractional or unsafe version.
-    private fun safeInteger(value: Any?): Long? {
-        val number = when (value) {
-            is Long -> value
-            is Int -> value.toLong()
-            is Double -> if (value.isFinite() && value % 1.0 == 0.0) value.toLong() else null
-            else -> null
-        }
-        return number?.takeIf { it in 0L..9_007_199_254_740_991L }
-    }
-
     suspend fun fetchAndRestore(session: OutboxSession): RestoreResult {
         currentCoroutineContext().ensureActive()
         if (session !== currentSession() || session.uid == "local" || !ID_REGEX.matches(session.uid)) {
@@ -73,12 +62,12 @@ class LegacyAssetReader(
             val invalid = RestoreResult.Failed.INVALID
             if (!ID_REGEX.matches(docId) || fields["id"] != docId || !seenIds.add(docId) ||
                 fields["ownerUid"] != session.uid) return invalid
-            val version = safeInteger(fields["version"])?.takeIf { it >= 1L } ?: return invalid
-            val updatedAt = safeInteger(fields["updatedAt"]) ?: return invalid
+            val version = legacySafeInteger(fields["version"])?.takeIf { it >= 1L } ?: return invalid
+            val updatedAt = legacySafeInteger(fields["updatedAt"]) ?: return invalid
             val deleted = fields["deleted"] as? Boolean ?: return invalid
             if (deleted) {
                 // A verified legacy tombstone never authorizes a local deletion.
-                if ("deletedAt" in fields && safeInteger(fields["deletedAt"]) == null) return invalid
+                if ("deletedAt" in fields && legacySafeInteger(fields["deletedAt"]) == null) return invalid
                 continue
             }
             if ("deletedAt" in fields) return invalid
