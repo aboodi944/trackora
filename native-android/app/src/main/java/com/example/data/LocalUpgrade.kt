@@ -67,6 +67,7 @@ class LocalUpgrade(
         }
 
         val parsedAssets = mutableListOf<AssetEntity>()
+        val deletedIds = mutableListOf<String>()
         val seenIds = mutableSetOf<String>()
         val seenNormTags = mutableSetOf<String>()
         val workspaceId = WorkspaceScope.DEFAULT.id
@@ -85,7 +86,8 @@ class LocalUpgrade(
                 val deleted = fields["deleted"] as? Boolean ?: throw Abort(invalid)
                 if (deleted) {
                     if ("deletedAt" in fields && safeInteger(fields["deletedAt"]) == null) throw Abort(invalid)
-                    return@parseAssetsJson // skip tombstone
+                    deletedIds.add(docId)
+                    return@parseAssetsJson
                 }
                 if ("deletedAt" in fields) throw Abort(invalid)
 
@@ -161,6 +163,13 @@ class LocalUpgrade(
                 if (generation !== currentGeneration()) throw Abort(UpgradeResult.Failed.SESSION)
 
                 val dao = database.assetDao()
+                // A previous import or independent local edit may still exist. Never silently
+                // accept or apply a legacy deletion against an existing inventory record.
+                for (id in deletedIds) {
+                    currentCoroutineContext().ensureActive()
+                    if (generation !== currentGeneration()) throw Abort(UpgradeResult.Failed.SESSION)
+                    if (dao.getAssetById(workspaceId, id) != null) throw Abort(UpgradeResult.Failed.CONFLICT)
+                }
                 var inserted = 0
                 for (asset in parsedAssets) {
                     currentCoroutineContext().ensureActive()

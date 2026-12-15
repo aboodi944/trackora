@@ -358,9 +358,11 @@ private fun DebugGuestRecovery(viewModel: AssetViewModel) {
         val status = when (val outcome = result) {
             is UpgradeResult.Success -> stringResource(R.string.debug_guest_count, outcome.inserted, outcome.unchanged)
             UpgradeResult.ReviewRequired -> stringResource(R.string.debug_guest_review)
-            UpgradeResult.Failed.CONFLICT -> stringResource(R.string.debug_guest_conflict)
-            UpgradeResult.Failed.SESSION -> stringResource(R.string.debug_guest_session)
-            UpgradeResult.Failed.STORAGE, UpgradeResult.Failed.INVALID -> stringResource(R.string.debug_guest_error)
+            is UpgradeResult.Failed -> stringResource(when (outcome) {
+                UpgradeResult.Failed.CONFLICT -> R.string.debug_guest_conflict
+                UpgradeResult.Failed.SESSION -> R.string.debug_guest_session
+                UpgradeResult.Failed.STORAGE, UpgradeResult.Failed.INVALID -> R.string.debug_guest_error
+            })
             null -> null
         }
         if (status != null) Text(status, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

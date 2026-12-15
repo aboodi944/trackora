@@ -60,6 +60,31 @@ class Build43GuestBridgeTest {
         assertEquals(0, dao.workspaceAssetCount(WorkspaceScope.Account("elsewhere").id))
     }
 
+    @Test fun deletionAfterAnImportCannotSilentlyKeepOrRemoveAnAsset() = runBlocking {
+        assertEquals(UpgradeResult.Success(1, 0), runImport())
+        val original = requireNotNull(dao.getAssetById(guest, "desk"))
+        val another = raw.replace("desk\"", "printer\"").replace("جهاز-١", "جهاز-٢")
+        val deleted = """{"id":"desk","ownerUid":null,"deleted":true,"version":2,"updatedAt":200,"deletedAt":200}"""
+        store[assets] = another.dropLast(1) + ",$deleted]"
+        assertEquals(UpgradeResult.Failed.CONFLICT, runImport())
+        assertEquals(original, dao.getAssetById(guest, "desk"))
+        assertNull(dao.getAssetById(guest, "printer"))
+        assertTrue(dao.pendingByVersion(guest).isEmpty())
+        store[assets] = another.dropLast(1) + "," + raw.drop(1)
+        assertEquals(UpgradeResult.Success(1, 1), runImport())
+    }
+
+    @Test fun tombstoneDoesNotLookOutsideDefaultWorkspace() = runBlocking {
+        assertEquals(UpgradeResult.Success(1, 0), runImport())
+        val other = WorkspaceScope.Account("elsewhere").id
+        val privateRow = requireNotNull(dao.getAssetById(guest, "desk")).copy(id = "other", workspaceId = other)
+        dao.insertAsset(privateRow)
+        store[assets] = """[{"id":"other","deleted":true,"version":2,"updatedAt":200}]"""
+        assertEquals(UpgradeResult.Success(0, 0), runImport())
+        assertEquals(privateRow, dao.getAssetById(other, "other"))
+        assertTrue(dao.pendingByVersion(other).isEmpty())
+    }
+
     @Test fun storageErrorsAreNeverSuccessfulFreshInstalls() = runBlocking {
         store.clear()
         assertEquals(UpgradeResult.ReviewRequired, runImport())
