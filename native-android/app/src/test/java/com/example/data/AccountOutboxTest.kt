@@ -167,6 +167,11 @@ class AccountOutboxTest {
         dao.deleteConfirmed(m1.mutationId, workspace, m1.entityId, m1.operation, m1.baseVersion, m1.targetVersion, m1.payloadJson, m1.createdAt)
         dao.insertMutation(m1.copy(payloadJson = json1.toString()))
 
+        assertEquals(1, pending().size)
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+    }
+
+    @Test fun rejectUnknownField() = runBlocking {
         val asset2 = repo.createAsset(workspace, draft.copy(assetTag = "UNKNOWN")) as AssetWriteResult.Success
         val m2 = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset2.asset.id }
         val json2 = JSONObject(m2.payloadJson)
@@ -174,8 +179,8 @@ class AccountOutboxTest {
         dao.deleteConfirmed(m2.mutationId, workspace, m2.entityId, m2.operation, m2.baseVersion, m2.targetVersion, m2.payloadJson, m2.createdAt)
         dao.insertMutation(m2.copy(payloadJson = json2.toString()))
 
-        assertEquals(2, pending().size)
-        assertEquals(2, outbox { error("should not upload") }.flush(session).retained)
+        assertEquals(1, pending().size)
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
     }
 
     @Test fun rejectTrailingJson() = runBlocking {
@@ -246,5 +251,129 @@ class AccountOutboxTest {
         dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
         dao.insertMutation(m.copy(payloadJson = json.toString()))
         assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+    }
+
+
+    @Test fun rejectDuplicateJsonField() = runBlocking {
+        val asset = repo.createAsset(workspace, draft.copy(assetTag = "DUP")) as AssetWriteResult.Success
+        val m = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset.asset.id }
+        val raw = "{\"id\":\"${m.entityId}\",\"id\":\"${m.entityId}\",\"workspaceId\":\"$workspace\",\"assetTag\":\"DUP\",\"normalizedTag\":\"dup\",\"manufacturer\":\"Maker\",\"model\":\"Book\",\"serialNumber\":\"00091\",\"location\":\"Shelf\",\"category\":\"LAPTOP\",\"availability\":\"AVAILABLE\",\"isArchived\":false,\"archivedAt\":null,\"version\":1,\"createdAt\":${m.createdAt},\"updatedAt\":${m.createdAt}}"
+        dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+        dao.insertMutation(m.copy(payloadJson = raw))
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+    }
+
+    @Test fun rejectWrongJsonTypes() = runBlocking {
+        val badTypes = listOf(
+            mapOf("key" to "manufacturer", "val" to 123),
+            mapOf("key" to "isArchived", "val" to "true"),
+            mapOf("key" to "version", "val" to "1"),
+            mapOf("key" to "archivedAt", "val" to true)
+        )
+        for ((idx, item) in badTypes.withIndex()) {
+            val asset = repo.createAsset(workspace, draft.copy(assetTag = "TYP$idx")) as AssetWriteResult.Success
+            val m = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset.asset.id }
+            val json = JSONObject(m.payloadJson).put(item["key"] as String, item["val"])
+            dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+            val mut = m.copy(mutationId = "m-type-$idx", payloadJson = json.toString())
+            dao.insertMutation(mut)
+            assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+            dao.deleteConfirmed(mut.mutationId, workspace, mut.entityId, mut.operation, mut.baseVersion, mut.targetVersion, mut.payloadJson, mut.createdAt)
+        }
+    }
+
+    @Test fun rejectUnsafeTimestampsAndOrdering() { runBlocking {
+        val asset1 = repo.createAsset(workspace, draft.copy(assetTag = "TIM1")) as AssetWriteResult.Success
+        val m1 = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset1.asset.id }
+        val json1 = JSONObject(m1.payloadJson).put("createdAt", -1L)
+        dao.deleteConfirmed(m1.mutationId, workspace, m1.entityId, m1.operation, m1.baseVersion, m1.targetVersion, m1.payloadJson, m1.createdAt)
+        val mut1 = m1.copy(payloadJson = json1.toString())
+        dao.insertMutation(mut1)
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+        dao.deleteConfirmed(mut1.mutationId, workspace, mut1.entityId, mut1.operation, mut1.baseVersion, mut1.targetVersion, mut1.payloadJson, mut1.createdAt)
+
+        val asset2 = repo.createAsset(workspace, draft.copy(assetTag = "TIM2")) as AssetWriteResult.Success
+        val m2 = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset2.asset.id }
+        val json2 = JSONObject(m2.payloadJson).put("createdAt", 2000L).put("updatedAt", 1000L)
+        dao.deleteConfirmed(m2.mutationId, workspace, m2.entityId, m2.operation, m2.baseVersion, m2.targetVersion, m2.payloadJson, m2.createdAt)
+        val mut2 = m2.copy(payloadJson = json2.toString())
+        dao.insertMutation(mut2)
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+        dao.deleteConfirmed(mut2.mutationId, workspace, mut2.entityId, mut2.operation, mut2.baseVersion, mut2.targetVersion, mut2.payloadJson, mut2.createdAt)
+    }}
+
+    @Test fun rejectInvalidArchivedAtRange() { runBlocking {
+        val asset = repo.createAsset(workspace, draft.copy(assetTag = "ARCHR")) as AssetWriteResult.Success
+        val m = pending().single()
+        val json = JSONObject(m.payloadJson).put("isArchived", true).put("archivedAt", m.createdAt - 1L)
+        dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+        val mut = m.copy(operation = SyncMutationEntity.OP_ARCHIVE, payloadJson = json.toString())
+        dao.insertMutation(mut)
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+        dao.deleteConfirmed(mut.mutationId, workspace, mut.entityId, mut.operation, mut.baseVersion, mut.targetVersion, mut.payloadJson, mut.createdAt)
+    }}
+
+    @Test fun rejectUnsupportedAvailability() { runBlocking {
+        val asset = repo.createAsset(workspace, draft.copy(assetTag = "AVAIL")) as AssetWriteResult.Success
+        val m = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset.asset.id }
+        val json = JSONObject(m.payloadJson).put("availability", "BAD_AVAIL")
+        dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+        val mut = m.copy(payloadJson = json.toString())
+        dao.insertMutation(mut)
+        assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+        dao.deleteConfirmed(mut.mutationId, workspace, mut.entityId, mut.operation, mut.baseVersion, mut.targetVersion, mut.payloadJson, mut.createdAt)
+    }}
+
+    @Test fun rejectOverlengthBoundaries() { runBlocking {
+        val assets = listOf(
+            Triple("LEN1", "assetTag", "A".repeat(81)),
+            Triple("LEN2", "manufacturer", "M".repeat(121)),
+            Triple("LEN3", "model", "Mo".repeat(81)),
+            Triple("LEN4", "serialNumber", "S".repeat(129)),
+            Triple("LEN5", "location", "L".repeat(201))
+        )
+        for ((tag, field, value) in assets) {
+            val asset = repo.createAsset(workspace, draft.copy(assetTag = tag)) as AssetWriteResult.Success
+            val m = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset.asset.id }
+            val json = JSONObject(m.payloadJson).put(field, value)
+            dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+            val mut = m.copy(payloadJson = json.toString())
+            dao.insertMutation(mut)
+            assertEquals(1, outbox { error("should not upload") }.flush(session).retained)
+            dao.deleteConfirmed(mut.mutationId, workspace, mut.entityId, mut.operation, mut.baseVersion, mut.targetVersion, mut.payloadJson, mut.createdAt)
+        }
+    }}
+
+    @Test fun optionalSerialAndLocationNullWithLeadingZero() = runBlocking {
+        val asset = repo.createAsset(workspace, AssetDraft("TAG-LZ", "Maker", "Model", "00123", "", AssetCategory.LAPTOP, AssetAvailability.AVAILABLE)) as AssetWriteResult.Success
+        val m = dao.getPendingMutationsForWorkspace(workspace).first { it.entityId == asset.asset.id }
+        val json = JSONObject(m.payloadJson).put("serialNumber", JSONObject.NULL).put("location", JSONObject.NULL)
+        dao.deleteConfirmed(m.mutationId, workspace, m.entityId, m.operation, m.baseVersion, m.targetVersion, m.payloadJson, m.createdAt)
+        dao.insertMutation(m.copy(payloadJson = json.toString()))
+        assertEquals(1, outbox { ack(it) }.flush(session).acknowledged)
+    }
+
+    @Test fun explicitRepositoryShapedCreateUpdateArchiveRestoreChain() = runBlocking {
+        val asset = create()
+        repo.updateAsset(workspace, asset.id, 1, draft.copy(model = "Updated"))
+        repo.setArchived(workspace, asset.id, 2, true)
+        repo.setArchived(workspace, asset.id, 3, false)
+
+        val mutations = pending()
+        assertEquals(4, mutations.size)
+        assertEquals(SyncMutationEntity.OP_CREATE, mutations[0].operation)
+        assertEquals(SyncMutationEntity.OP_UPDATE, mutations[1].operation)
+        assertEquals(SyncMutationEntity.OP_ARCHIVE, mutations[2].operation)
+        assertEquals(SyncMutationEntity.OP_RESTORE, mutations[3].operation)
+
+        val acknowledgedOps = mutableListOf<String>()
+        val summary = outbox {
+            acknowledgedOps += it.operation
+            ack(it)
+        }.flush(session)
+
+        assertEquals(FlushSummary(4, 0, false), summary)
+        assertEquals(listOf("CREATE", "UPDATE", "ARCHIVE", "RESTORE"), acknowledgedOps)
+        assertTrue(pending().isEmpty())
     }
 }
