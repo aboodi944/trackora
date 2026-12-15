@@ -28,7 +28,7 @@ jobs:
         with:
           gradle-version: '9.3.1'
           cache-disabled: true
-      - name: Install Android tools and compile offline APKs
+      - name: Install Android tools and API 35 image
         run: |
           set -euo pipefail
           test ! -e native-android/app/src/debug/google-services.json
@@ -36,31 +36,43 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36.1' 'build-tools;36.0.0' 'emulator' 'system-images;android-35;google_apis;x86_64' >/dev/null
-          gradle -p native-android --no-configuration-cache --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Exercise offline creation and cold start on API 35
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          launch=()
+          # Only the runner on this disposable VM needs access to its virtual CPU.
           if [ ! -w /dev/kvm ]; then
-            launch=(sudo -u "$(id -un)" -g kvm env "ANDROID_HOME=$ANDROID_HOME" "HOME=$HOME" "PATH=$PATH")
+            if command -v setfacl >/dev/null; then
+              sudo -n setfacl -m "u:$(id -un):rw" /dev/kvm
+            else
+              sudo -n chown "$(id -un)" /dev/kvm
+            fi
           fi
+          test -w /dev/kvm
           echo no | avdmanager create avd -n trackora -k 'system-images;android-35;google_apis;x86_64' --device pixel_6
-          "${launch[@]}" "$ANDROID_HOME/emulator/emulator" -avd trackora -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd trackora -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
-          timeout 240 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done' || { tail -35 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb start-server
+          for attempt in {1..100}; do
+            if ! kill -0 "$pid" 2>/dev/null; then tail -35 "$RUNNER_TEMP/emulator.log"; exit 1; fi
+            if timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell getprop sys.boot_completed | grep -q 1 || { tail -35 "$RUNNER_TEMP/emulator.log"; exit 1; }
           adb shell getprop ro.build.version.sdk
           adb shell input keyevent 82
           adb shell svc wifi disable
           adb shell svc data disable
+          gradle -p native-android -PtrackoraStandalone=true --no-configuration-cache --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
           adb install -t native-android/app/build/outputs/apk/debug/app-debug.apk
           adb install -t native-android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           run_check() {
             echo "Running $1"
-            timeout 120 adb shell am instrument -w -e isolated yes -e class "com.example.OfflineEmulatorTest#$1" com.example.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/check.log"
+            timeout 120 adb shell am instrument -w -e isolated yes -e class "$1" com.trackora.itassets.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/check.log"
             grep -Fq 'OK (1 test)' "$RUNNER_TEMP/check.log"
           }
-          run_check blankFormAndOfflineCreate
-          adb shell am force-stop com.example
-          run_check savedRecordAfterProcessRestart
+          run_check "com.example.OfflineEmulatorTest#blankFormAndOfflineCreate"
+          adb shell am force-stop com.trackora.itassets.debug
+          run_check "com.example.OfflineEmulatorTest#savedRecordAfterProcessRestart"
+          run_check "com.example.data.GuestStorageEmulatorTest#importTwicePreservesGuestSerialAndQueue"

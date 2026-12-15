@@ -19,7 +19,7 @@ class OfflineEmulatorTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("isolated") == "yes")
         assertTrue(BuildConfig.DEBUG)
         assertFalse(BuildConfig.LEGACY_CONFIGURED)
-        assertEquals("com.example", ui.activity.packageName)
+        assertEquals("com.trackora.itassets.debug", ui.activity.packageName)
     }
 
     private fun node(tag: String) = ui.onNodeWithTag(tag)
