@@ -37,8 +37,12 @@ class Build43GuestBridgeTest {
         }
     }
 
-    @Test fun onlyStandaloneDebugMayReadStorage() {
+    @Test fun onlyStandalonePackagesWithMatchingFlagsMayReadStorage() {
         val debug = ApplicationInfo.FLAG_DEBUGGABLE
+        assertTrue(Build43GuestBridge.allowed("com.trackora.itassets", 0))
+        assertTrue(Build43GuestBridge.allowed("com.trackora.itassets", ApplicationInfo.FLAG_HAS_CODE))
+        assertFalse(Build43GuestBridge.allowed("com.example", 0))
+        assertFalse(Build43GuestBridge.allowed("com.trackora.itassets.preview", 0))
         assertFalse(Build43GuestBridge.allowed("com.trackora.itassets", debug))
         assertFalse(Build43GuestBridge.allowed("com.example", debug))
         assertFalse(Build43GuestBridge.allowed("com.trackora.itassets.debug", 0))

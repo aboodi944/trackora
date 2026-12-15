@@ -131,8 +131,8 @@ class AssetViewModel(
 
     @Volatile private var guestImport: LocalUpgradeGeneration? = null
 
-    // Launched by the debug Settings screen on main. Never infer sign-out from an SDK failure.
-    suspend fun importDebugGuest(context: Context): UpgradeResult {
+    // Launched by the signed-out Settings screen on main. Never infer sign-out from an SDK failure.
+    suspend fun importGuestAssets(context: Context): UpgradeResult {
         val db = database ?: return UpgradeResult.Failed.STORAGE
         if (authGateway !is RealAuthGateway || guestImport != null || activeTicket != null ||
             !Build43GuestBridge.allowed(context.packageName, context.applicationInfo.flags))

@@ -117,7 +117,7 @@ fun SettingsScreen(viewModel: AssetViewModel) {
                 if (authState is AssetViewModel.AuthState.SignedOut &&
                     currentWorkspace == WorkspaceScope.DEFAULT && isGoogleSignInConfigured &&
                     Build43GuestBridge.allowed(context.packageName, context.applicationInfo.flags)) {
-                    androidx.compose.runtime.key(state.generation) { DebugGuestRecovery(viewModel) }
+                    androidx.compose.runtime.key(state.generation) { GuestRecovery(viewModel) }
                 }
 
                 Card(
@@ -333,27 +333,32 @@ fun SettingsScreen(viewModel: AssetViewModel) {
 }
 
 @Composable
-private fun DebugGuestRecovery(viewModel: AssetViewModel) {
+private fun GuestRecovery(viewModel: AssetViewModel) {
     val context = LocalContext.current
+    val release = context.packageName == BuildConfig.TARGET_PRODUCTION_APP_ID
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<UpgradeResult?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.debug_guest_scope), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(if (release) R.string.guest_restore_scope else R.string.debug_guest_scope), style = MaterialTheme.typography.bodySmall)
         OutlinedButton(enabled = !running, onClick = {
             if (!running) {
                 running = true
                 result = null
                 scope.launch {
                     try {
-                        result = viewModel.importDebugGuest(context)
+                        result = viewModel.importGuestAssets(context)
                     } finally {
                         running = false
                     }
                 }
             }
         }) {
-            Text(stringResource(if (running) R.string.debug_guest_running else R.string.debug_guest_import))
+            Text(stringResource(when {
+                running -> R.string.debug_guest_running
+                release -> R.string.guest_restore_action
+                else -> R.string.debug_guest_import
+            }))
         }
         val status = when (val outcome = result) {
             is UpgradeResult.Success -> stringResource(R.string.debug_guest_count, outcome.inserted, outcome.unchanged)

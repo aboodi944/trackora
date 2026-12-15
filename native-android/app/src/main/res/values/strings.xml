@@ -151,4 +151,6 @@
     <string name="debug_guest_conflict">Records differ or changed during import. Local edits are safe.</string>
     <string name="debug_guest_session">The workspace or sign-in changed. Import stopped.</string>
     <string name="debug_guest_error">Could not verify the original records. Import stopped.</string>
+    <string name="guest_restore_scope">Copy basic guest asset details from Trackora 1.10.7 on this device. The original data stays on the device. Account records, history and licenses are not copied.</string>
+    <string name="guest_restore_action">Import guest assets</string>
 </resources>

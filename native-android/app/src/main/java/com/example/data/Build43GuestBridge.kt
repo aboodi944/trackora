@@ -16,7 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.coroutines.resume
 
-/** Only the isolated debug app's own localStorage. No external URL or JavaScript interface. */
+/** Only this installation's own storage. No external URL or JavaScript interface. */
 internal object Build43GuestBridge {
     private const val BASE = "https://localhost/"
     private const val ROUTE = "trackora_guest_route_v1"
@@ -25,8 +25,15 @@ internal object Build43GuestBridge {
     private val markers = listOf("trackora_legacy_adopted_v1", "assetpulse_fleet_v1",
         "assetpulse_licenses_v1", "trackora_sync_outbox_v1")
 
-    fun allowed(packageName: String, flags: Int) =
-        packageName == "com.trackora.itassets.debug" && flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    // Neither the Studio preview nor a debuggable build with the Play ID can read guest data.
+    fun allowed(packageName: String, flags: Int): Boolean {
+        val debuggable = flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        return when (packageName) {
+            "com.trackora.itassets.debug" -> debuggable
+            "com.trackora.itassets" -> !debuggable
+            else -> false
+        }
+    }
 
     suspend fun run(context: Context, db: AppDatabase, token: LocalUpgradeGeneration,
         current: () -> LocalUpgradeGeneration?): UpgradeResult {
