@@ -18,7 +18,8 @@ class AccountSnapshot(
 }
 
 sealed interface RestoreResult {
-    data class Success(val inserted: Int, val unchanged: Int) : RestoreResult
+    data class Success(val inserted: Int, val unchanged: Int, val updated: Int = 0) : RestoreResult
+    data class NeedsReview(val applied: Success, val localOnly: Int) : RestoreResult
     enum class Failed : RestoreResult { SESSION, UNVERIFIED, INVALID, CONFLICT, STORAGE }
 }
 
@@ -48,22 +49,40 @@ class AccountRestore(
         }
 
         return try {
-            database.withTransaction {
+            val confirmed = session.confirmedAssets
+            val next = hashMapOf<String, AssetEntity>()
+            val outcome = database.withTransaction {
                 // Keep reads, conflict detection and inserts in the same Room transaction.
                 val dao = database.assetDao()
                 if (currentSession() !== session) throw Abort(RestoreResult.Failed.SESSION)
                 if (dao.pendingByVersion(workspace).any { it.entityId in ids })
                     throw Abort(RestoreResult.Failed.CONFLICT)
                 var inserted = 0
+                var updated = 0
                 for (asset in rows) {
                     currentCoroutineContext().ensureActive()
                     if (currentSession() !== session) throw Abort(RestoreResult.Failed.SESSION)
                     val existing = dao.getAssetById(workspace, asset.id)
+                    if (snapshot.legacyDerivedCreationTime) {
+                        next[asset.id] = if (existing == null) asset else asset.copy(createdAt = existing.createdAt)
+                    }
                     if (existing == asset) continue
                     // Build 43 has no native creation time. Preserve ours on an otherwise exact echo.
                     if (snapshot.legacyDerivedCreationTime && existing != null && !asset.isArchived &&
                         asset.createdAt == asset.updatedAt && existing.createdAt <= asset.updatedAt &&
                         existing == asset.copy(createdAt = existing.createdAt)) continue
+                    // Only advance clean, active records. Custody changes need separate history handling.
+                    if (snapshot.legacyDerivedCreationTime && existing != null && confirmed[asset.id] == existing &&
+                        !existing.isArchived && !asset.isArchived && existing.availability == asset.availability &&
+                        asset.createdAt == asset.updatedAt && asset.updatedAt > existing.updatedAt &&
+                        asset.version > existing.version) {
+                        val changed = dao.updateAssetIfVersionMatches(asset.id, workspace, existing.version,
+                            asset.version, asset.assetTag, asset.normalizedTag, asset.manufacturer, asset.model,
+                            asset.serialNumber, asset.location, asset.category, asset.availability, asset.updatedAt)
+                        if (changed != 1) throw Abort(RestoreResult.Failed.CONFLICT)
+                        updated++
+                        continue
+                    }
                     if (existing != null || dao.getAssetByNormalizedTag(workspace, asset.normalizedTag) != null)
                         throw Abort(RestoreResult.Failed.CONFLICT)
                     // ABORT also protects the global primary key from a cross-workspace collision.
@@ -72,8 +91,15 @@ class AccountRestore(
                 }
                 currentCoroutineContext().ensureActive()
                 if (currentSession() !== session) throw Abort(RestoreResult.Failed.SESSION)
-                RestoreResult.Success(inserted, rows.size - inserted)
+                val applied = RestoreResult.Success(inserted, rows.size - inserted - updated, updated)
+                // Every incoming ID is present now. Extra rows may be remote deletions or local creations.
+                val extra = if (snapshot.legacyDerivedCreationTime) dao.workspaceAssetCount(workspace) - rows.size else 0
+                if (currentSession() !== session) throw Abort(RestoreResult.Failed.SESSION)
+                if (extra < 0) throw Abort(RestoreResult.Failed.CONFLICT)
+                if (extra > 0) RestoreResult.NeedsReview(applied, extra) else applied
             }
+            if (snapshot.legacyDerivedCreationTime && currentSession() === session) session.confirmedAssets = next
+            outcome
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (abort: Abort) {

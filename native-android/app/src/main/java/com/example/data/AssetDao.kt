@@ -23,6 +23,9 @@ interface AssetDao {
     )
     fun observeAssetsForWorkspace(workspaceId: String): Flow<List<AssetEntity>>
 
+    @Query("SELECT COUNT(*) FROM assets WHERE workspaceId = :workspaceId")
+    suspend fun workspaceAssetCount(workspaceId: String): Int
+
     @Query("SELECT * FROM assets WHERE workspaceId = :workspaceId AND id = :id LIMIT 1")
     fun observeAssetById(workspaceId: String, id: String): Flow<AssetEntity?>
 

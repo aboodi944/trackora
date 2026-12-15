@@ -20,7 +20,10 @@ internal fun legacySafeInteger(value: Any?): Long? {
 }
 
 /** Create once per verified login. Never reuse an instance across sign-out. */
-class OutboxSession(val uid: String)
+class OutboxSession(val uid: String) {
+    // Only a committed server read in this login can establish a clean local baseline.
+    @Volatile internal var confirmedAssets: Map<String, AssetEntity> = emptyMap()
+}
 
 data class SyncAck(
     val mutationId: String,

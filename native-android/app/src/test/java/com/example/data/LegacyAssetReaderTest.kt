@@ -182,10 +182,66 @@ class LegacyAssetReaderTest {
     @Test fun deletionCannotCrossAccountsOrEraseLocalData() = runBlocking {
         assertEquals(RestoreResult.Success(1, 0), read { batch(first) })
         val removed = first.copy(fields = good + mapOf("deleted" to true, "deletedAt" to 8650L))
-        assertEquals(RestoreResult.Success(0, 0), read { batch(removed) })
+        assertEquals(RestoreResult.NeedsReview(RestoreResult.Success(0, 0), 1), read { batch(removed) })
         assertEquals(RestoreResult.Failed.INVALID, read { batch(first, removed) })
         assertEquals(RestoreResult.Failed.INVALID, read { batch(removed.copy(fields = removed.fields + ("ownerUid" to "else"))) })
         assertEquals(false, dao.getAssetById(workspace, "first")?.isArchived)
+    }
+
+    private fun newer(version: Long = 5L, time: Long = 9000L) = first.copy(fields = good +
+        mapOf("version" to version, "updatedAt" to time, "location" to "Lab"))
+
+    @Test fun verifiedEditAdvancesOnlyCleanRowsAndPreservesCreationTime() = runBlocking {
+        assertEquals(RestoreResult.Success(1, 0), read { batch(first) })
+        assertEquals(RestoreResult.Success(1, 0, 1), read { batch(newer(), second) })
+        assertEquals(RestoreResult.Success(0, 2), read { batch(second, newer()) })
+        assertEquals(RestoreResult.Success(0, 1, 1), read { batch(second, newer(7, 9500)) })
+        val row = requireNotNull(dao.getAssetById(workspace, first.id))
+        assertEquals(8600L, row.createdAt)
+        assertEquals(9500L, row.updatedAt)
+        assertEquals(7L, row.version)
+        assertEquals("Lab", row.location)
+        assertTrue(dao.pendingByVersion(workspace).isEmpty())
+    }
+
+    @Test fun newLoginMustConfirmLocalCopyBeforeAdvancing() = runBlocking {
+        assertEquals(RestoreResult.Success(1, 0), read { batch(first) })
+        val login = OutboxSession(user.uid)
+        active = login
+        suspend fun fetch(doc: LegacyDocument) = LegacyAssetReader(AccountRestore(db) { active }, { active }) {
+            batch(doc)
+        }.fetchAndRestore(login)
+        assertEquals(RestoreResult.Failed.CONFLICT, fetch(newer()))
+        assertEquals(RestoreResult.Success(0, 1), fetch(first))
+        assertEquals(RestoreResult.Success(0, 0, 1), fetch(newer()))
+    }
+
+    @Test fun laterConflictRollsBackRemoteUpdateAndItsBaseline() = runBlocking {
+        assertEquals(RestoreResult.Success(2, 0), read { batch(first, second) })
+        val conflict = second.copy(fields = second.fields + ("model" to "Conflict"))
+        assertEquals(RestoreResult.Failed.CONFLICT, read { batch(newer(), conflict) })
+        assertEquals(4L, dao.getAssetById(workspace, first.id)?.version)
+        assertEquals(RestoreResult.Success(0, 1, 1), read { batch(newer(), second) })
+    }
+
+    @Test fun pendingEditBlocksNewerServerVersion() = runBlocking {
+        assertEquals(RestoreResult.Success(1, 0), read { batch(first) })
+        val repo = AssetRepository(dao, clock = { 8700L })
+        val local = repo.updateAsset(workspace, first.id, 4L,
+            AssetDraft("جهاز-1", "Maker", "Local")) as AssetWriteResult.Success
+        val queue = dao.pendingByVersion(workspace)
+        assertEquals(1, queue.size)
+        assertEquals(RestoreResult.Failed.CONFLICT, read { batch(newer(6)) })
+        assertEquals(local.asset, dao.getAssetById(workspace, first.id))
+        assertEquals(queue, dao.pendingByVersion(workspace))
+    }
+
+    @Test fun absentRecordRequiresReviewWithoutBlockingNewRecords() = runBlocking {
+        assertEquals(RestoreResult.Success(1, 0), read { batch(first) })
+        assertEquals(RestoreResult.NeedsReview(RestoreResult.Success(1, 0), 1), read { batch(second) })
+        assertEquals(RestoreResult.Failed.CONFLICT, read { batch(newer(), second) })
+        assertEquals(RestoreResult.Success(0, 2), read { batch(first, second) })
+        assertTrue(dao.pendingByVersion(workspace).isEmpty())
     }
 
     @Test fun serverEvidenceRequired() = runBlocking {
