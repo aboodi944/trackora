@@ -84,9 +84,11 @@ class AccountRestore(
         this@AccountRestore.id.matches(id) && version in 1L until Long.MAX_VALUE &&
             createdAt >= 0 && updatedAt >= createdAt &&
             (if (isArchived) archivedAt != null && archivedAt in createdAt..updatedAt else archivedAt == null) &&
-            assetTag.isNotBlank() && assetTag == AssetValidator.trimTag(assetTag) &&
+            assetTag.isNotBlank() && assetTag.length <= 80 && assetTag == AssetValidator.trimTag(assetTag) &&
             normalizedTag == AssetValidator.normalizeTag(assetTag) &&
-            manufacturer.isNotBlank() && model.isNotBlank() &&
+            manufacturer.isNotBlank() && manufacturer.length <= 120 &&
+            model.isNotBlank() && model.length <= 160 &&
+            serialNumber.length <= 128 && location.length <= 200 &&
             AssetCategory.entries.any { it.storageKey == category } &&
             AssetAvailability.entries.any { it.storageKey == availability }
     }

@@ -110,4 +110,27 @@ class AccountRestoreTest {
         assertEquals(2, results.sumOf { it.unchanged })
         assertEquals(setOf(a,b), local())
     }
+
+    @Test fun oversizedRestoreIsAtomicAndCorrectedBatchCanBeRetried() = runBlocking {
+        val existing = a.copy(id = "keep", assetTag = "KEEP", normalizedTag = "keep")
+        assertEquals(RestoreResult.Success(1, 0), restore.restore(session, snapshot(existing)))
+        val edge = b.copy(assetTag = "T".repeat(80), normalizedTag = "t".repeat(80),
+            manufacturer = "M".repeat(120), model = "B".repeat(160),
+            serialNumber = "0".repeat(128), location = "L".repeat(200))
+        for (bad in listOf(
+            edge.copy(assetTag = edge.assetTag + "T", normalizedTag = edge.normalizedTag + "t"),
+            edge.copy(manufacturer = edge.manufacturer + "M"),
+            edge.copy(model = edge.model + "B"),
+            edge.copy(serialNumber = edge.serialNumber + "0"),
+            edge.copy(location = edge.location + "L")
+        )) {
+            assertEquals(RestoreResult.Failed.INVALID, restore.restore(session, snapshot(a, bad)))
+            assertEquals(setOf(existing), local())
+            assertTrue(dao.pendingByVersion(workspace).isEmpty())
+        }
+        assertEquals(RestoreResult.Success(2, 0), restore.restore(session, snapshot(a, edge)))
+        assertEquals(RestoreResult.Success(0, 2), restore.restore(session, snapshot(edge, a)))
+        assertEquals(setOf(existing, a, edge), local())
+        assertTrue(dao.pendingByVersion(workspace).isEmpty())
+    }
 }
