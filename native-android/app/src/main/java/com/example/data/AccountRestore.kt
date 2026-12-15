@@ -11,7 +11,8 @@ class AccountSnapshot(
     val serverConfirmed: Boolean,
     val complete: Boolean,
     val hasPendingWrites: Boolean,
-    assets: List<AssetEntity>
+    assets: List<AssetEntity>,
+    internal val legacyDerivedCreationTime: Boolean = false
 ) {
     internal val rows = assets.toList()
 }
@@ -59,6 +60,10 @@ class AccountRestore(
                     if (currentSession() !== session) throw Abort(RestoreResult.Failed.SESSION)
                     val existing = dao.getAssetById(workspace, asset.id)
                     if (existing == asset) continue
+                    // Build 43 has no native creation time. Preserve ours on an otherwise exact echo.
+                    if (snapshot.legacyDerivedCreationTime && existing != null && !asset.isArchived &&
+                        asset.createdAt == asset.updatedAt && existing.createdAt <= asset.updatedAt &&
+                        existing == asset.copy(createdAt = existing.createdAt)) continue
                     if (existing != null || dao.getAssetByNormalizedTag(workspace, asset.normalizedTag) != null)
                         throw Abort(RestoreResult.Failed.CONFLICT)
                     // ABORT also protects the global primary key from a cross-workspace collision.

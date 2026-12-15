@@ -144,7 +144,8 @@ class LegacyAssetReader(
             serverConfirmed = true,
             complete = true,
             hasPendingWrites = false,
-            assets = parsedAssets
+            assets = parsedAssets,
+            legacyDerivedCreationTime = true
         )
 
         return accountRestore.restore(session, snapshot)

@@ -133,4 +133,17 @@ class AccountRestoreTest {
         assertEquals(setOf(existing, a, edge), local())
         assertTrue(dao.pendingByVersion(workspace).isEmpty())
     }
+
+    @Test fun legacyReadbackPreservesCreationTimeAndRejectsRealDifferences() = runBlocking {
+        assertEquals(RestoreResult.Success(1, 0), restore.restore(session, snapshot(a)))
+        val echo = a.copy(createdAt = a.updatedAt)
+        fun legacy(row: AssetEntity) = AccountSnapshot(session.uid, true, true, false, listOf(row),
+            legacyDerivedCreationTime = true)
+        assertEquals(RestoreResult.Failed.CONFLICT, restore.restore(session, snapshot(echo)))
+        assertEquals(RestoreResult.Success(0, 1), restore.restore(session, legacy(echo)))
+        assertEquals(RestoreResult.Failed.CONFLICT, restore.restore(session, legacy(echo.copy(location = "Other"))))
+        assertEquals(RestoreResult.Failed.CONFLICT, restore.restore(session, legacy(echo.copy(version = 2))))
+        assertEquals(setOf(a), local())
+        assertTrue(dao.pendingByVersion(workspace).isEmpty())
+    }
 }
