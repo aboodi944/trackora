@@ -111,6 +111,45 @@ internal class LegacyFirestoreSource(
                 }
             }
 
+        internal fun confirmedTags(batch: LegacyAssetBatch, uid: String): MutableMap<String, String>? {
+            if (batch.ownerUid != uid || !batch.complete || batch.hasPendingWrites || batch.fromCache) return null
+            val occupied = mutableMapOf<String, String>()
+            val seenIds = mutableSetOf<String>()
+            for (doc in batch.documents) {
+                val id = doc.id
+                if (id.isBlank() || !seenIds.add(id)) return null
+                val data = doc.fields
+                if (data["id"] != id || data["ownerUid"] != uid) return null
+                if (data["deleted"] == true) continue
+                if (data["deleted"] != false || "deletedAt" in data) return null
+                val tag = data["tag"] as? String ?: return null
+                if (tag.isBlank()) return null
+                val norm = AssetValidator.normalizeTag(tag)
+                if (occupied.put(norm, id) != null) return null
+            }
+            return occupied
+        }
+
+        internal fun confirmWrite(
+            postBatch: LegacyAssetBatch,
+            owner: OutboxSession,
+            row: SyncMutationEntity,
+            queue: AccountOutbox,
+            occupied: MutableMap<String, String>
+        ) {
+            val create = row.operation == SyncMutationEntity.OP_CREATE
+            val freshMap = confirmedTags(postBatch, owner.uid) ?: throw java.io.IOException()
+            val postDoc = postBatch.documents.find { it.id == row.entityId }?.fields ?: throw java.io.IOException()
+            val replay = if (create) {
+                queue.legacyCreateFields(owner, row, postDoc, freshMap)
+            } else {
+                queue.checkedEdit(owner, row, postDoc, freshMap)
+            }
+            if (replay?.isEmpty() != true) throw java.io.IOException()
+            occupied.clear()
+            occupied.putAll(freshMap)
+        }
+
         suspend fun syncExisting(db: AppDatabase, session: OutboxSession,
             active: () -> OutboxSession?): Boolean {
             val reader = reader(db, active)
@@ -135,17 +174,9 @@ internal class LegacyFirestoreSource(
             if (hasUploads) {
                 val batch = serverBatch(app, LegacyReadRequest(PROJECT, DATABASE,
                     "users/${session.uid}/assets", "ownerUid", session.uid, Source.SERVER))
-                if (current() == null || batch.ownerUid != session.uid || !batch.complete ||
-                    batch.hasPendingWrites || batch.fromCache) return false
-                for (doc in batch.documents) {
-                    val data = doc.fields
-                    if (data["id"] != doc.id || data["ownerUid"] != session.uid) return false
-                    if (data["deleted"] == true) continue
-                    if (data["deleted"] != false || "deletedAt" in data) return false
-                    val tag = data["tag"] as? String ?: return false
-                    if (tag.isBlank() || occupied.put(AssetValidator.normalizeTag(tag), doc.id) != null)
-                        return false
-                }
+                if (current() == null) return false
+                val initial = confirmedTags(batch, session.uid) ?: return false
+                occupied.putAll(initial)
             }
             lateinit var queue: AccountOutbox
             queue = AccountOutbox(db.assetDao(), ::current) send@{ owner, row ->
@@ -179,7 +210,16 @@ internal class LegacyFirestoreSource(
                     true
                 }.resultOrThrow()
                 if (!committed || current() !== owner) return@send null
-                queue.rememberCommit(row, occupied)
+                val normTag = org.json.JSONObject(row.payloadJson).getString("normalizedTag")
+                val tagChanged = create || occupied[normTag] != row.entityId
+                if (tagChanged) {
+                    val postBatch = serverBatch(app, LegacyReadRequest(PROJECT, DATABASE,
+                        "users/${owner.uid}/assets", "ownerUid", owner.uid, Source.SERVER))
+                    if (current() !== owner) throw java.io.IOException()
+                    confirmWrite(postBatch, owner, row, queue, occupied)
+                } else {
+                    queue.rememberCommit(row, occupied)
+                }
                 SyncAck(row.mutationId, row.workspaceId, row.entityId, row.targetVersion, true)
             }
             val result = queue.flush(session)

@@ -471,4 +471,43 @@ class AccountOutboxTest {
         assertEquals("", fields["location"])
         assertEquals("Revised", fields["model"])
     }
+
+    @Test fun confirmWriteSimulatedReplayAndCollisionRace() = runBlocking {
+        val asset = create()
+        val row = pending().single()
+        val occupied = mutableMapOf<String, String>()
+        var attempts = 0
+        lateinit var queue: AccountOutbox
+        queue = outbox { op ->
+            attempts++
+            val fields = requireNotNull(queue.legacyCreateFields(session, op, null, occupied))
+            val baseDoc = fields + mapOf("serverCreatedAt" to 1L, "serverUpdatedAt" to 1L)
+            val postBatch = if (attempts == 1) {
+                LegacyAssetBatch(session.uid, false, false, true, listOf(
+                    LegacyDocument(op.entityId, baseDoc),
+                    LegacyDocument("other_doc", baseDoc + mapOf("id" to "other_doc"))
+                ))
+            } else if (attempts == 2) {
+                LegacyAssetBatch(session.uid, false, false, true, listOf(
+                    LegacyDocument(op.entityId, baseDoc + mapOf("updatedByDevice" to "mismatched"))
+                ))
+            } else {
+                LegacyAssetBatch(session.uid, false, false, true, listOf(
+                    LegacyDocument(op.entityId, baseDoc)
+                ))
+            }
+            LegacyFirestoreSource.confirmWrite(postBatch, session, op, queue, occupied)
+            ack(op)
+        }
+        assertTrue(queue.flush(session).aborted)
+        assertEquals(row, pending().single())
+
+        assertTrue(queue.flush(session).aborted)
+        assertEquals(row, pending().single())
+
+        assertEquals(1, queue.flush(session).acknowledged)
+        assertTrue(pending().isEmpty())
+        assertEquals(0, queue.flush(session).acknowledged)
+        assertEquals(3, attempts)
+    }
 }
