@@ -74,6 +74,33 @@ class AccountOutbox(
         }
     }
 
+    // Only for a transaction that read the existing build 43 document. Never use as a replacement.
+    // The adapter must add device/server metadata and atomically deduplicate the mutation.
+    internal fun legacyUpdateFields(session: OutboxSession, row: SyncMutationEntity,
+        remote: Map<String, Any?>): Map<String, Any>? {
+        val uid = session.uid
+        if (session !== currentSession() || uid == "local" || !id.matches(uid) ||
+            row.operation != SyncMutationEntity.OP_UPDATE ||
+            !valid(row, WorkspaceScope.Account(uid).id, uid) ||
+            remote["id"] != row.entityId || remote["ownerUid"] != uid ||
+            remote["deleted"] != false || "deletedAt" in remote ||
+            remote["version"] != row.baseVersion || row.targetVersion > 9_007_199_254_740_991L ||
+            remote["custodyHistory"] !is List<*> || remote["maintenanceHistory"] !is List<*>) return null
+        val prior = remote["updatedAt"] as? Long ?: return null
+        if (prior < 0 || row.createdAt !in prior..9_007_199_254_740_991L) return null
+        val data = org.json.JSONObject(row.payloadJson)
+        val availability = data.getString("availability")
+        val status = if (availability == "ASSIGNED") "in_use" else availability.lowercase()
+        // Custody transitions need a separate signed handover.
+        if (remote["status"] != status || session !== currentSession()) return null
+        return mapOf(
+            "tag" to data.getString("assetTag"), "serialNumber" to data.getString("serialNumber"),
+            "manufacturer" to data.getString("manufacturer"), "model" to data.getString("model"),
+            "location" to data.getString("location"), "category" to data.getString("category").lowercase(),
+            "version" to row.targetVersion, "updatedAt" to row.createdAt
+        )
+    }
+
     private fun valid(row: SyncMutationEntity, workspace: String, uid: String): Boolean {
         if (row.workspaceId != workspace || row.status != SyncMutationEntity.STATUS_PENDING ||
             row.entityType != "ASSET" || !id.matches(row.entityId) || !id.matches(row.mutationId) ||

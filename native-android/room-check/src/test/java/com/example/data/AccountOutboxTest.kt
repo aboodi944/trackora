@@ -271,4 +271,33 @@ class AccountOutboxTest {
         assertEquals(1, sends)
         assertTrue(pending().isEmpty())
     }
+
+    @Test fun legacyUpdatePreservesHistoryAndRejectsUnsafeMerges() = runBlocking {
+        val asset = create()
+        val queue = outbox { ack(it) }
+        val initial = pending().single()
+        val remote = mapOf<String, Any>("id" to asset.id, "ownerUid" to session.uid,
+            "version" to 1L, "updatedAt" to asset.updatedAt, "deleted" to false,
+            "status" to "available", "custodyHistory" to listOf(mapOf("id" to "transfer")),
+            "maintenanceHistory" to listOf(mapOf("id" to "repair")), "notes" to "keep")
+        assertNull(queue.legacyUpdateFields(session, initial, remote))
+        assertEquals(1, queue.flush(session).acknowledged)
+        repo.updateAsset(workspace, asset.id, 1, draft.copy(location = "Desk"))
+        val row = pending().single()
+        val fields = requireNotNull(queue.legacyUpdateFields(session, row, remote))
+        assertEquals(setOf("tag", "serialNumber", "manufacturer", "model", "location", "category",
+            "version", "updatedAt"), fields.keys)
+        assertEquals("Desk", fields["location"])
+        assertEquals("00091", fields["serialNumber"])
+        assertEquals("laptop", fields["category"])
+        assertEquals(2L, fields["version"])
+        for (change in listOf("ownerUid" to "other", "id" to "other", "version" to 2L,
+            "deleted" to true, "deletedAt" to 1L, "status" to "in_use",
+            "updatedAt" to row.createdAt + 1L, "custodyHistory" to false)) {
+            assertNull(queue.legacyUpdateFields(session, row, remote + change))
+        }
+        current = OutboxSession(session.uid)
+        assertNull(queue.legacyUpdateFields(session, row, remote))
+        assertEquals(row, pending().single())
+    }
 }
