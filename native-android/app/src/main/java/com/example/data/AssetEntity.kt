@@ -2,10 +2,10 @@ package com.example.data
 
 import androidx.room.Entity
 import androidx.room.Index
-import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "assets",
+    primaryKeys = ["workspaceId", "id"],
     indices = [
         Index(
             name = "index_assets_workspaceId_normalizedTag",
@@ -19,7 +19,6 @@ import androidx.room.PrimaryKey
     ]
 )
 data class AssetEntity(
-    @PrimaryKey
     val id: String,
     val workspaceId: String,
     val assetTag: String,

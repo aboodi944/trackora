@@ -94,11 +94,12 @@ class AccountRestoreTest {
         }
     }
 
-    @Test fun globalIdCollisionDoesNotReplaceGuest() = runBlocking {
-        val guest = a.copy(workspaceId="guest")
+    @Test fun matchingIdAndTagRestoreIndependentlyOfGuest() = runBlocking {
+        val guest = a.copy(workspaceId="guest", model="Guest only")
         dao.insertAsset(guest)
-        assertTrue(restore.restore(session, snapshot(b, a)) is RestoreResult.Failed)
-        assertTrue(local().isEmpty())
+        assertEquals(RestoreResult.Success(2, 0), restore.restore(session, snapshot(b, a)))
+        assertEquals(RestoreResult.Success(0, 2), restore.restore(session, snapshot(a, b)))
+        assertEquals(setOf(a, b), local())
         assertEquals(guest, dao.getAssetById("guest", "a"))
     }
 

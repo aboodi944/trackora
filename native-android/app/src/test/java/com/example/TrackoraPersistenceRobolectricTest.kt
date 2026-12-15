@@ -265,7 +265,7 @@ class TrackoraPersistenceRobolectricTest {
     }
 
     @Test
-    fun `room migration 1 to 2 preserves existing asset rows without destructive fallback`() = runTest {
+    fun `room migration 1 to 3 preserves existing asset rows without destructive fallback`() = runTest {
         val migrationDbName = "migration_test_${System.nanoTime()}.db"
         val dbFile = context.getDatabasePath(migrationDbName)
         dbFile.parentFile?.mkdirs()
@@ -302,9 +302,9 @@ class TrackoraPersistenceRobolectricTest {
         v1Db.version = 1
         v1Db.close()
 
-        // Open with Room v2 using explicit MIGRATION_1_2 and NO destructive fallback
+        // Open with both explicit migrations and NO destructive fallback
         val migratedRoomDb = Room.databaseBuilder(context, AppDatabase::class.java, migrationDbName)
-            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
 
@@ -316,7 +316,7 @@ class TrackoraPersistenceRobolectricTest {
             assertEquals("000777", legacyAsset?.serialNumber)
             assertNull(legacyAsset?.archivedAt)
 
-            // Confirm v2 atomic update + pending_mutations table work post-migration
+            // Confirm atomic update + pending_mutations table work post-migration
             val updateRes = migratedRepo.updateAsset(
                 workspaceId = "default",
                 assetId = "uuid-legacy-1",

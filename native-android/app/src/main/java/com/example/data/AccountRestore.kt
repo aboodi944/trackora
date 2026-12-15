@@ -85,7 +85,7 @@ class AccountRestore(
                     }
                     if (existing != null || dao.getAssetByNormalizedTag(workspace, asset.normalizedTag) != null)
                         throw Abort(RestoreResult.Failed.CONFLICT)
-                    // ABORT also protects the global primary key from a cross-workspace collision.
+                    // The same document ID can belong to independent workspaces.
                     dao.insertAsset(asset)
                     inserted++
                 }

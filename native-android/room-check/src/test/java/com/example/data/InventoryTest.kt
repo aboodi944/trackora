@@ -21,7 +21,7 @@ class InventoryTest {
     private val repo get() = AssetRepository(dao)
     private val file = "inventory-test.db"
     private fun open() = Room.databaseBuilder(context, AppDatabase::class.java, file)
-        .addMigrations(AppDatabase.MIGRATION_1_2).build()
+        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3).build()
     @Before fun start() { context.deleteDatabase(file); db = open() }
     @After fun end() { db.close(); context.deleteDatabase(file) }
 
