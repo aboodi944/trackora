@@ -78,7 +78,7 @@ class LegacyPartitionBoundaryTest {
         val storageMatch = mapOf(
             "trackora_guest_route_v1" to """{"active":5,"pending":[{"uid":"userA","generation":1}]}"""
         )
-        val inspector2 = LegacyPartitionInspector(reader = { storage[it] }, verifiedUid = "userA")
+        val inspector2 = LegacyPartitionInspector(reader = { storageMatch[it] }, verifiedUid = "userA")
         assertTrue(inspector2.inspect().ownerRecovery)
     }
 
