@@ -26,18 +26,30 @@ class InventoryTest {
     @After fun end() { db.close(); context.deleteDatabase(file) }
 
     private suspend fun save(id: String = "a", ws: String = "one", tag: String = " T-9 ",
-        version: Int? = null, model: String = "Book") = repo.saveAsset(
-        id, ws, tag, "Maker", model, "00091", "Shelf", "Laptop / PC", "Available", version)
+        version: Int? = null, model: String = "Book"): Result<Unit> = runCatching {
+        val draft = AssetDraft(tag, "Maker", model, "00091", "Shelf")
+        var sequence = 0
+        val writer = AssetRepository(dao, idGenerator = {
+            if (sequence++ == 0 && version == null) id else java.util.UUID.randomUUID().toString()
+        })
+        val result = if (version == null) writer.createAsset(ws, draft)
+            else writer.updateAsset(ws, id, version.toLong(), draft)
+        check(result is AssetWriteResult.Success)
+    }
+
+    private suspend fun archive(ws: String, id: String, archived: Boolean, version: Int) = runCatching {
+        check(repo.setArchived(ws, id, version.toLong(), archived) is AssetWriteResult.Success)
+    }
 
     @Test fun emptyThenReopen() = runBlocking {
-        assertTrue(dao.getAssetsForWorkspace("one").first().isEmpty())
+        assertTrue(dao.observeAssetsForWorkspace("one").first().isEmpty())
         save().getOrThrow()
         db.close()
         db = open()
-        val row = dao.getAssetsForWorkspace("one").first().single()
+        val row = dao.observeAssetsForWorkspace("one").first().single()
         assertEquals("00091", row.serialNumber)
         assertEquals("T-9", row.assetTag)
-        val op = dao.getMutationsForWorkspace("one").single()
+        val op = dao.pendingByVersion("one").single()
         assertEquals("00091", JSONObject(op.payloadJson).getString("serialNumber"))
     }
 
@@ -47,11 +59,12 @@ class InventoryTest {
         save().getOrThrow()
         assertTrue(save(id = "b", tag = "t-9").isFailure)
         assertNull(repo.getAssetById("two", "a"))
-        assertTrue(repo.archiveAsset("two", "a", true, 1).isFailure)
+        assertTrue(archive("two", "a", true, 1).isFailure)
         save(id = "b", ws = "two").getOrThrow()
-        val op = dao.getMutationsForWorkspace("one").single()
-        dao.clearMutation("two", op.mutationId)
-        assertEquals(op, dao.getMutationsForWorkspace("one").single())
+        val op = dao.pendingByVersion("one").single()
+        assertEquals(0, dao.deleteConfirmed(op.mutationId, "two", op.entityId, op.operation,
+            op.baseVersion, op.targetVersion, op.payloadJson, op.createdAt))
+        assertEquals(op, dao.pendingByVersion("one").single())
     }
 
     @Test fun competingEditsAndArchive() = runBlocking {
@@ -60,51 +73,52 @@ class InventoryTest {
             save(version = 1, model = it)
         } }.awaitAll()
         assertEquals(1, results.count { it.isSuccess })
-        assertTrue(repo.archiveAsset("one", "a", true, 1).isFailure)
-        repo.archiveAsset("one", "a", true, 2).getOrThrow()
+        assertTrue(archive("one", "a", true, 1).isFailure)
+        archive("one", "a", true, 2).getOrThrow()
         assertTrue(save(version = 3).isFailure)
-        repo.archiveAsset("one", "a", false, 3).getOrThrow()
-        val queue = dao.getMutationsForWorkspace("one")
-        assertEquals(listOf("INSERT","UPDATE","ARCHIVE","UNARCHIVE"), queue.map { it.mutationType })
-        assertEquals(listOf(0,1,2,3), queue.map { JSONObject(it.payloadJson).getInt("baseVersion") })
+        archive("one", "a", false, 3).getOrThrow()
+        val queue = dao.pendingByVersion("one")
+        assertEquals(listOf("CREATE","UPDATE","ARCHIVE","RESTORE"), queue.map { it.operation })
+        assertEquals(listOf(0,1,2,3), queue.map { it.baseVersion.toInt() })
         assertFalse(requireNotNull(repo.getAssetById("one", "a")).isArchived)
     }
 
     @Test fun failedQueueInsertRollsBackAsset() = runBlocking {
         save().getOrThrow()
         withContext(Dispatchers.IO) {
-            db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail_queue BEFORE INSERT ON sync_mutations BEGIN SELECT RAISE(ABORT, 'test failure'); END")
+            db.openHelper.writableDatabase.execSQL("CREATE TRIGGER fail_queue BEFORE INSERT ON pending_mutations BEGIN SELECT RAISE(ABORT, 'test failure'); END")
         }
         assertTrue(save(version = 1, model = "Other").isFailure)
         assertEquals("Book", repo.getAssetById("one", "a")?.model)
-        assertEquals(1, dao.getMutationsForWorkspace("one").size)
+        assertEquals(1, dao.pendingByVersion("one").size)
     }
 
     @Test fun duplicateEditPreservesRowsAndQueue() = runBlocking {
         save().getOrThrow()
         save(id = "b", tag = "T-10").getOrThrow()
-        val before = dao.getAssetsForWorkspace("one").first().associateBy { it.id }
-        val pending = dao.getMutationsForWorkspace("one")
+        val before = dao.observeAssetsForWorkspace("one").first().associateBy { it.id }
+        val pending = dao.pendingByVersion("one")
         assertTrue(save(id = "b", tag = "  t-9 ", version = 1, model = "Changed").isFailure)
-        assertEquals(before, dao.getAssetsForWorkspace("one").first().associateBy { it.id })
-        assertEquals(pending, dao.getMutationsForWorkspace("one"))
+        assertEquals(before, dao.observeAssetsForWorkspace("one").first().associateBy { it.id })
+        assertEquals(pending, dao.pendingByVersion("one"))
     }
 
     @Test fun archiveAndRestoreSurviveSeparateRestarts() = runBlocking {
         save().getOrThrow()
         for ((index, archived) in listOf(true, false).withIndex()) {
-            repo.archiveAsset("one", "a", archived, index + 1).getOrThrow()
-            val pending = dao.getMutationsForWorkspace("one")
+            archive("one", "a", archived, index + 1).getOrThrow()
+            val pending = dao.pendingByVersion("one")
             db.close()
             db = open()
             val asset = requireNotNull(repo.getAssetById("one", "a"))
             assertEquals(archived, asset.isArchived)
-            assertEquals(index + 2, asset.version)
+            assertEquals(index + 2L, asset.version)
             assertEquals("00091", asset.serialNumber)
-            assertEquals(pending, dao.getMutationsForWorkspace("one"))
+            assertEquals(pending, dao.pendingByVersion("one"))
             assertEquals(index + 2, pending.size)
-            assertEquals(if (archived) "ARCHIVE" else "UNARCHIVE", pending.last().mutationType)
+            assertEquals(if (archived) "ARCHIVE" else "RESTORE", pending.last().operation)
             assertEquals("00091", JSONObject(pending.last().payloadJson).getString("serialNumber"))
         }
     }
 }
+

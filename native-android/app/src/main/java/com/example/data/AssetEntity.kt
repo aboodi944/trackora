@@ -7,23 +7,32 @@ import androidx.room.PrimaryKey
 @Entity(
     tableName = "assets",
     indices = [
-        Index(value = ["workspaceId", "assetTag"], unique = true)
+        Index(
+            name = "index_assets_workspaceId_normalizedTag",
+            value = ["workspaceId", "normalizedTag"],
+            unique = true
+        ),
+        Index(
+            name = "index_assets_workspaceId_isArchived_updatedAt",
+            value = ["workspaceId", "isArchived", "updatedAt"]
+        )
     ]
 )
 data class AssetEntity(
     @PrimaryKey
-    val id: String, // Stable UUID ID
-    val workspaceId: String, // e.g. "default", "hq", "guest"
-    val assetTag: String, // Trimmed case-insensitive unique per workspace
-    val normalizedTag: String, // Uppercase trimmed for unique index check
+    val id: String,
+    val workspaceId: String,
+    val assetTag: String,
+    val normalizedTag: String,
     val manufacturer: String,
     val model: String,
-    val serialNumber: String = "", // Preserves leading zeros
+    val serialNumber: String = "",
     val location: String = "",
-    val category: String, // Laptop, Monitor, Mobile, Network, Other
-    val availability: String, // Available, Assigned, Maintenance, Retired
+    val category: String,
+    val availability: String,
     val isArchived: Boolean = false,
-    val version: Int = 1, // Atomic edit version check
-    val updatedAt: Long = System.currentTimeMillis(),
-    val pendingSync: Boolean = true // Durable pending mutation tracking for future Firebase sync
+    val archivedAt: Long? = null,
+    val version: Long = 1L,
+    val createdAt: Long,
+    val updatedAt: Long
 )

@@ -2,66 +2,212 @@ package com.example.data
 
 import androidx.room.Dao
 import androidx.room.Insert
-import androidx.room.Update
-import org.json.JSONObject
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-abstract class AssetDao {
-    @Query("SELECT * FROM assets WHERE workspaceId = :workspaceId ORDER BY updatedAt DESC")
-    abstract fun getAssetsForWorkspace(workspaceId: String): Flow<List<AssetEntity>>
+interface AssetDao {
+    companion object {
+        const val WRITE_OK = 0
+        const val WRITE_DUPLICATE_TAG = 1
+        const val WRITE_STALE_VERSION = 2
+        const val WRITE_NOT_FOUND = 3
+    }
 
-    @Query("SELECT * FROM assets WHERE workspaceId = :workspaceId AND id = :id")
-    abstract suspend fun getAssetById(workspaceId: String, id: String): AssetEntity?
+    @Query(
+        "SELECT * FROM assets " +
+            "WHERE workspaceId = :workspaceId " +
+            "ORDER BY updatedAt DESC, assetTag ASC"
+    )
+    fun observeAssetsForWorkspace(workspaceId: String): Flow<List<AssetEntity>>
 
-    @Query("SELECT * FROM assets WHERE workspaceId = :workspaceId AND normalizedTag = :normalizedTag")
-    abstract suspend fun getAssetByNormalizedTag(workspaceId: String, normalizedTag: String): AssetEntity?
+    @Query("SELECT * FROM assets WHERE workspaceId = :workspaceId AND id = :id LIMIT 1")
+    fun observeAssetById(workspaceId: String, id: String): Flow<AssetEntity?>
 
-    @Insert
-    protected abstract suspend fun insertAsset(asset: AssetEntity)
+    @Query("SELECT * FROM assets WHERE workspaceId = :workspaceId AND id = :id LIMIT 1")
+    suspend fun getAssetById(workspaceId: String, id: String): AssetEntity?
 
-    @Insert
-    protected abstract suspend fun insertMutation(mutation: SyncMutationEntity)
+    @Query(
+        "SELECT * FROM assets " +
+            "WHERE workspaceId = :workspaceId AND normalizedTag = :normalizedTag " +
+            "LIMIT 1"
+    )
+    suspend fun getAssetByNormalizedTag(workspaceId: String, normalizedTag: String): AssetEntity?
 
-    @Query("SELECT * FROM sync_mutations WHERE workspaceId = :workspaceId ORDER BY mutationId")
-    abstract suspend fun getMutationsForWorkspace(workspaceId: String): List<SyncMutationEntity>
+    @Query(
+        "SELECT COUNT(*) FROM pending_mutations " +
+            "WHERE workspaceId = :workspaceId AND status = 'PENDING'"
+    )
+    fun observePendingMutationCount(workspaceId: String): Flow<Int>
 
-    @Update
-    protected abstract suspend fun updateAsset(asset: AssetEntity): Int
+    @Query(
+        "SELECT * FROM pending_mutations " +
+            "WHERE workspaceId = :workspaceId AND status = 'PENDING' " +
+            "ORDER BY createdAt ASC"
+    )
+    suspend fun getPendingMutationsForWorkspace(workspaceId: String): List<SyncMutationEntity>
 
-    @Query("DELETE FROM sync_mutations WHERE workspaceId = :workspaceId AND mutationId = :mutationId")
-    abstract suspend fun clearMutation(workspaceId: String, mutationId: Long)
+    @Query(
+        "SELECT * FROM pending_mutations WHERE workspaceId = :workspace AND status = 'PENDING' " +
+            "ORDER BY entityId, targetVersion, mutationId"
+    )
+    suspend fun pendingByVersion(workspace: String): List<SyncMutationEntity>
+
+    // Never remove a newer edit, another account's row, or a modified retry.
+    @Query(
+        "DELETE FROM pending_mutations WHERE mutationId = :mutationId AND status = 'PENDING' " +
+            "AND workspaceId = :workspace AND entityId = :entityId AND entityType = 'ASSET' " +
+            "AND operation = :operation AND baseVersion = :base AND targetVersion = :target " +
+            "AND payloadJson = :payload AND createdAt = :createdAt"
+    )
+    suspend fun deleteConfirmed(
+        mutationId: String, workspace: String, entityId: String, operation: String,
+        base: Long, target: Long, payload: String, createdAt: Long
+    ): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAsset(asset: AssetEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertMutation(mutation: SyncMutationEntity)
+
+    @Query(
+        "UPDATE assets SET " +
+            "assetTag = :assetTag, " +
+            "normalizedTag = :normalizedTag, " +
+            "manufacturer = :manufacturer, " +
+            "model = :model, " +
+            "serialNumber = :serialNumber, " +
+            "location = :location, " +
+            "category = :category, " +
+            "availability = :availability, " +
+            "version = :newVersion, " +
+            "updatedAt = :updatedAt " +
+            "WHERE id = :id AND workspaceId = :workspaceId AND version = :expectedVersion"
+    )
+    suspend fun updateAssetIfVersionMatches(
+        id: String,
+        workspaceId: String,
+        expectedVersion: Long,
+        newVersion: Long,
+        assetTag: String,
+        normalizedTag: String,
+        manufacturer: String,
+        model: String,
+        serialNumber: String,
+        location: String,
+        category: String,
+        availability: String,
+        updatedAt: Long
+    ): Int
+
+    @Query(
+        "UPDATE assets SET " +
+            "isArchived = :isArchived, " +
+            "archivedAt = :archivedAt, " +
+            "version = :newVersion, " +
+            "updatedAt = :updatedAt " +
+            "WHERE id = :id AND workspaceId = :workspaceId AND version = :expectedVersion"
+    )
+    suspend fun updateArchiveStateIfVersionMatches(
+        id: String,
+        workspaceId: String,
+        expectedVersion: Long,
+        newVersion: Long,
+        isArchived: Boolean,
+        archivedAt: Long?,
+        updatedAt: Long
+    ): Int
 
     @Transaction
-    open suspend fun commit(asset: AssetEntity, expectedVersion: Int?, archiveOnly: Boolean = false) {
-        require(asset.workspaceId.isNotBlank() && asset.id.isNotBlank())
-        val old = getAssetById(asset.workspaceId, asset.id)
-        check(old?.version == expectedVersion) { "Inventory changed. Reopen this asset." }
-        if (archiveOnly) check(old != null && old.isArchived != asset.isArchived)
-        else check(old?.isArchived != true && !asset.isArchived)
-        val tag = asset.assetTag.trim()
-        require(tag.isNotEmpty() && asset.manufacturer.isNotBlank() && asset.model.isNotBlank())
-        val key = tag.uppercase()
-        val duplicate = getAssetByNormalizedTag(asset.workspaceId, key)
-        require(duplicate == null || duplicate.id == asset.id) { "Asset tag already exists" }
-        val next = (if (archiveOnly) requireNotNull(old).copy(isArchived = asset.isArchived) else asset)
-            .copy(assetTag = tag, normalizedTag = key, version = (expectedVersion ?: 0) + 1,
-                updatedAt = System.currentTimeMillis(), pendingSync = true)
-        if (old == null) insertAsset(next) else check(updateAsset(next) == 1)
-        val action = when {
-            old == null -> "INSERT"
-            !archiveOnly -> "UPDATE"
-            next.isArchived -> "ARCHIVE"
-            else -> "UNARCHIVE"
+    suspend fun createAssetAtomic(
+        asset: AssetEntity,
+        mutation: SyncMutationEntity
+    ): Int {
+        val duplicate = getAssetByNormalizedTag(asset.workspaceId, asset.normalizedTag)
+        if (duplicate != null) {
+            return WRITE_DUPLICATE_TAG
         }
-        val json = with(next) { JSONObject().put("id", id).put("workspaceId", workspaceId)
-            .put("assetTag", assetTag).put("manufacturer", manufacturer).put("model", model)
-            .put("serialNumber", serialNumber).put("location", location).put("category", category)
-            .put("availability", availability).put("isArchived", isArchived).put("version", version)
-            .put("baseVersion", expectedVersion ?: 0).put("updatedAt", updatedAt).toString() }
-        insertMutation(SyncMutationEntity(workspaceId = next.workspaceId, assetId = next.id,
-            mutationType = action, payloadJson = json))
+        insertAsset(asset)
+        insertMutation(mutation)
+        return WRITE_OK
+    }
+
+    @Transaction
+    suspend fun updateAssetAtomic(
+        id: String,
+        workspaceId: String,
+        expectedVersion: Long,
+        assetTag: String,
+        normalizedTag: String,
+        manufacturer: String,
+        model: String,
+        serialNumber: String,
+        location: String,
+        category: String,
+        availability: String,
+        updatedAt: Long,
+        mutation: SyncMutationEntity
+    ): Int {
+        val existing = getAssetById(workspaceId, id) ?: return WRITE_NOT_FOUND
+        if (existing.isArchived || existing.version != expectedVersion) {
+            return WRITE_STALE_VERSION
+        }
+        val tagOwner = getAssetByNormalizedTag(workspaceId, normalizedTag)
+        if (tagOwner != null && tagOwner.id != id) {
+            return WRITE_DUPLICATE_TAG
+        }
+        val rowsUpdated = updateAssetIfVersionMatches(
+            id = id,
+            workspaceId = workspaceId,
+            expectedVersion = expectedVersion,
+            newVersion = expectedVersion + 1L,
+            assetTag = assetTag,
+            normalizedTag = normalizedTag,
+            manufacturer = manufacturer,
+            model = model,
+            serialNumber = serialNumber,
+            location = location,
+            category = category,
+            availability = availability,
+            updatedAt = updatedAt
+        )
+        if (rowsUpdated != 1) {
+            return WRITE_STALE_VERSION
+        }
+        insertMutation(mutation)
+        return WRITE_OK
+    }
+
+    @Transaction
+    suspend fun archiveAssetAtomic(
+        id: String,
+        workspaceId: String,
+        expectedVersion: Long,
+        isArchived: Boolean,
+        archivedAt: Long?,
+        updatedAt: Long,
+        mutation: SyncMutationEntity
+    ): Int {
+        val existing = getAssetById(workspaceId, id) ?: return WRITE_NOT_FOUND
+        if (existing.isArchived == isArchived || existing.version != expectedVersion) {
+            return WRITE_STALE_VERSION
+        }
+        val rowsUpdated = updateArchiveStateIfVersionMatches(
+            id = id,
+            workspaceId = workspaceId,
+            expectedVersion = expectedVersion,
+            newVersion = expectedVersion + 1L,
+            isArchived = isArchived,
+            archivedAt = archivedAt,
+            updatedAt = updatedAt
+        )
+        if (rowsUpdated != 1) {
+            return WRITE_STALE_VERSION
+        }
+        insertMutation(mutation)
+        return WRITE_OK
     }
 }

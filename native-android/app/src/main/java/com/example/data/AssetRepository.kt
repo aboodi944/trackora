@@ -1,73 +1,233 @@
 package com.example.data
 
 import kotlinx.coroutines.flow.Flow
+import org.json.JSONObject
+import java.util.UUID
 
-class AssetRepository(private val assetDao: AssetDao) {
+class AssetRepository(
+    private val assetDao: AssetDao,
+    private val clock: () -> Long = { System.currentTimeMillis() },
+    private val idGenerator: () -> String = { UUID.randomUUID().toString() }
+) {
+    fun observeAssets(workspaceId: String): Flow<List<AssetEntity>> {
+        return assetDao.observeAssetsForWorkspace(workspaceId)
+    }
 
-    fun getAssetsForWorkspace(workspaceId: String): Flow<List<AssetEntity>> {
-        return assetDao.getAssetsForWorkspace(workspaceId)
+    fun observeAsset(workspaceId: String, id: String): Flow<AssetEntity?> {
+        return assetDao.observeAssetById(workspaceId, id)
+    }
+
+    fun observePendingMutationCount(workspaceId: String): Flow<Int> {
+        return assetDao.observePendingMutationCount(workspaceId)
     }
 
     suspend fun getAssetById(workspaceId: String, id: String): AssetEntity? {
         return assetDao.getAssetById(workspaceId, id)
     }
 
-    suspend fun isTagUniqueInWorkspace(workspaceId: String, normalizedTag: String, currentAssetId: String?): Boolean {
-        val existing = assetDao.getAssetByNormalizedTag(workspaceId, normalizedTag)
-        if (existing == null) return true
-        if (currentAssetId != null && existing.id == currentAssetId) return true
-        return false
+    suspend fun getPendingMutations(workspaceId: String): List<SyncMutationEntity> {
+        return assetDao.getPendingMutationsForWorkspace(workspaceId)
     }
 
-    suspend fun saveAsset(
-        id: String,
+    suspend fun createAsset(
         workspaceId: String,
-        assetTag: String,
-        manufacturer: String,
-        model: String,
-        serialNumber: String,
-        location: String,
-        category: String,
-        availability: String,
-        expectedVersion: Int?
-    ): Result<Unit> {
-        val trimmedTag = assetTag.trim()
-        val normalized = trimmedTag.uppercase()
-        if (trimmedTag.isEmpty()) return Result.failure(IllegalArgumentException("Asset tag required"))
-        if (manufacturer.isBlank()) return Result.failure(IllegalArgumentException("Manufacturer required"))
-        if (model.isBlank()) return Result.failure(IllegalArgumentException("Model required"))
+        draft: AssetDraft
+    ): AssetWriteResult {
+        val validationErrors = AssetValidator.validate(draft)
+        if (validationErrors.isNotEmpty()) {
+            return AssetWriteResult.ValidationFailed(validationErrors)
+        }
 
-        val asset = AssetEntity(
-            id = id,
+        val now = clock()
+        val assetId = idGenerator()
+        val trimmedTag = AssetValidator.trimTag(draft.assetTag)
+        val normalizedTag = AssetValidator.normalizeTag(draft.assetTag)
+        val entity = AssetEntity(
+            id = assetId,
             workspaceId = workspaceId,
             assetTag = trimmedTag,
-            normalizedTag = normalized,
-            manufacturer = manufacturer.trim(),
-            model = model.trim(),
-            serialNumber = serialNumber.trim(), // preserves leading zeros
-            location = location.trim(),
-            category = category,
-            availability = availability,
+            normalizedTag = normalizedTag,
+            manufacturer = draft.manufacturer.trim(),
+            model = draft.model.trim(),
+            serialNumber = AssetValidator.normalizeSerial(draft.serialNumber),
+            location = draft.location.trim(),
+            category = draft.category.storageKey,
+            availability = draft.availability.storageKey,
             isArchived = false,
-            version = expectedVersion ?: 1,
-            updatedAt = System.currentTimeMillis(),
-            pendingSync = true
+            archivedAt = null,
+            version = 1L,
+            createdAt = now,
+            updatedAt = now
         )
 
-        return attempt { assetDao.commit(asset, expectedVersion) }
+        val mutation = SyncMutationEntity(
+            mutationId = idGenerator(),
+            workspaceId = workspaceId,
+            entityId = assetId,
+            operation = SyncMutationEntity.OP_CREATE,
+            baseVersion = 0L,
+            targetVersion = 1L,
+            payloadJson = serializeAssetPayload(entity),
+            status = SyncMutationEntity.STATUS_PENDING,
+            createdAt = now
+        )
+
+        return when (assetDao.createAssetAtomic(entity, mutation)) {
+            AssetDao.WRITE_OK -> AssetWriteResult.Success(entity)
+            AssetDao.WRITE_DUPLICATE_TAG -> AssetWriteResult.DuplicateTag
+            else -> AssetWriteResult.NotFound
+        }
     }
 
-    suspend fun archiveAsset(workspaceId: String, id: String, isArchived: Boolean, version: Int) = attempt {
-        val current = requireNotNull(assetDao.getAssetById(workspaceId, id))
-        assetDao.commit(current.copy(isArchived = isArchived), version, archiveOnly = true)
+    suspend fun updateAsset(
+        workspaceId: String,
+        assetId: String,
+        expectedVersion: Long,
+        draft: AssetDraft
+    ): AssetWriteResult {
+        val validationErrors = AssetValidator.validate(draft)
+        if (validationErrors.isNotEmpty()) {
+            return AssetWriteResult.ValidationFailed(validationErrors)
+        }
+
+        val now = clock()
+        val trimmedTag = AssetValidator.trimTag(draft.assetTag)
+        val normalizedTag = AssetValidator.normalizeTag(draft.assetTag)
+        val trimmedManufacturer = draft.manufacturer.trim()
+        val trimmedModel = draft.model.trim()
+        val preservedSerial = AssetValidator.normalizeSerial(draft.serialNumber)
+        val trimmedLocation = draft.location.trim()
+        val targetVersion = expectedVersion + 1L
+
+        val existingBefore = assetDao.getAssetById(workspaceId, assetId)
+            ?: return AssetWriteResult.NotFound
+        if (existingBefore.version != expectedVersion) {
+            return AssetWriteResult.StaleVersion(existingBefore.version)
+        }
+
+        val candidate = existingBefore.copy(
+            assetTag = trimmedTag,
+            normalizedTag = normalizedTag,
+            manufacturer = trimmedManufacturer,
+            model = trimmedModel,
+            serialNumber = preservedSerial,
+            location = trimmedLocation,
+            category = draft.category.storageKey,
+            availability = draft.availability.storageKey,
+            version = targetVersion,
+            updatedAt = now
+        )
+
+        val mutation = SyncMutationEntity(
+            mutationId = idGenerator(),
+            workspaceId = workspaceId,
+            entityId = assetId,
+            operation = SyncMutationEntity.OP_UPDATE,
+            baseVersion = expectedVersion,
+            targetVersion = targetVersion,
+            payloadJson = serializeAssetPayload(candidate),
+            status = SyncMutationEntity.STATUS_PENDING,
+            createdAt = now
+        )
+
+        return when (
+            assetDao.updateAssetAtomic(
+                id = assetId,
+                workspaceId = workspaceId,
+                expectedVersion = expectedVersion,
+                assetTag = trimmedTag,
+                normalizedTag = normalizedTag,
+                manufacturer = trimmedManufacturer,
+                model = trimmedModel,
+                serialNumber = preservedSerial,
+                location = trimmedLocation,
+                category = draft.category.storageKey,
+                availability = draft.availability.storageKey,
+                updatedAt = now,
+                mutation = mutation
+            )
+        ) {
+            AssetDao.WRITE_OK -> AssetWriteResult.Success(candidate)
+            AssetDao.WRITE_DUPLICATE_TAG -> AssetWriteResult.DuplicateTag
+            AssetDao.WRITE_STALE_VERSION -> {
+                val latest = assetDao.getAssetById(workspaceId, assetId)
+                if (latest != null) AssetWriteResult.StaleVersion(latest.version) else AssetWriteResult.NotFound
+            }
+            else -> AssetWriteResult.NotFound
+        }
     }
 
-    private suspend fun attempt(block: suspend () -> Unit): Result<Unit> = try {
-        block()
-        Result.success(Unit)
-    } catch (cancel: kotlinx.coroutines.CancellationException) {
-        throw cancel
-    } catch (e: Exception) {
-        Result.failure(if (e is android.database.SQLException) IllegalStateException("Unable to save on this device") else e)
+    suspend fun setArchived(
+        workspaceId: String,
+        assetId: String,
+        expectedVersion: Long,
+        archive: Boolean
+    ): AssetWriteResult {
+        val existingBefore = assetDao.getAssetById(workspaceId, assetId)
+            ?: return AssetWriteResult.NotFound
+        if (existingBefore.version != expectedVersion) {
+            return AssetWriteResult.StaleVersion(existingBefore.version)
+        }
+
+        val now = clock()
+        val archivedAt = if (archive) now else null
+        val targetVersion = expectedVersion + 1L
+        val candidate = existingBefore.copy(
+            isArchived = archive,
+            archivedAt = archivedAt,
+            version = targetVersion,
+            updatedAt = now
+        )
+
+        val mutation = SyncMutationEntity(
+            mutationId = idGenerator(),
+            workspaceId = workspaceId,
+            entityId = assetId,
+            operation = if (archive) SyncMutationEntity.OP_ARCHIVE else SyncMutationEntity.OP_RESTORE,
+            baseVersion = expectedVersion,
+            targetVersion = targetVersion,
+            payloadJson = serializeAssetPayload(candidate),
+            status = SyncMutationEntity.STATUS_PENDING,
+            createdAt = now
+        )
+
+        return when (
+            assetDao.archiveAssetAtomic(
+                id = assetId,
+                workspaceId = workspaceId,
+                expectedVersion = expectedVersion,
+                isArchived = archive,
+                archivedAt = archivedAt,
+                updatedAt = now,
+                mutation = mutation
+            )
+        ) {
+            AssetDao.WRITE_OK -> AssetWriteResult.Success(candidate)
+            AssetDao.WRITE_STALE_VERSION -> {
+                val latest = assetDao.getAssetById(workspaceId, assetId)
+                if (latest != null) AssetWriteResult.StaleVersion(latest.version) else AssetWriteResult.NotFound
+            }
+            else -> AssetWriteResult.NotFound
+        }
+    }
+
+    private fun serializeAssetPayload(asset: AssetEntity): String {
+        return JSONObject().apply {
+            put("id", asset.id)
+            put("workspaceId", asset.workspaceId)
+            put("assetTag", asset.assetTag)
+            put("normalizedTag", asset.normalizedTag)
+            put("manufacturer", asset.manufacturer)
+            put("model", asset.model)
+            put("serialNumber", asset.serialNumber)
+            put("location", asset.location)
+            put("category", asset.category)
+            put("availability", asset.availability)
+            put("isArchived", asset.isArchived)
+            put("archivedAt", asset.archivedAt ?: JSONObject.NULL)
+            put("version", asset.version)
+            put("createdAt", asset.createdAt)
+            put("updatedAt", asset.updatedAt)
+        }.toString()
     }
 }
