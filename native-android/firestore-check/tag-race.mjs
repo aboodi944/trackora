@@ -20,7 +20,7 @@ const locks = `
       }
       function bound(uid, id, key) {
         let asset = getAfter(/databases/$(database)/documents/trackoraV2/$(uid)/assets/$(id)).data;
-        return asset.ownerUid == uid && asset.id == id && tagKey(asset.tag) == key;
+        return asset.ownerUid == uid && asset.id == id && !asset.deleted && tagKey(asset.tag) == key;
       }
       match /tagClaims/{key} {
         allow get: if isOwner(userId);
@@ -53,12 +53,29 @@ export function candidate(base) {
               || (get(claimPath(userId, old.tag)).data.assetId == assetId
                 && !existsAfter(claimPath(userId, old.tag))));
         }
+        // A deletion retains the record and its history. Only its own tag can be released.
+        function validRemoval(old, data) {
+          return isOwner(userId) && old.ownerUid == userId && old.id == assetId
+            && !old.deleted && old.status == 'available' && old.custodyHistory.size() == 0
+            && data.deleted == true && data.version is int && data.version == old.version + 1
+            && data.version <= 9007199254740991 && data.updatedAt is int
+            && data.updatedAt > old.updatedAt && data.updatedAt <= 9007199254740991
+            && data.deletedAt is int && data.deletedAt == data.updatedAt
+            && data.serverUpdatedAt == request.time
+            && data.diff(old).affectedKeys().hasOnly(['deleted','deletedAt','updatedAt',
+                'updatedByDevice','serverUpdatedAt','version'])
+            && get(claimPath(userId, old.tag)).data.assetId == assetId
+            && !existsAfter(claimPath(userId, old.tag))
+            && isValidAssetRecord(data, userId, assetId);
+        }
         allow get: if isOwner(userId) && isValidId(assetId);
         allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid;
         allow create: if validWrite(incoming()) && incoming().version == 1
           && incoming().status == 'available' && incoming().custodyHistory.size() == 0
           && incoming().serverCreatedAt == request.time;
-        allow update: if validEdit(existing(), incoming()) && validWrite(incoming());
+        allow update: if incoming().deleted == true
+          ? validRemoval(existing(), incoming())
+          : validEdit(existing(), incoming()) && validWrite(incoming());
         allow delete: if false;
       }
   `;
@@ -148,6 +165,56 @@ export async function verifyClaims(t, record) {
   assert.equal((await getDocFromServer(claim(fresh,tag))).exists(),false);
   await create(b,'reuse',tag);
   await assertFails(create(b,'duplicate',renamed));
+
+  const at = 1789000000001;
+  const removal = () => ({deleted:true, deletedAt:at, updatedAt:at, version:2, serverUpdatedAt:serverTimestamp()});
+  function remove(db, id, tag, extra={}) {
+    const batch = writeBatch(db);
+    batch.update(asset(db,id), {...removal(), ...extra});
+    batch.delete(claim(db,tag));
+    return batch.commit();
+  }
+  await t.test('only an atomic owner deletion releases a tag and preserves the deleted record', async () => {
+    const id = 'retire', tag = 'USB-007';
+    await create(a,id,tag);
+    const original = (await getDocFromServer(asset(b,id))).data();
+    await assertFails(deleteDoc(asset(a,id)));
+    await assertFails(updateDoc(asset(a,id),removal()));
+    await assertFails(remove(client('other'),id,tag));
+    for (const invalid of [{version:3}, {deletedAt:at-1}, {location:'stray edit'},
+      {updatedAt:at-1,deletedAt:at-1}, {serverUpdatedAt:original.serverUpdatedAt},
+      {updatedAt:at+0.5,deletedAt:at+0.5}]) {
+      await assertFails(remove(a,id,tag,invalid));
+    }
+    assert.deepEqual((await getDocFromServer(asset(b,id))).data(), original);
+    assert.equal((await getDocFromServer(claim(b,tag))).data().assetId,id);
+    await remove(a,id,tag);
+    const reader = client();
+    const deleted = (await getDocFromServer(asset(reader,id))).data();
+    assert.deepEqual(deleted,{...original,...removal(),serverUpdatedAt:deleted.serverUpdatedAt});
+    assert.equal((await getDocFromServer(claim(reader,tag))).exists(),false);
+    await assertFails(setDoc(claim(b,tag),{assetId:id}));
+    await assertFails(setDoc(asset(b,id),{...original,version:3,updatedAt:at+1,serverUpdatedAt:serverTimestamp()}));
+    await assertFails(deleteDoc(asset(b,id)));
+    await create(b,'replacement',tag.toLowerCase());
+    await assertFails(remove(a,id,tag));
+    assert.equal((await getDocFromServer(claim(reader,tag))).data().assetId,'replacement');
+    assert.deepEqual((await getDocFromServer(asset(reader,id))).data(),deleted);
+  });
+  await t.test('an offline edit and a deletion from the same revision cannot both commit', async () => {
+    const id = 'race', tag = 'DESK-009';
+    await create(a,id,tag);
+    const results = await Promise.allSettled([
+      updateDoc(asset(a,id),{location:'edited',version:2,updatedAt:at,serverUpdatedAt:serverTimestamp()}),
+      remove(b,id,tag)
+    ]);
+    assert.deepEqual(results.filter(r => r.status === 'rejected').map(r => r.reason.code),['permission-denied']);
+    const reader = client();
+    const row = (await getDocFromServer(asset(reader,id))).data();
+    const edited = results[0].status === 'fulfilled';
+    assert.deepEqual([row.version,row.deleted,row.location],[2,!edited,edited ? 'edited' : record(id).location]);
+    assert.equal((await getDocFromServer(claim(reader,tag))).data()?.assetId,edited ? id : undefined);
+  });
 
   await t.test('competing offline renames preserve the losing record and its original reservation', async () => {
     const uid = 'offlineRenames';
