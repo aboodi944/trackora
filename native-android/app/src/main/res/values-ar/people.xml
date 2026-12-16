@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_title">الموظفون</string>
+    <string name="people_back">رجوع</string>
+    <string name="people_add">إضافة موظف</string>
+    <string name="people_local_only">يتم حفظ سجلات الموظفين على هذا الجهاز فقط. لا تتم مزامنتها ولا تغيّر تعيين الأصول.</string>
+    <string name="people_search">البحث بالاسم أو الرقم أو البريد أو القسم</string>
+    <string name="people_active">نشط</string>
+    <string name="people_archived">مؤرشف</string>
+    <string name="people_empty">لا يوجد موظفون مطابقون</string>
+    <string name="people_name">الاسم الكامل (مطلوب)</string>
+    <string name="people_id">الرقم الوظيفي</string>
+    <string name="people_id_value">الرقم الوظيفي: %1$s</string>
+    <string name="people_email">البريد الإلكتروني للعمل</string>
+    <string name="people_department">القسم</string>
+    <string name="people_notes">ملاحظات</string>
+    <string name="people_edit">تعديل</string>
+    <string name="people_archive">أرشفة</string>
+    <string name="people_restore">استعادة</string>
+    <string name="people_archive_confirm">أرشفة %1$s؟ سيبقى السجل في الأرشيف.</string>
+    <string name="people_restore_confirm">استعادة %1$s إلى قائمة الموظفين النشطين؟</string>
+    <string name="people_save">حفظ</string>
+    <string name="people_cancel">إلغاء</string>
+    <string name="people_retry">إعادة تحميل</string>
+    <string name="people_invalid">أدخل اسماً وبريداً صالحاً إن تم إدخاله. تحقق من طول الحقول.</string>
+    <string name="people_duplicate">هذا الرقم الوظيفي أو البريد موجود بالفعل، بما في ذلك السجلات المؤرشفة.</string>
+    <string name="people_stale">تم تغيير السجل. افتحه مجدداً وحاول مرة أخرى.</string>
+    <string name="people_storage_error">تعذّر الوصول إلى دليل الموظفين. حاول مرة أخرى.</string>
+</resources>
