@@ -158,6 +158,35 @@ class AuthWorkspaceRobolectricTest {
         assertEquals(AssetViewModel.TestSync.OFF, vm.testSync.value)
     }
 
+    @Test fun failedSyncRetriesAfterOneMinuteAndStopsOnPause() = withSync("uid_A", true) { vm, starts, _ ->
+        val clock = testDispatcher.scheduler
+        clock.advanceTimeBy(59_999L)
+        clock.runCurrent()
+        assertEquals(1, starts.size)
+        clock.advanceTimeBy(1L)
+        clock.runCurrent()
+        assertEquals(listOf("uid_A", "uid_A"), starts)
+        vm.stopTestSync()
+        clock.advanceTimeBy(300_001L)
+        assertEquals(2, starts.size)
+        assertEquals(AssetViewModel.TestSync.OFF, vm.testSync.value)
+    }
+
+    @Test fun onlyTheNewAccountPollsAfterASwitch() = withSync("uid_A") { vm, starts, sessions ->
+        val clock = testDispatcher.scheduler
+        clock.advanceTimeBy(299_999L)
+        assertEquals(1, starts.size)
+        fakeGateway.currentUid = "uid_B"
+        fakeGateway.listener?.invoke("uid_B", null)
+        clock.advanceTimeBy(300_001L)
+        assertEquals(listOf("uid_A", "uid_B", "uid_B"), starts)
+        assertTrue(sessions.first()() == null)
+        vm.signOut(context)
+        clock.advanceTimeBy(300_001L)
+        assertEquals(3, starts.size)
+        assertTrue(sessions.all { it() == null })
+    }
+
     @After
     fun tearDown() {
         // Drain Room collectors before replacing Dispatchers.Main for the next test.

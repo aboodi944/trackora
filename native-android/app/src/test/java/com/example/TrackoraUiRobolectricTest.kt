@@ -46,6 +46,30 @@ class TrackoraUiRobolectricTest {
         viewModel = ViewModelProvider(store, AssetViewModel.provideFactory(AssetRepository(db.assetDao()), FakeAuthGateway()))[AssetViewModel::class.java]
     }
 
+    private fun checkSyncLabels(running: String, pending: String, off: String) {
+        val response = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val gateway = FakeAuthGateway("test_owner")
+        val factory = AssetViewModel.provideFactory(AssetRepository(db.assetDao()), gateway) { _, _ -> response.await() }
+        val account = ViewModelProvider(store, factory)["sync", AssetViewModel::class.java]
+        composeRule.setContent {
+            MyApplicationTheme { com.example.ui.screens.SettingsScreen(account) }
+        }
+        fun status(label: String) {
+            composeRule.onNodeWithTag("settings_sync_status").performScrollTo().assertIsDisplayed().assertTextContains(label)
+        }
+        status(running)
+        composeRule.runOnIdle { response.complete(false) }
+        status(pending)
+        composeRule.runOnIdle { account.stopTestSync() }
+        status(off)
+    }
+
+    @Test @Config(qualifiers = "en")
+    fun settingsShowsSyncAndPause() = checkSyncLabels("Syncing…", "Retry pending", "Off")
+
+    @Test @Config(qualifiers = "ar-ldrtl")
+    fun settingsShowsSyncAndPauseInArabic() = checkSyncLabels("جارٍ المزامنة…", "بانتظار إعادة المحاولة", "متوقفة")
+
     @After
     fun tearDown() {
         store.clear()

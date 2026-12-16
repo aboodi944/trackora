@@ -61,6 +61,9 @@ fun SettingsScreen(viewModel: AssetViewModel) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val currentWorkspace = state.scope
     val pendingMutations = state.pendingMutationCount
+    val sync by viewModel.testSync.collectAsStateWithLifecycle()
+    val ar = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
+    val accountSync = if (currentWorkspace is WorkspaceScope.Account) sync else AssetViewModel.TestSync.OFF
     val context = LocalContext.current
     val isGoogleSignInConfigured = remember {
         try {
@@ -272,7 +275,15 @@ fun SettingsScreen(viewModel: AssetViewModel) {
                         )
                         DetailRow(
                             label = stringResource(R.string.settings_cloud_status),
-                            value = stringResource(R.string.settings_cloud_status_value)
+                            value = when (accountSync) {
+                                AssetViewModel.TestSync.OFF -> stringResource(R.string.settings_cloud_status_value)
+                                AssetViewModel.TestSync.RUNNING -> if (ar) "جارٍ المزامنة…" else "Syncing…"
+                                AssetViewModel.TestSync.PENDING -> if (ar) "بانتظار إعادة المحاولة" else "Retry pending"
+                                AssetViewModel.TestSync.CHECKED -> if (pendingMutations > 0) {
+                                    if (ar) "تغييرات معلّقة" else "Changes pending"
+                                } else if (ar) "تم فحص الأصول" else "Assets checked"
+                            },
+                            valueTag = "settings_sync_status"
                         )
                         DetailRow(
                             label = stringResource(R.string.settings_pending_queue),
