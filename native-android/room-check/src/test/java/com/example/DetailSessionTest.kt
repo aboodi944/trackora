@@ -97,6 +97,26 @@ class DetailSessionTest {
         assertEquals("first", vm.loadAsset("shared")?.location)
     }
 
+    @Test fun rapidSwitchesNeverReopenAnEarlierEdit() = checkSession { vm ->
+        val read = async { vm.loadAsset("shared") }
+        held.await()
+        val opened = vm.inventoryState.value.generation
+        repeat(12) { index ->
+            val uid = if (index % 2 == 0) "second" else "first"
+            vm.setSearchQuery("private filter")
+            switchTo(uid)
+            yield()
+            val state = vm.inventoryState.value
+            assertEquals(opened + index + 1L, state.generation)
+            assertEquals(WorkspaceScope.Account(uid), state.scope)
+            assertEquals("", state.searchQuery)
+            assertTrue(state.assets.all { it.workspaceId == state.scope.id })
+        }
+        release.complete(Unit)
+        assertNull(read.await())
+        assertEquals("first", vm.loadAsset("shared")?.location)
+    }
+
     private fun supersedeLogin(vm: AssetViewModel): CompletableDeferred<Result<Pair<String, String>>> {
         vm.signOut(context)
         val first = CompletableDeferred<Result<Pair<String, String>>>()

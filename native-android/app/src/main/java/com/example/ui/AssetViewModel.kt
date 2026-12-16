@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class WorkspaceSummary(
@@ -309,31 +310,38 @@ class AssetViewModel(
             ) { assets, pendingCount ->
                 assets to pendingCount
             }.collect { (assets, pendingCount) ->
-                val current = _inventoryState.value
-                if (current.scope == scope && current.generation == generation) {
-                    _inventoryState.value = current.copy(
-                        assets = assets,
-                        pendingMutationCount = pendingCount
-                    )
+                // Retry against the latest state. A late Room emission cannot reinstate an old session.
+                _inventoryState.update { current ->
+                    if (current.scope == scope && current.generation == generation) {
+                        current.copy(assets = assets, pendingMutationCount = pendingCount)
+                    } else current
                 }
             }
         }
     }
 
+    private fun updateFilters(change: (WorkspaceInventoryState) -> WorkspaceInventoryState) {
+        val opened = _inventoryState.value
+        _inventoryState.update { current ->
+            if (current.scope == opened.scope && current.generation == opened.generation) change(current)
+            else current
+        }
+    }
+
     fun setSearchQuery(query: String) {
-        _inventoryState.value = _inventoryState.value.copy(searchQuery = query)
+        updateFilters { it.copy(searchQuery = query) }
     }
 
     fun setCategoryFilter(category: AssetCategory?) {
-        _inventoryState.value = _inventoryState.value.copy(selectedCategory = category)
+        updateFilters { it.copy(selectedCategory = category) }
     }
 
     fun setAvailabilityFilter(availability: AssetAvailability?) {
-        _inventoryState.value = _inventoryState.value.copy(selectedAvailability = availability)
+        updateFilters { it.copy(selectedAvailability = availability) }
     }
 
     fun setShowArchived(show: Boolean) {
-        _inventoryState.value = _inventoryState.value.copy(showArchived = show)
+        updateFilters { it.copy(showArchived = show) }
     }
 
     private fun stillOpen(opened: WorkspaceInventoryState): Boolean {
