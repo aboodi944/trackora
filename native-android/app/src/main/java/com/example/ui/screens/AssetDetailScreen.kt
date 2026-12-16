@@ -196,6 +196,7 @@ fun AssetDetailScreen(
                                     Column {
                                         Text(
                                             text = currentAsset.assetTag,
+                                            modifier = Modifier.testTag("detail_asset_tag_value"),
                                             style = MaterialTheme.typography.headlineSmall,
                                             fontFamily = TrackoraMonoFontFamily,
                                             fontWeight = FontWeight.Bold,

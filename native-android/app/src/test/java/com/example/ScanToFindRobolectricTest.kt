@@ -148,7 +148,7 @@ class ScanToFindRobolectricTest {
                 ui.onAllNodes(hasTestTag("detail_serial_value")).fetchSemanticsNodes().isNotEmpty()
             }
             ui.onNodeWithTag("detail_serial_value").assertTextContains("SHARED-SER")
-            ui.onNodeWithText("TAG-A", substring = false).assertIsDisplayed()
+            ui.onNodeWithTag("detail_asset_tag_value").assertTextEquals("TAG-A").assertIsDisplayed()
             ui.onNodeWithText("TAG-B", substring = false).assertDoesNotExist()
         }
     }
