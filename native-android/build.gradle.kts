@@ -20,3 +20,29 @@ project(":app") {
     }
   }
 }
+
+// Independent JVM checks for the standalone UI. Reuse the app's debug test classpath
+// (including the merged Android resources) without changing testDebugUnitTest's filters.
+project(":app") {
+  if (providers.gradleProperty("trackoraStandalone").orNull == "true") {
+    val verifyOfflineUi = tasks.register<Test>("verifyOfflineUi") {
+      group = "verification"
+      description = "Exercise the Compose inventory and sync states with in-memory Room and fake auth."
+      val debugTests = tasks.named<Test>("testDebugUnitTest").get()
+      testClassesDirs = debugTests.testClassesDirs
+      classpath = debugTests.classpath
+      systemProperty("robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2")
+      filter {
+        includeTestsMatching("com.example.TrackoraUiRobolectricTest")
+        includeTestsMatching("com.example.RequestCancellationTest")
+        isFailOnNoMatchingTests = true
+      }
+      testLogging { events("passed", "failed", "skipped") }
+    }
+    // The existing CI release check installs the complete SDK and runs lint without signing.
+    if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+      tasks.matching { it.name == "lintRelease" }.configureEach { dependsOn(verifyOfflineUi) }
+    }
+  }
+}
