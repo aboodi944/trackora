@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import com.example.data.AccountSessionGate
 import com.example.data.AppDatabase
 import com.example.data.AssetAvailability
@@ -136,6 +138,24 @@ class AssetViewModel(
 
     private var activeTicket: Long? = null
 
+    // Firebase can publish a completed login before its suspended caller resumes.
+    // Keep superseded attempts visible until the SDK has returned, even across logout.
+    private var unfinishedLogins = 0
+
+    private fun rejectSupersededOwner(uid: String?): Boolean {
+        if (unfinishedLogins == 0 || activeTicket != null || uid == null ||
+            (_authState.value as? AuthState.SignedIn)?.uid == uid) return false
+        accountSessionGate.signOut()
+        _authState.value = AuthState.SignedOut
+        if (_inventoryState.value.scope is WorkspaceScope.Account) setWorkspace(WorkspaceScope.DEFAULT)
+        try {
+            if (uid == authGateway.getCurrentUserUid()) authGateway.forceClearStaleUser()
+        } catch (_: Exception) {
+            // Stay signed out until an explicit login succeeds.
+        }
+        return true
+    }
+
     private val _inventoryState = MutableStateFlow(
         WorkspaceInventoryState(
             scope = WorkspaceScope.DEFAULT,
@@ -206,6 +226,7 @@ class AssetViewModel(
                     }
                     return@addAuthStateListener
                 }
+                if (rejectSupersededOwner(uid)) return@addAuthStateListener
                 if (_authState.value !is AuthState.SignedIn || (_authState.value as AuthState.SignedIn).uid != uid) {
                     _authState.value = AuthState.SignedIn(email ?: uid, uid)
                     setAuthenticatedWorkspace(uid)
@@ -306,14 +327,28 @@ class AssetViewModel(
         _inventoryState.value = _inventoryState.value.copy(showArchived = show)
     }
 
+    private fun stillOpen(opened: WorkspaceInventoryState): Boolean {
+        val current = _inventoryState.value
+        return current.generation == opened.generation && current.scope == opened.scope
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun observeAsset(assetId: String): Flow<AssetEntity?> {
-        return repository.observeAsset(_inventoryState.value.scope.id, assetId)
+        val opened = _inventoryState.value
+        // Cancel the Room subscription on workspace change. A reused ID must never retarget this screen.
+        return inventoryState.map { it.generation }.distinctUntilChanged().flatMapLatest { generation ->
+            if (generation == opened.generation && stillOpen(opened)) {
+                repository.observeAsset(opened.scope.id, assetId)
+            } else kotlinx.coroutines.flow.flowOf(null)
+        }.map { asset ->
+            asset?.takeIf { stillOpen(opened) && it.workspaceId == opened.scope.id && it.id == assetId }
+        }.distinctUntilChanged()
     }
 
     suspend fun loadAsset(assetId: String): AssetEntity? {
-        val state = _inventoryState.value
-        val asset = repository.getAssetById(state.scope.id, assetId)
-        return if (asset != null && asset.workspaceId == state.scope.id) asset else null
+        val opened = _inventoryState.value
+        val asset = repository.getAssetById(opened.scope.id, assetId)
+        return asset?.takeIf { stillOpen(opened) && it.workspaceId == opened.scope.id && it.id == assetId }
     }
 
     fun saveAsset(
@@ -386,6 +421,7 @@ class AssetViewModel(
     fun checkCurrentUser() {
         if (activeTicket != null || !accountSessionGate.acceptsListener()) return
         val uid = try { authGateway.getCurrentUserUid() } catch (_: Exception) { null }
+        if (rejectSupersededOwner(uid)) return
         if (!uid.isNullOrBlank()) {
             _authState.value = AuthState.SignedIn(uid, uid)
             setAuthenticatedWorkspace(uid)
@@ -402,6 +438,7 @@ class AssetViewModel(
             return
         }
         stopTestSync()
+        unfinishedLogins++
         activeTicket = ticket
         _authState.value = AuthState.SigningIn
 
@@ -412,6 +449,11 @@ class AssetViewModel(
                 Result.failure(e)
             }
 
+            if (activeTicket != ticket && result.isSuccess) {
+                val live = try { authGateway.getCurrentUserUid() } catch (_: Exception) { null }
+                if (live == result.getOrNull()?.first) rejectSupersededOwner(live)
+            }
+            unfinishedLogins--
             if (activeTicket != ticket) {
                 if (result.isFailure) {
                     onResult(false, "Sign-in failed")
@@ -420,7 +462,7 @@ class AssetViewModel(
             }
             activeTicket = null
 
-            val firebaseUid = authGateway.getCurrentUserUid()
+            val firebaseUid = try { authGateway.getCurrentUserUid() } catch (_: Exception) { null }
             result.fold(
                 onSuccess = { (uid, email) ->
                     val accepted = accountSessionGate.finish(ticket, uid, firebaseUid)
