@@ -13,7 +13,7 @@ Never migrate or even inspect old inventory, accounts, licenses or backups.
 | Calm cobalt light/dark Material theme; tonal cards, status colors, rounded controls, header and 4-item Home/Assets/Audits/More navigation | Different blue/cyan palette, 3 destinations | First pass: original palette and status colors, More icon/label, System/Light/Dark choice. Finish spacing, header, responsive tablet layout, four real destinations once audits exist; screenshot comparisons. |
 | Languages, including English/Arabic/Spanish/French/Persian/Japanese; RTL; dynamic colors; font and system theme | English/Arabic resources, system theme | Restore original language selector, persistence and RTL; translations for each new screen, opt-in dynamic colors, contrast and large text checks. |
 | Dashboard widgets, asset totals and status filters, value and warranty, loan and attention lists | Active/available/assigned/maintenance, archive, needs attention, clean start | Second pass: original portfolio hierarchy and status tiles, actionable scoped status/archive filters, scan/add shortcuts and recent assets (up to four, scoped and sorted). Customizable widgets, fleet valuation, warranty/loan reminders and screenshots remain pending; no fake financial data. |
-| Inventory list search, saved filters, categories, details, add/edit, selection, archive, refresh | Basic CRUD/filtering, archive, scanner, sync | Match original form/details/search and saved-view interaction. Add custom categories, hardware spec, financial/lifecycle, assignment fields, audit date, notes, conflict-safe persistence. Preserve leading-zero tags/serials. |
+| Inventory list search, saved filters, categories, details, add/edit, selection, archive, refresh | Basic CRUD/filtering, archive, scanner, sync | Named workspace-scoped saved views now implemented for the existing search/category/status/archive filters; restore warranty and attention filters once their models exist. Match original form/details/search. Add custom categories, hardware spec, financial/lifecycle, assignment fields, audit date, notes, conflict-safe persistence. Preserve leading-zero tags/serials. |
 | Scan QR/barcode, asset lookup, labels/print | Native scanner and label/PDF flow | Verify original scanner modes, physical camera lookup, label dimensions, printing/sharing, permissions and errors. |
 | Audits, locations, expected/scanned/verified/missing, review, history | No audit model or screen | Persist scoped audit session and snapshots, deduplicate scans, show missing assets without automatically changing inventory, finish/cancel/history; add real Audits tab. |
 | People directory and equipment custody (employee profile, signature, handover/return, condition, document/print) | Assignment status only | Persist scoped people, assignment, return and immutable custody history; signed documents, multi-item handover, safe availability checks and current-data history. |
@@ -55,3 +55,17 @@ src/i18n/translations.ts, src/services. All references are source code only.
   Full debug/Robolectric suite and physical device UI/camera remain pending;
   the offline toolchain does not have debug/test dependencies.
 - No schema, authentication, cloud namespace, dataset, or published build changes.
+
+
+## Increment 3: saved inventory views
+- Original-style saved-filter chooser with named views, restore, delete and
+  duplicate-name validation; existing search/category/availability/archive
+  filters restore atomically and only for the current workspace generation.
+- Stored privately on device under a new 2.0-only preference namespace with
+  per-scope hashes; 30-view bound, explicit storage errors, no legacy reuse.
+- English and Arabic strings, persistent-store regression suite and UI test.
+- Release compile, manifest processing and lint passed locally; 5 saved-view
+  model sanity checks passed against native release classes, plus 35 existing
+  dashboard/theme checks. Full Android storage/UI tests still require CI.
+- Warranty/overdue/pickup/audit attention filters remain pending until their
+  original data models and safe behavior are restored.
