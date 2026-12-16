@@ -1,0 +1,530 @@
+name: Trackora isolated offline release build kit
+on:
+  push:
+    branches: [native-2.0]
+    paths:
+      - '.github/workflows/trackora-release-build-kit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: trackora-native-release-kit
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.ref == 'refs/heads/native-2.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GRADLE_USER_HOME: ${{ runner.temp }}/trackora-gradle-home
+      KEYSTORE_PATH: ${{ runner.temp }}/offline-fixture.p12
+      STORE_PASSWORD: android
+      KEY_PASSWORD: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 27dce6980b4bdf10165d9d91c6122d590ad38d4c
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+          cache-disabled: true
+      - name: Prime dependencies using offline fixture, never real Firebase credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "27dce6980b4bdf10165d9d91c6122d590ad38d4c"
+          test ! -e native-android/app/src/release/google-services.json
+          test ! -e native-android/app/src/debug/google-services.json
+          test ! -e native-android/app/google-services.json
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36.1' 'build-tools;36.0.0' >/dev/null
+          keytool -genkeypair -alias upload -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=Offline build fixture only' -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" >/dev/null 2>&1
+          gradle -p native-android -PtrackoraStandalone=true --no-configuration-cache --no-daemon --max-workers=2 :app:bundleRelease
+          test -s native-android/app/build/outputs/bundle/release/app-release.aab
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          paths = list(pathlib.Path('native-android/app/build/intermediates/merged_manifest/release').rglob('AndroidManifest.xml'))
+          assert len(paths) == 1, 'Missing merged manifest'
+          root = ET.parse(paths[0]).getroot()
+          n = '{http://schemas.android.com/apk/res/android}'
+          assert root.attrib['package'] == 'com.trackora.itassets'
+          assert root.attrib[n+'versionCode'] == '44'
+          assert root.attrib[n+'versionName'] == '2.0.0-alpha01'
+          assert root.find('application').get(n+'debuggable','false') == 'false'
+          perms = {x.get(n+'name') for x in root.findall('uses-permission')}
+          print('Verified fixture bundle metadata; AD_ID declared:', 'com.google.android.gms.permission.AD_ID' in perms)
+          PY
+      - name: Assemble a private portable toolchain with only public dependencies and pinned source
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          KIT="$RUNNER_TEMP/trackora-kit"
+          mkdir -p "$KIT/gradle-home/caches" "$KIT/sdk/platforms" "$KIT/sdk/build-tools" "$KIT/source"
+          GRADLE_DIR="$(dirname "$(dirname "$(readlink -f "$(command -v gradle)")")")"
+          cp -a "$GRADLE_DIR" "$KIT/gradle"
+          cp -a "$JAVA_HOME" "$KIT/jdk"
+          cp -a "$GRADLE_USER_HOME/caches/modules-2" "$KIT/gradle-home/caches/"
+          find "$KIT/gradle-home" -type f \( -name '*.lock' -o -name gc.properties \) -delete
+          cp -a "$ANDROID_HOME/platforms/android-36.1" "$KIT/sdk/platforms/"
+          cp -a "$ANDROID_HOME/build-tools/36.0.0" "$KIT/sdk/build-tools/"
+          if test -d "$ANDROID_HOME/platform-tools"; then cp -a "$ANDROID_HOME/platform-tools" "$KIT/sdk/"; fi
+          if test -d "$ANDROID_HOME/licenses"; then cp -a "$ANDROID_HOME/licenses" "$KIT/sdk/"; fi
+          git archive HEAD native-android | tar -xf - -C "$KIT/source"
+          test ! -e "$KIT/source/native-android/app/src/release/google-services.json"
+          test ! -e "$KIT/source/native-android/app/src/debug/google-services.json"
+          test ! -e "$KIT/source/native-android/app/google-services.json"
+          printf '%s\n' "$(git rev-parse HEAD)" > "$KIT/SOURCE_COMMIT"
+          du -sh "$KIT"
+      - name: Verify portable kit builds fresh release with network-independent Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          KIT="$RUNNER_TEMP/trackora-kit"
+          VERIFY="$RUNNER_TEMP/trackora-kit-verify"
+          mkdir -p "$VERIFY"
+          cp -a "$KIT/source/native-android" "$VERIFY/native-android"
+          export JAVA_HOME="$KIT/jdk"
+          export ANDROID_HOME="$KIT/sdk"
+          export ANDROID_SDK_ROOT="$KIT/sdk"
+          export GRADLE_USER_HOME="$KIT/gradle-home"
+          export PATH="$JAVA_HOME/bin:$KIT/gradle/bin:$PATH"
+          "$KIT/gradle/bin/gradle" -p "$VERIFY/native-android" -PtrackoraStandalone=true --offline --no-configuration-cache --no-daemon --max-workers=2 :app:bundleRelease
+          test -s "$VERIFY/native-android/app/build/outputs/bundle/release/app-release.aab"
+          echo 'Portable offline fixture bundle rebuilt successfully; never distribute fixture bundle.'
+          rm -rf "$KIT/gradle-home/daemon" "$KIT/gradle-home/notifications" "$KIT/gradle-home/native" "$KIT/gradle-home/workers"
+          find "$KIT/gradle-home" -type f \( -name '*.lock' -o -name gc.properties \) -delete
+          rm -rf "$KIT/gradle-home/caches/9.3.1" "$KIT/gradle-home/caches/journal-1" "$KIT/gradle-home/caches/transforms-3" "$KIT/gradle-home/caches/transforms-4"
+      - name: Encrypt toolchain for repository owner's local release workspace; never export fixture AAB or any signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p release-kit-transfer
+          cat > "$RUNNER_TEMP/transport-public.pem" <<'PUBKEY'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAwtojb+D0S6dCkm5qIbS6
+          Iw38tI62lytd2EUBRhG30cHACkwSEcEPoGJPCTs3fTr7ykzXg0obVz/hDd+M0k/J
+          yzKXRtyuI9Hame+ogpkyHv81hlv4saicoK3nQsJhKwkQzb+QbZH6p9fRNLZ0KeXB
+          xsXJSv14tV3TCs15hjsIVwSF51j/Ayb97xVF4IwF7s1nzB8L7sKh1hTslRBAFmF0
+          duux3jML3FbqVFoPEQPOgg/1gprkcvLkDsOd178JAcP4h+Krm89Jmvl+GSqnovPx
+          yisWfKDjxH6K47IQy7zmZuBEUWzTA3kIeItzejYO9G8F1iGZdf9K9PZixBl2sMIi
+          NT2tP65d5RA9SkdGSYuWR1IRluONIMQS4+gAIPOT2D+MBo1ZA4GcqE8CxzZLx2Ew
+          o5Ern5M/aJ9mvTp4bnfx2Dz6BG2IkT6P0Bhsr0qSbpZoZ9iYDaE4Hkzpw5Qxbo/J
+          OVfDU3to66JxTnN3XoD9pxC8UnONsr/VHWSU7MZClYvHAgMBAAE=
+          -----END PUBLIC KEY-----
+          PUBKEY
+          openssl rand -hex 32 > "$RUNNER_TEMP/transport-aes-key"
+          openssl pkeyutl -encrypt -pubin -inkey "$RUNNER_TEMP/transport-public.pem" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$RUNNER_TEMP/transport-aes-key" -out release-kit-transfer/key.enc
+          tar -czf "$RUNNER_TEMP/trackora-kit.tar.gz" -C "$RUNNER_TEMP" trackora-kit
+          sha256sum "$RUNNER_TEMP/trackora-kit.tar.gz" | cut -d ' ' -f1 > release-kit-transfer/plaintext-sha256.txt
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 -pass file:"$RUNNER_TEMP/transport-aes-key" -in "$RUNNER_TEMP/trackora-kit.tar.gz" -out "$RUNNER_TEMP/trackora-kit.enc"
+          sha256sum "$RUNNER_TEMP/trackora-kit.enc" | cut -d ' ' -f1 > release-kit-transfer/ciphertext-sha256.txt
+          split -b 48M -d -a 3 "$RUNNER_TEMP/trackora-kit.enc" release-kit-transfer/part-
+          find release-kit-transfer -maxdepth 1 -name 'part-*' -printf '%f\n' | sort > release-kit-transfer/parts.txt
+          count=$(wc -l < release-kit-transfer/parts.txt)
+          test "$count" -gt 0
+          test "$count" -le 48
+          echo "Encrypted ${count} parts for local offline build."
+          rm -f "$RUNNER_TEMP/transport-aes-key" "$RUNNER_TEMP/trackora-kit.tar.gz" "$RUNNER_TEMP/trackora-kit.enc"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trackora-release-kit-manifest
+          path: |
+            release-kit-transfer/key.enc
+            release-kit-transfer/plaintext-sha256.txt
+            release-kit-transfer/ciphertext-sha256.txt
+            release-kit-transfer/parts.txt
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-000') != '' }}
+        with:
+          name: trackora-release-kit-part-000
+          path: release-kit-transfer/part-000
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-001') != '' }}
+        with:
+          name: trackora-release-kit-part-001
+          path: release-kit-transfer/part-001
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-002') != '' }}
+        with:
+          name: trackora-release-kit-part-002
+          path: release-kit-transfer/part-002
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-003') != '' }}
+        with:
+          name: trackora-release-kit-part-003
+          path: release-kit-transfer/part-003
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-004') != '' }}
+        with:
+          name: trackora-release-kit-part-004
+          path: release-kit-transfer/part-004
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-005') != '' }}
+        with:
+          name: trackora-release-kit-part-005
+          path: release-kit-transfer/part-005
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-006') != '' }}
+        with:
+          name: trackora-release-kit-part-006
+          path: release-kit-transfer/part-006
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-007') != '' }}
+        with:
+          name: trackora-release-kit-part-007
+          path: release-kit-transfer/part-007
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-008') != '' }}
+        with:
+          name: trackora-release-kit-part-008
+          path: release-kit-transfer/part-008
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-009') != '' }}
+        with:
+          name: trackora-release-kit-part-009
+          path: release-kit-transfer/part-009
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-010') != '' }}
+        with:
+          name: trackora-release-kit-part-010
+          path: release-kit-transfer/part-010
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-011') != '' }}
+        with:
+          name: trackora-release-kit-part-011
+          path: release-kit-transfer/part-011
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-012') != '' }}
+        with:
+          name: trackora-release-kit-part-012
+          path: release-kit-transfer/part-012
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-013') != '' }}
+        with:
+          name: trackora-release-kit-part-013
+          path: release-kit-transfer/part-013
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-014') != '' }}
+        with:
+          name: trackora-release-kit-part-014
+          path: release-kit-transfer/part-014
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-015') != '' }}
+        with:
+          name: trackora-release-kit-part-015
+          path: release-kit-transfer/part-015
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-016') != '' }}
+        with:
+          name: trackora-release-kit-part-016
+          path: release-kit-transfer/part-016
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-017') != '' }}
+        with:
+          name: trackora-release-kit-part-017
+          path: release-kit-transfer/part-017
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-018') != '' }}
+        with:
+          name: trackora-release-kit-part-018
+          path: release-kit-transfer/part-018
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-019') != '' }}
+        with:
+          name: trackora-release-kit-part-019
+          path: release-kit-transfer/part-019
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-020') != '' }}
+        with:
+          name: trackora-release-kit-part-020
+          path: release-kit-transfer/part-020
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-021') != '' }}
+        with:
+          name: trackora-release-kit-part-021
+          path: release-kit-transfer/part-021
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-022') != '' }}
+        with:
+          name: trackora-release-kit-part-022
+          path: release-kit-transfer/part-022
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-023') != '' }}
+        with:
+          name: trackora-release-kit-part-023
+          path: release-kit-transfer/part-023
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-024') != '' }}
+        with:
+          name: trackora-release-kit-part-024
+          path: release-kit-transfer/part-024
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-025') != '' }}
+        with:
+          name: trackora-release-kit-part-025
+          path: release-kit-transfer/part-025
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-026') != '' }}
+        with:
+          name: trackora-release-kit-part-026
+          path: release-kit-transfer/part-026
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-027') != '' }}
+        with:
+          name: trackora-release-kit-part-027
+          path: release-kit-transfer/part-027
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-028') != '' }}
+        with:
+          name: trackora-release-kit-part-028
+          path: release-kit-transfer/part-028
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-029') != '' }}
+        with:
+          name: trackora-release-kit-part-029
+          path: release-kit-transfer/part-029
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-030') != '' }}
+        with:
+          name: trackora-release-kit-part-030
+          path: release-kit-transfer/part-030
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-031') != '' }}
+        with:
+          name: trackora-release-kit-part-031
+          path: release-kit-transfer/part-031
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-032') != '' }}
+        with:
+          name: trackora-release-kit-part-032
+          path: release-kit-transfer/part-032
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-033') != '' }}
+        with:
+          name: trackora-release-kit-part-033
+          path: release-kit-transfer/part-033
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-034') != '' }}
+        with:
+          name: trackora-release-kit-part-034
+          path: release-kit-transfer/part-034
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-035') != '' }}
+        with:
+          name: trackora-release-kit-part-035
+          path: release-kit-transfer/part-035
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-036') != '' }}
+        with:
+          name: trackora-release-kit-part-036
+          path: release-kit-transfer/part-036
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-037') != '' }}
+        with:
+          name: trackora-release-kit-part-037
+          path: release-kit-transfer/part-037
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-038') != '' }}
+        with:
+          name: trackora-release-kit-part-038
+          path: release-kit-transfer/part-038
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-039') != '' }}
+        with:
+          name: trackora-release-kit-part-039
+          path: release-kit-transfer/part-039
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-040') != '' }}
+        with:
+          name: trackora-release-kit-part-040
+          path: release-kit-transfer/part-040
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-041') != '' }}
+        with:
+          name: trackora-release-kit-part-041
+          path: release-kit-transfer/part-041
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-042') != '' }}
+        with:
+          name: trackora-release-kit-part-042
+          path: release-kit-transfer/part-042
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-043') != '' }}
+        with:
+          name: trackora-release-kit-part-043
+          path: release-kit-transfer/part-043
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-044') != '' }}
+        with:
+          name: trackora-release-kit-part-044
+          path: release-kit-transfer/part-044
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-045') != '' }}
+        with:
+          name: trackora-release-kit-part-045
+          path: release-kit-transfer/part-045
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-046') != '' }}
+        with:
+          name: trackora-release-kit-part-046
+          path: release-kit-transfer/part-046
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('release-kit-transfer/part-047') != '' }}
+        with:
+          name: trackora-release-kit-part-047
+          path: release-kit-transfer/part-047
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
