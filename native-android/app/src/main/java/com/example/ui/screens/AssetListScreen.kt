@@ -49,6 +49,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -107,6 +108,7 @@ fun AssetListScreen(
     val allWorkspaceAssets = state.assets
 
     var showFilters by remember { mutableStateOf(false) }
+    var showSavedViews by remember(state.scope, state.generation) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val hasActiveFilter = selectedCategory != null || selectedAvailability != null
 
@@ -376,7 +378,7 @@ fun AssetListScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
@@ -391,6 +393,16 @@ fun AssetListScreen(
                         label = { Text(stringResource(R.string.filter_archived)) },
                         modifier = Modifier.testTag("filter_archived_chip")
                     )
+                    TextButton(
+                        onClick = { showSavedViews = true },
+                        modifier = Modifier.testTag("saved_views_button")
+                    ) {
+                        Text(stringResource(R.string.saved_views_title))
+                    }
+                }
+
+                if (showSavedViews) {
+                    SavedViewsDialog(state, viewModel) { showSavedViews = false }
                 }
 
                 AnimatedVisibility(
