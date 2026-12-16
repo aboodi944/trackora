@@ -163,4 +163,17 @@
     <string name="home_recent_assets">الأصول الأخيرة</string>
     <string name="home_view_all">عرض الكل</string>
     <string name="home_archive_count">الأصول المؤرشفة: %1$d</string>
+
+    <string name="saved_views_title">طرق العرض المحفوظة</string>
+    <string name="saved_views_device_hint">الفلاتر المحفوظة على هذا الجهاز لمساحة العمل الحالية فقط.</string>
+    <string name="saved_views_loading">جارٍ تحميل طرق العرض…</string>
+    <string name="saved_views_empty">لا توجد طرق عرض محفوظة بعد.</string>
+    <string name="saved_views_remove">إزالة %1$s</string>
+    <string name="saved_views_name">اسم طريقة العرض</string>
+    <string name="saved_views_save">حفظ الفلاتر الحالية</string>
+    <string name="saved_views_duplicate">توجد طريقة عرض بهذا الاسم.</string>
+    <string name="saved_views_limit">يمكنك حفظ 30 طريقة عرض.</string>
+    <string name="saved_views_invalid">أدخل اسمًا واستخدم بحثًا لا يتجاوز 256 حرفًا.</string>
+    <string name="saved_views_storage_error">تعذرت قراءة طرق العرض أو حفظها على هذا الجهاز.</string>
+    <string name="saved_views_close">إغلاق</string>
 </resources>
