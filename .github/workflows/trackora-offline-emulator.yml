@@ -82,7 +82,7 @@ jobs:
             echo "Running $1"
             timeout 120 adb shell am instrument -w -e isolated yes -e class "$1" com.trackora.itassets.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/check.log"
             grep -Fq 'OK (1 test)' "$RUNNER_TEMP/check.log"
-            ! grep -Eq '^INSTRUMENTATION_STATUS_CODE: (-3|-4)
+            ! grep -Eq '^INSTRUMENTATION_STATUS_CODE: (-3|-4)$' "$RUNNER_TEMP/check.log"
           }
           run_check "com.example.OfflineEmulatorTest#blankFormAndOfflineCreate"
           adb shell am force-stop com.trackora.itassets.debug
@@ -90,11 +90,3 @@ jobs:
           run_check "com.example.OfflineEmulatorTest#copySerialBetweenEditableFields"
           run_check "com.example.OfflineEmulatorTest#printDialogAndReadableQr"
           echo "Four fresh 2.0 runtime checks passed; no migration, backend, signing, or distribution performed."
- "$RUNNER_TEMP/check.log"
-          }
-          run_check "com.example.OfflineEmulatorTest#blankFormAndOfflineCreate"
-          adb shell am force-stop com.trackora.itassets.debug
-          run_check "com.example.OfflineEmulatorTest#savedRecordAfterProcessRestart"
-          run_check "com.example.OfflineEmulatorTest#copySerialBetweenEditableFields"
-          run_check "com.example.OfflineEmulatorTest#printDialogAndReadableQr"
-          run_check "com.example.data.GuestStorageEmulatorTest#importTwicePreservesGuestSerialAndQueue"
