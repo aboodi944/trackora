@@ -158,4 +158,9 @@
     <string name="theme_system">System default</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+
+    <string name="home_active_assets">Active assets</string>
+    <string name="home_recent_assets">Recent assets</string>
+    <string name="home_view_all">View all</string>
+    <string name="home_archive_count">Archived assets: %1$d</string>
 </resources>
