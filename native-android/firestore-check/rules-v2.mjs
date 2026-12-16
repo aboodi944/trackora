@@ -83,7 +83,8 @@ service cloud.firestore {
         }
         function validEdit(old, data) {
           return old.ownerUid == userId && old.id == assetId && old.deleted == false
-            && data.version == old.version + 1 && data.updatedAt >= old.updatedAt
+            // A clean Room restore advances only when both version and time increase.
+            && data.version == old.version + 1 && data.updatedAt > old.updatedAt
             && data.diff(old).affectedKeys().hasOnly(['tag', 'serialNumber', 'manufacturer',
                 'model', 'location', 'category', 'version', 'updatedAt', 'updatedByDevice', 'serverUpdatedAt'])
             && (tagKey(old.tag) == tagKey(data.tag)

@@ -75,7 +75,7 @@ for (const [name, makeClient] of [
     const key = createHash('sha256').update('tr-first').digest('hex');
     await assertFails(getDocFromServer(doc(db, 'trackoraV2', owner, 'tagClaims', key)));
     await assertFails(setDoc(asset(db,'new'), record('new')));
-    await assertFails(updateDoc(asset(db), {location:'Other', version:2, serverUpdatedAt:serverTimestamp()}));
+    await assertFails(updateDoc(asset(db), {location:'Other', version:2, updatedAt:1789000000001, serverUpdatedAt:serverTimestamp()}));
     await assertFails(deleteDoc(asset(db)));
     await assertFails(getDocFromServer(doc(db,'trackoraV2',owner,'licenses','license1')));
   });
@@ -109,7 +109,7 @@ test('concurrent version-checked edits commit once and the other client sees the
   assert.equal(winners.length,1);
   assert.equal(await edit(client(), 'Stale'), null);
   const stale = client();
-  await assertFails(updateDoc(asset(stale), {version:2, location:'Stale', serverUpdatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(asset(stale), {version:2, location:'Stale', updatedAt:1789000000002, serverUpdatedAt:serverTimestamp()}));
   const row = (await getDocFromServer(asset(client()))).data();
   assert.deepEqual([row.version,row.location,row.serialNumber],[2,winners[0],'000043']);
 });
@@ -253,7 +253,7 @@ test('unsupported asset values cannot prevent a fresh 2.0 reader from restoring 
   assert.equal((await getDocFromServer(item(db))).exists(), false);
   assert.equal((await getDocFromServer(claim(db))).exists(), false);
   await create(db);
-  await assertFails(updateDoc(item(db), {version:2, model:' ', serverUpdatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(item(db), {version:2, model:' ', updatedAt:1789000000001, serverUpdatedAt:serverTimestamp()}));
   assert.equal((await getDocFromServer(item(fresh()))).data().version, 1);
 });
 
@@ -298,3 +298,60 @@ for (const concurrent of [false, true]) {
       }
     });
 }
+
+test('an edit must advance the restore clock even after an offline device clock rollback', async () => {
+  const {item, claim, create, fresh} = devicePair('editClock');
+  const writer = fresh();
+  await create(writer);
+  const initial = (await getDocFromServer(item(writer))).data();
+  const change = updatedAt => updateDoc(item(writer), {version:2, location:'Desk B', updatedAt,
+    updatedByDevice:'clientB', serverUpdatedAt:serverTimestamp()});
+  for (const at of [initial.updatedAt - 1, initial.updatedAt, initial.updatedAt + 0.5]) {
+    await assertFails(change(at));
+    assert.deepEqual((await getDocFromServer(item(fresh()))).data(), initial);
+  }
+  await change(initial.updatedAt + 1);
+  const reader = fresh();
+  const row = (await getDocFromServer(item(reader))).data();
+  assert.deepEqual([row.version, row.updatedAt, row.location], [2, initial.updatedAt + 1, 'Desk B']);
+  assert.equal((await getDocFromServer(claim(reader))).data().assetId, initial.id);
+});
+
+test('an offline deletion cannot release a tag after another client has edited the asset',
+  {timeout:30000}, async () => {
+    const {item, claim, create, fresh} = devicePair('delayedRemoval');
+    const a = fresh(), b = fresh();
+    await create(a);
+    const base = (await getDocFromServer(item(b))).data();
+    const at = base.updatedAt + 2;
+    const remove = db => {
+      const batch = writeBatch(db);
+      batch.update(item(db), {deleted:true, updatedAt:at, deletedAt:at, version:2,
+        updatedByDevice:'clientB', serverUpdatedAt:serverTimestamp()});
+      batch.delete(claim(db));
+      return batch.commit();
+    };
+    await disableNetwork(b);
+    let denied;
+    try {
+      denied = assertFails(remove(b));
+      const pending = await getDocFromCache(item(b));
+      assert.equal(pending.metadata.hasPendingWrites, true);
+      assert.equal(pending.data().deleted, true);
+      await updateDoc(item(a), {location:'Room A', version:2, updatedAt:base.updatedAt + 1,
+        updatedByDevice:'clientA', serverUpdatedAt:serverTimestamp()});
+    } finally {
+      await enableNetwork(b);
+      await denied;
+    }
+    await assertFails(remove(b));
+    for (const db of [b, fresh()]) {
+      const result = await getDocFromServer(item(db));
+      assert.equal(result.metadata.hasPendingWrites, false);
+      assert.equal(result.metadata.fromCache, false);
+      const row = result.data();
+      assert.deepEqual([row.version, row.deleted, row.location, row.serialNumber],
+        [2, false, 'Room A', base.serialNumber]);
+      assert.equal((await getDocFromServer(claim(db))).data().assetId, base.id);
+    }
+  });
