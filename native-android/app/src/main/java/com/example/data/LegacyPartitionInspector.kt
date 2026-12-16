@@ -105,12 +105,13 @@ class LegacyPartitionInspector(
         json.endArray()
     }
 
-    private fun record(json: JsonReader): String {
+    private fun record(json: JsonReader, queued: Boolean = false): String {
         var key = ""
         var owner: String? = null
         json.fields { name ->
             when (name) {
                 "id" -> key = json.string()
+                "version" -> if (queued) check(json.integer() in 1L..9_007_199_254_740_991L) else json.skipValue()
                 "ownerUid" -> if (json.peek() == JsonToken.NULL) json.nextNull() else owner = json.string()
                 else -> json.skipValue()
             }
@@ -131,7 +132,10 @@ class LegacyPartitionInspector(
                 "entityType" -> type = json.string()
                 "action" -> action = json.string()
                 "entityId" -> entity = json.string()
-                "payload" -> payload = record(json)
+                "payload" -> payload = record(json, queued = true)
+                // Older entries may omit metadata. Never round or reset a supplied build 43 value.
+                "baseVersion", "queuedAt", "retryCount", "lastAttemptAt", "nextRetryAt" ->
+                    check(json.integer() in 0L..9_007_199_254_740_991L)
                 else -> json.skipValue()
             }
         }

@@ -122,6 +122,27 @@ class LegacyPartitionBoundaryTest {
         assertEquals(raw, LegacyPartitionInspector({ if (it == queue) raw else null }, "a").inspect().outboxJson)
     }
 
+    @Test fun queueRejectsUnsafeRetryAndBaseMetadata() {
+        val key = "trackora_sync_outbox_v2_local"
+        val op = """{"opKey":"asset:x","entityType":"asset","action":"upsert","entityId":"x","payload":{"id":"x","version":5}"""
+        for (field in listOf("baseVersion", "queuedAt", "retryCount", "lastAttemptAt", "nextRetryAt")) {
+            for (bad in listOf("null", "-1", "1.5", "\"1\"", "9007199254740992")) {
+                rejected(key, """[$op,"$field":$bad}]""")
+            }
+        }
+        val raw = """[$op,"baseVersion":1,"queuedAt":4294967296,"retryCount":0,"nextRetryAt":9007199254740991}]"""
+        assertEquals(raw, LegacyPartitionInspector({ if (it == key) raw else null }, null).inspect().outboxJson)
+    }
+
+    @Test fun queueRejectsCorruptLicenseRevisionWithoutRewritingPendingData() {
+        val key = "trackora_sync_outbox_v2_a"
+        fun entry(v: String) = """[{"entityId":"x","entityType":"license","opKey":"license:x","action":"delete",
+            "payload":{"id":"x","ownerUid":"a","version":$v,"deleted":true},"baseVersion":1,"retryCount":2}]"""
+        for (bad in listOf("null", "-1", "0", "1.5", "\"1\"", "9007199254740992")) rejected(key, entry(bad), "a")
+        val raw = entry("9007199254740991")
+        assertEquals(raw, LegacyPartitionInspector({ if (it == key) raw else null }, "a").inspect().outboxJson)
+    }
+
     @Test fun strictGuestRecordsAndEmptyInput() {
         val assets = "trackora_local_assets_v1"
         rejected(assets, """[{"id":1}]""")

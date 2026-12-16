@@ -167,4 +167,43 @@ export async function verifyExisting(t, record) {
     assert.deepEqual([recovered.version,recovered.location,recovered.serialNumber],[2,'Room A','000043']);
     assert.equal((await getDocFromServer(lock(db,uid,'جهاز-0007'))).data().assetId,'old1');
   });
+  await t.test('competing offline renames preserve the losing record and its original reservation', async () => {
+    const uid = 'offlineRenames';
+    const original = ['ROOM-A', 'ROOM-B'];
+    const target = ['IT/0044', 'it/0044'];
+    await seed(uid, original);
+    assert.equal(await audit(uid), 2);
+    const rename = async (index, tag) => {
+      const db = dbFor(uid);
+      const id = 'old' + index;
+      const batch = writeBatch(db);
+      batch.update(row(db, uid, id), {tag, version:2, updatedAt:1789000000001,
+        serverUpdatedAt:serverTimestamp()});
+      batch.delete(lock(db, uid, original[index]));
+      batch.set(lock(db, uid, tag), {assetId:id});
+      return batch.commit();
+    };
+    const results = await Promise.allSettled(target.map((tag, i) => rename(i, tag)));
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+    const loser = results.findIndex(r => r.status === 'rejected');
+    assert.equal(results[loser].reason.code, 'permission-denied');
+    const winner = 1 - loser;
+    const fresh = dbFor(uid);
+    const recovered = async i => (await getDocFromServer(row(fresh, uid, 'old' + i))).data();
+    const reservation = async tag => (await getDocFromServer(lock(fresh, uid, tag))).data()?.assetId;
+    const preserved = await recovered(loser);
+    assert.deepEqual([preserved.tag, preserved.version], [original[loser], 1]);
+    assert.equal(await reservation(original[loser]), 'old' + loser);
+    assert.equal(await reservation(original[winner]), undefined);
+    assert.equal(await reservation(target[loser]), 'old' + winner);
+    const committed = await recovered(winner);
+    assert.deepEqual([committed.tag, committed.version], [target[winner], 2]);
+    // A retry with a different tag can now commit against the untouched revision.
+    await rename(loser, 'IT/0045');
+    assert.equal(await reservation(original[loser]), undefined);
+    assert.equal(await reservation('IT/0045'), 'old' + loser);
+    assert.equal((await recovered(loser)).tag, 'IT/0045');
+    assert.deepEqual(await recovered(winner), committed);
+    assert.equal(await audit(uid), 0);
+  });
 }
