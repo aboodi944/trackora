@@ -10,6 +10,7 @@ import com.example.data.AssetDraft
 import com.example.data.AssetRepository
 import com.example.data.AssetWriteResult
 import com.example.data.WorkspaceScope
+import com.example.data.SyncMutationEntity
 import com.example.ui.AssetViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -145,6 +146,58 @@ class WorkspaceIsolationRobolectricTest {
         assertEquals(WorkspaceScope.GUEST, stateGuest.scope)
         assertEquals(0, stateGuest.assets.size)
         assertEquals(0, stateGuest.pendingMutationCount)
+    }
+
+    @Test
+    fun `inventory snapshot reports committed assets and pending count together while observing`() = runBlocking {
+        val scope = WorkspaceScope.DEFAULT.id
+        val guest = WorkspaceScope.GUEST.id
+        val other = repository.createAsset(guest, AssetDraft(assetTag = "GUEST-1", manufacturer = "Dell", model = "Guest"))
+        assertTrue(other is AssetWriteResult.Success)
+        val observed = mutableListOf<com.example.data.InventorySnapshot>()
+        kotlinx.coroutines.withTimeout(8000) {
+            repository.observeInventorySnapshot(scope).first { snapshot ->
+                observed.add(snapshot)
+                if (observed.size == 1) {
+                    assertTrue(snapshot.assets.isEmpty())
+                    assertEquals(0, snapshot.pendingMutationCount)
+                    assertTrue(repository.createAsset(scope, AssetDraft(assetTag = "ATOMIC-1", manufacturer = "Dell", model = "Book")) is AssetWriteResult.Success)
+                }
+                snapshot.assets.isNotEmpty()
+            }
+        }
+        val firstNonEmpty = observed.first { it.assets.isNotEmpty() }
+        assertEquals(listOf("ATOMIC-1"), firstNonEmpty.assets.map { it.assetTag })
+        assertEquals(1, firstNonEmpty.pendingMutationCount)
+        assertTrue(observed.all { snapshot -> snapshot.assets.size == snapshot.pendingMutationCount })
+        assertEquals(listOf("GUEST-1"), repository.observeInventorySnapshot(guest).first().assets.map { it.assetTag })
+    }
+
+    @Test
+    fun `empty inventory reports its own pending-only snapshot and pending changes`() = runBlocking {
+        val scope = WorkspaceScope.DEFAULT.id
+        val guest = WorkspaceScope.GUEST.id
+        val dao = db.assetDao()
+        val pending = SyncMutationEntity("pending-1", scope, entityId = "not-yet-present", operation = "CREATE",
+            baseVersion = 0L, targetVersion = 1L, payloadJson = "{}", createdAt = 1L)
+        dao.insertMutation(pending)
+        val snapshot = repository.observeInventorySnapshot(scope).first()
+        assertTrue(snapshot.assets.isEmpty())
+        assertEquals(1, snapshot.pendingMutationCount)
+        assertEquals(0, repository.observeInventorySnapshot(guest).first().pendingMutationCount)
+        // Observe a change to the outbox alone. No unrelated asset query should be required.
+        val observed = mutableListOf<com.example.data.InventorySnapshot>()
+        kotlinx.coroutines.withTimeout(8000) {
+            repository.observeInventorySnapshot(scope).first { state ->
+                observed.add(state)
+                if (observed.size == 1) {
+                    assertEquals(1, dao.deleteConfirmed(pending.mutationId, scope, pending.entityId, pending.operation,
+                        pending.baseVersion, pending.targetVersion, pending.payloadJson, pending.createdAt))
+                }
+                state.pendingMutationCount == 0
+            }
+        }
+        assertTrue(observed.all { it.assets.isEmpty() })
     }
 
     @Test
