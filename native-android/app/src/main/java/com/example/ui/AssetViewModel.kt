@@ -38,7 +38,10 @@ data class WorkspaceSummary(
     val assignedCount: Int = 0,
     val maintenanceCount: Int = 0,
     val archivedCount: Int = 0,
-    val pendingMutationCount: Int = 0
+    val pendingMutationCount: Int = 0,
+    val reservedCount: Int = 0,
+    val retiredCount: Int = 0,
+    val missingCount: Int = 0
 )
 
 data class WorkspaceInventoryState(
@@ -52,16 +55,31 @@ data class WorkspaceInventoryState(
     val showArchived: Boolean = false
 ) {
     fun computeSummary(): WorkspaceSummary {
-        val active = assets.filter { !it.isArchived }
+        val scopedAssets = assets.filter { it.workspaceId == scope.id }
+        val active = scopedAssets.filter { !it.isArchived }
         return WorkspaceSummary(
             activeCount = active.size,
             availableCount = active.count { it.availability == AssetAvailability.AVAILABLE.storageKey },
             assignedCount = active.count { it.availability == AssetAvailability.ASSIGNED.storageKey },
             maintenanceCount = active.count { it.availability == AssetAvailability.MAINTENANCE.storageKey },
-            archivedCount = assets.count { it.isArchived },
-            pendingMutationCount = pendingMutationCount
+            archivedCount = scopedAssets.count { it.isArchived },
+            pendingMutationCount = pendingMutationCount,
+            reservedCount = active.count { it.availability == AssetAvailability.RESERVED.storageKey },
+            retiredCount = active.count { it.availability == AssetAvailability.RETIRED.storageKey },
+            missingCount = active.count { it.availability == AssetAvailability.MISSING.storageKey }
         )
     }
+
+    /** Dashboard recent records are from the open workspace only and never include archives. */
+    fun recentAssets(limit: Int = 4): List<AssetEntity> = assets.asSequence()
+        .filter { it.workspaceId == scope.id && !it.isArchived }
+        .sortedWith(compareByDescending<AssetEntity> { it.updatedAt }.thenBy { it.id })
+        .take(limit.coerceIn(0, 4))
+        .toList()
+
+    /** A dashboard tile replaces unrelated search/category/status/archive filters atomically. */
+    fun dashboardInventory(availability: AssetAvailability? = null, archived: Boolean = false) =
+        copy(searchQuery = "", selectedCategory = null, selectedAvailability = if (archived) null else availability, showArchived = archived)
 
     fun computeFilteredAssets(): List<AssetEntity> {
         val trimmedQuery = searchQuery.trim()
@@ -75,7 +93,7 @@ data class WorkspaceInventoryState(
                 asset.model.contains(trimmedQuery, ignoreCase = true) ||
                 asset.serialNumber.contains(trimmedQuery, ignoreCase = true) ||
                 asset.location.contains(trimmedQuery, ignoreCase = true)
-            matchesArchive && matchesCategory && matchesAvailability && matchesQuery
+            asset.workspaceId == scope.id && matchesArchive && matchesCategory && matchesAvailability && matchesQuery
         }
     }
 }
@@ -329,6 +347,19 @@ class AssetViewModel(
         _inventoryState.update { current ->
             if (current.scope == opened.scope && current.generation == opened.generation) change(current)
             else current
+        }
+    }
+
+    fun showDashboardInventory(
+        scope: WorkspaceScope,
+        generation: Long,
+        availability: AssetAvailability? = null,
+        archived: Boolean = false
+    ): Boolean {
+        while (true) {
+            val current = _inventoryState.value
+            if (current.scope != scope || current.generation != generation) return false
+            if (_inventoryState.compareAndSet(current, current.dashboardInventory(availability, archived))) return true
         }
     }
 
