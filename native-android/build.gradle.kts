@@ -35,6 +35,7 @@ project(":app") {
         "https://maven-central.storage-download.googleapis.com/maven2")
       filter {
         includeTestsMatching("com.example.TrackoraUiRobolectricTest")
+        includeTestsMatching("com.example.FreshWorkspaceUiTest")
         includeTestsMatching("com.example.RequestCancellationTest")
         isFailOnNoMatchingTests = true
       }
