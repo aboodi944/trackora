@@ -53,6 +53,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,7 +93,9 @@ import com.example.ui.theme.TrackoraMonoFontFamily
 fun AssetListScreen(
     viewModel: AssetViewModel,
     onNavigateToAdd: () -> Unit,
-    onNavigateToDetail: (String) -> Unit
+    onNavigateToDetail: (String) -> Unit,
+    scanOnOpen: Boolean = false,
+    onScanConsumed: () -> Unit = {}
 ) {
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val currentWorkspace = state.scope
@@ -118,6 +121,53 @@ fun AssetListScreen(
     fun matchesCode(asset: AssetEntity, code: String): Boolean =
         (ScanField.TAG.accepts(code) && asset.assetTag.equals(code, ignoreCase = true)) ||
             (ScanField.SERIAL.accepts(code) && asset.serialNumber == code)
+
+
+    fun startScan() {
+        val captured = viewModel.inventoryState.value
+        if (captured.scope != currentWorkspace || captured.generation != state.generation) return
+        val attemptId = ++scanAttemptCounter
+        scanJob?.cancel()
+        scanMessage = null
+        matchingAssetsForSelection = null
+        focusManager.clearFocus()
+        fun currentAttempt() = viewModel.inventoryState.value.takeIf {
+            it.scope == captured.scope && it.generation == captured.generation && attemptId == scanAttemptCounter
+        }
+        scanJob = scope.launch {
+            val rawValue = try {
+                scanner(context)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (currentAttempt() != null) scanMessage = context.getString(R.string.scan_unavailable)
+                return@launch
+            }
+            ensureActive()
+            val latestState = currentAttempt() ?: return@launch
+            if (rawValue == null) return@launch
+            if (!ScanField.TAG.accepts(rawValue) && !ScanField.SERIAL.accepts(rawValue)) {
+                scanMessage = context.getString(R.string.scan_invalid)
+                return@launch
+            }
+            val matches = latestState.assets.filter { it.workspaceId == captured.scope.id && matchesCode(it, rawValue) }
+            when (matches.size) {
+                0 -> scanMessage = context.getString(R.string.scan_no_match)
+                1 -> onNavigateToDetail(matches.single().id)
+                else -> matchingAssetsForSelection = rawValue to matches
+            }
+        }
+    }
+
+    LaunchedEffect(scanOnOpen) {
+        if (scanOnOpen) {
+            onScanConsumed()
+            startScan()
+        }
+    }
+    LaunchedEffect(selectedCategory, selectedAvailability) {
+        if (hasActiveFilter) showFilters = true
+    }
 
 
     Scaffold(
@@ -226,41 +276,7 @@ fun AssetListScreen(
                     }
 
                     IconButton(
-                        onClick = {
-                            val captured = viewModel.inventoryState.value
-                            if (captured.scope != currentWorkspace || captured.generation != state.generation) return@IconButton
-                            val attemptId = ++scanAttemptCounter
-                            scanJob?.cancel()
-                            scanMessage = null
-                            matchingAssetsForSelection = null
-                            focusManager.clearFocus()
-                            fun currentAttempt() = viewModel.inventoryState.value.takeIf {
-                                it.scope == captured.scope && it.generation == captured.generation && attemptId == scanAttemptCounter
-                            }
-                            scanJob = scope.launch {
-                                val rawValue = try {
-                                    scanner(context)
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    if (currentAttempt() != null) scanMessage = context.getString(R.string.scan_unavailable)
-                                    return@launch
-                                }
-                                ensureActive()
-                                val latestState = currentAttempt() ?: return@launch
-                                if (rawValue == null) return@launch
-                                if (!ScanField.TAG.accepts(rawValue) && !ScanField.SERIAL.accepts(rawValue)) {
-                                    scanMessage = context.getString(R.string.scan_invalid)
-                                    return@launch
-                                }
-                                val matches = latestState.assets.filter { matchesCode(it, rawValue) }
-                                when (matches.size) {
-                                    0 -> scanMessage = context.getString(R.string.scan_no_match)
-                                    1 -> onNavigateToDetail(matches.single().id)
-                                    else -> matchingAssetsForSelection = rawValue to matches
-                                }
-                            }
-                        },
+                        onClick = ::startScan,
                         modifier = Modifier
                             .testTag("scan_to_find_button")
                     ) {
