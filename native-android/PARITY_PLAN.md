@@ -15,7 +15,7 @@ Never migrate or even inspect old inventory, accounts, licenses or backups.
 | Dashboard widgets, asset totals and status filters, value and warranty, loan and attention lists | Active/available/assigned/maintenance, archive, needs attention, clean start | Second pass: original portfolio hierarchy and status tiles, actionable scoped status/archive filters, scan/add shortcuts and recent assets (up to four, scoped and sorted). Customizable widgets, fleet valuation, warranty/loan reminders and screenshots remain pending; no fake financial data. |
 | Inventory list search, saved filters, categories, details, add/edit, selection, archive, refresh | Basic CRUD/filtering, archive, scanner, sync | Named workspace-scoped saved views now implemented for the existing search/category/status/archive filters; restore warranty and attention filters once their models exist. Match original form/details/search. Add custom categories, hardware spec, financial/lifecycle, assignment fields, audit date, notes, conflict-safe persistence. Preserve leading-zero tags/serials. |
 | Scan QR/barcode, asset lookup, labels/print | Native scanner and label/PDF flow | Verify original scanner modes, physical camera lookup, label dimensions, printing/sharing, permissions and errors. |
-| Audits, locations, expected/scanned/verified/missing, review, history | No audit model or screen | Persist scoped audit session and snapshots, deduplicate scans, show missing assets without automatically changing inventory, finish/cancel/history; add real Audits tab. |
+| Audits, locations, expected/scanned/verified/missing, review, history | No audit model or screen | Increment 4 implements real local Audits tab, location/all-location selection, persistent scoped drafts and immutable completed snapshots, deduplicated scans, mismatch/unknown tracking, explicit reviewed completion and prior-report comparison. Local-only; cloud synchronization, asset last-audited date and authorized location reconciliation remain pending. |
 | People directory and equipment custody (employee profile, signature, handover/return, condition, document/print) | Assignment status only | Persist scoped people, assignment, return and immutable custody history; signed documents, multi-item handover, safe availability checks and current-data history. |
 | Equipment loans and reservations (pickup/return dates, extensions, agenda, history, cancellation) | Status only | Real booking and loan models, prevent overlaps/stale issue, return/extend, notifications and date-aware history. |
 | Maintenance/repair tickets, costs, technician, notes, resolution/history | Maintenance status only | Real repair records and status transitions, history and cost reports, no destructive overwrite. |
@@ -66,6 +66,27 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - English and Arabic strings, persistent-store regression suite and UI test.
 - Release compile, manifest processing and lint passed locally; 5 saved-view
   model sanity checks passed against native release classes, plus 35 existing
-  dashboard/theme checks. Full Android storage/UI tests still require CI.
+  dashboard/theme checks. Full GitHub UI verification subsequently passed at 524f0085 (run 49915637557): 263 tests, including 12 scanner tests, zero failures/errors/skips and release compile/manifest/lint.
 - Warranty/overdue/pickup/audit attention filters remain pending until their
   original data models and safe behavior are restored.
+
+
+## Increment 4: local native audits
+- Implemented a scope-safe audit engine using stable asset IDs, matching both
+  tag and serial while rejecting ambiguous matches; leading zeros preserved.
+  Duplicates, mismatched locations, unknown scan codes, moved/renamed/archived
+  assets and prior-report comparisons are handled without mutating inventory.
+- Added a distinct 2.0 Room audit database; scoped composite keys and foreign
+  keys, resumable drafts, transactional reviewed completion, saved immutable
+  history. No existing inventory migration, no legacy read, no automatic
+  availability change. A change between review and completion requires a new
+  confirmation. No cloud synchronization yet; UI explicitly says local only.
+- Restored the actual fourth Audits destination and original-style light/dark
+  cards, location selector, scan/manual verify, review, cancel and history,
+  English/Arabic. The report shows expected/verified/unverified, mismatch and
+  unknown entries and prior comparison counts. Original last-audited-date and
+  explicit location reconciliation, history sync and visual/device validation
+  remain open.
+- 18 pure audit engine smoke checks against compiled release classes passed.
+  Added audit engine, repository (including database reopen), and Android
+  Compose UI regression tests; run full credential-free staging CI.
