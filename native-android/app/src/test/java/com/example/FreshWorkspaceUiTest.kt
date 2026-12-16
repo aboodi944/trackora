@@ -6,6 +6,12 @@ import com.example.ui.screens.ScanField
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performTextReplacement
+import com.example.data.AssetDraft
+import com.example.data.AssetWriteResult
+import kotlinx.coroutines.runBlocking
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -168,6 +174,48 @@ class FreshWorkspaceUiTest {
         for (bad in listOf("", " ", " 004", "00\n2", "00\u202E2", "x\u0000y")) {
             assertFalse(ScanField.TAG.accepts(bad))
             assertFalse(ScanField.SERIAL.accepts(bad))
+        }
+    }
+
+    @Test fun excessiveManualInputIsEditableAndCannotBeSaved() {
+        withScanner({ null }) { _, model ->
+            val serial = "0".repeat(129)
+            val fieldNode = ui.onNodeWithTag("input_serial")
+            fieldNode.performScrollTo().performTextReplacement(serial)
+            assertEquals(serial, field("serial"))
+            ui.onNodeWithText("Maximum 128 characters").assertExists()
+            ui.onNodeWithTag("save_asset_button").assertIsNotEnabled()
+            fieldNode.performScrollTo().performTextReplacement(serial.take(128))
+            ui.onNodeWithTag("save_asset_button").assertIsEnabled()
+            ui.onNodeWithText("Maximum 128 characters").assertDoesNotExist()
+            assertEquals(0, model.inventoryState.value.pendingMutationCount)
+        }
+    }
+
+    @Test fun oversizedDraftNeverEntersTheUploadQueue() {
+        val db = AppDatabase.createInMemory(ApplicationProvider.getApplicationContext<Context>())
+        try {
+            runBlocking {
+                val repo = AssetRepository(db.assetDao())
+                val owner = WorkspaceScope.Account("ownerA").id
+                val edge = AssetDraft("A".repeat(80), "B".repeat(120), "C".repeat(160),
+                    "0".repeat(128), "D".repeat(200))
+                val invalid = listOf(edge.copy(assetTag = edge.assetTag + "1"),
+                    edge.copy(manufacturer = edge.manufacturer + "1"), edge.copy(model = edge.model + "1"),
+                    edge.copy(serialNumber = edge.serialNumber + "1"), edge.copy(location = edge.location + "1"))
+                for (draft in invalid) assertTrue(repo.createAsset(owner, draft) is AssetWriteResult.ValidationFailed)
+                assertTrue(repo.getPendingMutations(owner).isEmpty())
+                val saved = (repo.createAsset(owner, edge) as AssetWriteResult.Success).asset
+                val queue = repo.getPendingMutations(owner)
+                assertEquals(1, queue.size)
+                for (draft in invalid) {
+                    assertTrue(repo.updateAsset(owner, saved.id, saved.version, draft) is AssetWriteResult.ValidationFailed)
+                }
+                assertEquals(saved, repo.getAssetById(owner, saved.id))
+                assertEquals(queue, repo.getPendingMutations(owner))
+            }
+        } finally {
+            db.close()
         }
     }
 }

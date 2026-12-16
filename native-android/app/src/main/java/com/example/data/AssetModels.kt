@@ -79,10 +79,12 @@ data class AssetDraft(
     val availability: AssetAvailability = AssetAvailability.AVAILABLE
 )
 
-enum class AssetValidationError {
+enum class AssetValidationError(val limit: Int = 0) {
     TAG_REQUIRED,
     MANUFACTURER_REQUIRED,
-    MODEL_REQUIRED
+    MODEL_REQUIRED,
+    TAG_TOO_LONG(80), MANUFACTURER_TOO_LONG(120), MODEL_TOO_LONG(160),
+    SERIAL_TOO_LONG(128), LOCATION_TOO_LONG(200)
 }
 
 sealed interface AssetWriteResult {
@@ -112,6 +114,14 @@ object AssetValidator {
         if (draft.model.trim().isEmpty()) {
             errors += AssetValidationError.MODEL_REQUIRED
         }
+        fun checkLength(value: String, error: AssetValidationError) {
+            if (value.trim().length > error.limit) errors += error
+        }
+        checkLength(draft.assetTag, AssetValidationError.TAG_TOO_LONG)
+        checkLength(draft.manufacturer, AssetValidationError.MANUFACTURER_TOO_LONG)
+        checkLength(draft.model, AssetValidationError.MODEL_TOO_LONG)
+        checkLength(draft.serialNumber, AssetValidationError.SERIAL_TOO_LONG)
+        checkLength(draft.location, AssetValidationError.LOCATION_TOO_LONG)
         return errors
     }
 }

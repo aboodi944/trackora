@@ -78,6 +78,7 @@ import com.example.data.AssetAvailability
 import com.example.data.AssetCategory
 import com.example.data.AssetDraft
 import com.example.data.AssetValidationError
+import com.example.data.AssetValidator
 import com.example.data.AssetWriteResult
 import com.example.ui.AssetViewModel
 import com.example.ui.components.labelRes
@@ -101,8 +102,8 @@ internal val LocalAssetScanner = staticCompositionLocalOf<suspend (Context) -> S
 }
 
 internal enum class ScanField(val label: Int, val limit: Int, val id: String) {
-    TAG(R.string.scan_asset_tag, 80, "scan_tag"),
-    SERIAL(R.string.scan_serial, 128, "scan_serial");
+    TAG(R.string.scan_asset_tag, AssetValidationError.TAG_TOO_LONG.limit, "scan_tag"),
+    SERIAL(R.string.scan_serial, AssetValidationError.SERIAL_TOO_LONG.limit, "scan_serial");
 
     fun accepts(value: String): Boolean = value.length in 1..limit && value == value.trim() &&
         value.none { it.isISOControl() || it.category == CharCategory.FORMAT ||
@@ -243,8 +244,12 @@ fun AddEditAssetScreen(
         )
     }
 
+    val lengthErrors = remember(draft) { AssetValidator.validate(draft).filter { it.limit > 0 } }
+    @Composable fun limitMessage(error: AssetValidationError) =
+        stringResource(R.string.asset_length_limit, error.limit)
+
     val attemptSave: () -> Unit = {
-        if (!isSaving && !scanning && review == null) {
+        if (!isSaving && !scanning && review == null && lengthErrors.isEmpty()) {
             isSaving = true
             fieldErrors = emptySet()
             duplicateTagError = false
@@ -356,7 +361,7 @@ fun AddEditAssetScreen(
                         }
                     }
 
-                    val tagHasError = duplicateTagError || AssetValidationError.TAG_REQUIRED in fieldErrors
+                    val tagHasError = AssetValidationError.TAG_TOO_LONG in lengthErrors || duplicateTagError || AssetValidationError.TAG_REQUIRED in fieldErrors
                     OutlinedTextField(
                         value = draft.assetTag,
                         onValueChange = {
@@ -371,6 +376,7 @@ fun AddEditAssetScreen(
                         supportingText = {
                             val text = when {
                                 scanError?.first == ScanField.TAG -> stringResource(scanError?.second ?: R.string.scan_invalid)
+                                AssetValidationError.TAG_TOO_LONG in lengthErrors -> limitMessage(AssetValidationError.TAG_TOO_LONG)
                                 AssetValidationError.TAG_REQUIRED in fieldErrors -> stringResource(R.string.error_tag_required)
                                 duplicateTagError -> stringResource(R.string.error_tag_unique)
                                 else -> stringResource(R.string.asset_tag_supporting)
@@ -392,7 +398,7 @@ fun AddEditAssetScreen(
                             .testTag("input_asset_tag")
                     )
 
-                    val manufacturerHasError = AssetValidationError.MANUFACTURER_REQUIRED in fieldErrors
+                    val manufacturerHasError = AssetValidationError.MANUFACTURER_TOO_LONG in lengthErrors || AssetValidationError.MANUFACTURER_REQUIRED in fieldErrors
                     OutlinedTextField(
                         value = draft.manufacturer,
                         onValueChange = {
@@ -402,7 +408,8 @@ fun AddEditAssetScreen(
                         label = { Text(stringResource(R.string.manufacturer_required)) },
                         isError = manufacturerHasError,
                         supportingText = if (manufacturerHasError) {
-                            { Text(stringResource(R.string.error_manufacturer_required)) }
+                            { Text(if (AssetValidationError.MANUFACTURER_TOO_LONG in lengthErrors) limitMessage(AssetValidationError.MANUFACTURER_TOO_LONG)
+                                else stringResource(R.string.error_manufacturer_required)) }
                         } else {
                             null
                         },
@@ -420,7 +427,7 @@ fun AddEditAssetScreen(
                             .testTag("input_manufacturer")
                     )
 
-                    val modelHasError = AssetValidationError.MODEL_REQUIRED in fieldErrors
+                    val modelHasError = AssetValidationError.MODEL_TOO_LONG in lengthErrors || AssetValidationError.MODEL_REQUIRED in fieldErrors
                     OutlinedTextField(
                         value = draft.model,
                         onValueChange = {
@@ -430,7 +437,8 @@ fun AddEditAssetScreen(
                         label = { Text(stringResource(R.string.model_required)) },
                         isError = modelHasError,
                         supportingText = if (modelHasError) {
-                            { Text(stringResource(R.string.error_model_required)) }
+                            { Text(if (AssetValidationError.MODEL_TOO_LONG in lengthErrors) limitMessage(AssetValidationError.MODEL_TOO_LONG)
+                                else stringResource(R.string.error_model_required)) }
                         } else {
                             null
                         },
@@ -455,11 +463,15 @@ fun AddEditAssetScreen(
                             draft = draft.copy(serialNumber = it)
                         },
                         trailingIcon = { ScanButton(ScanField.SERIAL) },
-                        isError = scanError?.first == ScanField.SERIAL,
+                        isError = scanError?.first == ScanField.SERIAL || AssetValidationError.SERIAL_TOO_LONG in lengthErrors,
                         label = { Text(stringResource(R.string.serial_number)) },
                         supportingText = {
                             val message = scanError?.takeIf { it.first == ScanField.SERIAL }?.second
-                            Text(stringResource(message ?: R.string.serial_number_supporting),
+                            Text(when {
+                                message != null -> stringResource(message)
+                                AssetValidationError.SERIAL_TOO_LONG in lengthErrors -> limitMessage(AssetValidationError.SERIAL_TOO_LONG)
+                                else -> stringResource(R.string.serial_number_supporting)
+                            },
                                 Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         },
                         textStyle = TextStyle(fontFamily = TrackoraMonoFontFamily),
@@ -481,7 +493,12 @@ fun AddEditAssetScreen(
                         value = draft.location,
                         onValueChange = { draft = draft.copy(location = it) },
                         label = { Text(stringResource(R.string.location)) },
-                        supportingText = { Text(stringResource(R.string.location_supporting)) },
+                        isError = AssetValidationError.LOCATION_TOO_LONG in lengthErrors,
+                        supportingText = {
+                            Text(if (AssetValidationError.LOCATION_TOO_LONG in lengthErrors)
+                                limitMessage(AssetValidationError.LOCATION_TOO_LONG)
+                            else stringResource(R.string.location_supporting))
+                        },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         keyboardOptions = KeyboardOptions(
@@ -585,7 +602,7 @@ fun AddEditAssetScreen(
                         }
                         Button(
                             onClick = attemptSave,
-                            enabled = !isSaving && !notFoundError && !scanning && review == null,
+                            enabled = !isSaving && !notFoundError && !scanning && review == null && lengthErrors.isEmpty(),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .weight(2f)
