@@ -90,3 +90,15 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - 18 pure audit engine smoke checks against compiled release classes passed.
   Added audit engine, repository (including database reopen), and Android
   Compose UI regression tests; run full credential-free staging CI.
+
+
+## Increment 4 verification follow-up
+- Audit staging CI 49917651105 reported 272 passing and one failing existing
+  workspace inventory regression. Kept the audit increment out of Play build 45.
+- Replace separately combined Room asset and outbox-count flows with a single
+  workspace-scoped SQL snapshot, preserving empty and pending-only inventories,
+  local archive projection, and immediate generation-guarded resets. Add tests
+  for observing committed asset/outbox pairs and outbox-only changes; retain the
+  original isolation assertions unchanged. Full staging CI verification pending.
+- Published build 45 (2.0.0-alpha02) on Internal testing, based on verified
+  pre-audit commit 524f0085 (263/263); production remains unchanged.
