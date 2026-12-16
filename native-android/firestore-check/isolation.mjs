@@ -182,6 +182,53 @@ test('stale seat changes cannot revive a deleted license in a version-checked tr
   assert.deepEqual([row.deleted, row.version, row.usedSeats], [true, 2, 0]);
 });
 
+test('license edits reject stale, skipped and backward versions across fresh clients', async () => {
+  const uid = 'seat-owner', id = 'annual';
+  const first = license(client(uid), uid, id);
+  const second = license(client(uid), uid, id);
+  await setDoc(first, entitlement(uid, id, 'Annual'));
+  const edit = {version:2, updatedAt:1789000000010, usedSeats:1, serverUpdatedAt:serverTimestamp()};
+  await updateDoc(first, edit);
+  for (const change of [{usedSeats:2}, {version:4}, {version:3, updatedAt:1789000000009}]) {
+    await assertFails(updateDoc(second, {...edit, ...change}));
+  }
+  const row = (await getDocFromServer(second)).data();
+  assert.deepEqual([row.version, row.usedSeats], [2, 1]);
+});
+
+test('owner cannot purge or resurrect a removed 2.0 license with a direct write', async () => {
+  const uid = 'seat-retired', id = 'inactive';
+  const ref = license(client(uid), uid, id);
+  await setDoc(ref, entitlement(uid, id, 'Retired'));
+  const at = 1789000000005;
+  const removal = {deleted:true, deletedAt:at, updatedAt:at, version:2, serverUpdatedAt:serverTimestamp()};
+  await assertFails(deleteDoc(ref));
+  await assertFails(updateDoc(ref, {...removal, name:'Hidden edit'}));
+  await assertFails(updateDoc(ref, {...removal, deletedAt:at-1}));
+  await updateDoc(ref, removal);
+  const fresh = license(client(uid), uid, id);
+  const tombstone = (await getDocFromServer(fresh)).data();
+  const {deletedAt, ...revived} = tombstone;
+  assert.equal(deletedAt, at);
+  await assertFails(setDoc(fresh, {...revived, deleted:false, updatedAt:at+1, version:3,
+    serverUpdatedAt:serverTimestamp()}));
+  await assertFails(deleteDoc(fresh));
+  assert.equal((await getDocFromServer(fresh)).data().deleted, true);
+});
+
+test('new license writes require valid seat counts, no activation material and a clean initial version', async () => {
+  const uid = 'seat-limits', id = 'limits';
+  const ref = license(client(uid), uid, id);
+  const item = entitlement(uid, id, 'Limits');
+  for (const bad of [{usedSeats:4}, {usedSeats:0.5}, {totalSeats:3.5}, {licenseKey:'invalid'},
+      {version:2}, {deleted:true}, {deletedAt:1789000000000}]) {
+    await assertFails(setDoc(ref, {...item, ...bad}));
+  }
+  await setDoc(ref, item);
+  await assertFails(updateDoc(ref, {usedSeats:4, version:2, serverUpdatedAt:serverTimestamp()}));
+  assert.equal((await getDocFromServer(ref)).data().version, 1);
+});
+
 test('emulator-only candidate enforces one owner-scoped claim across competing creates and renames', async t => {
   await verifyClaims(t, record);
 });

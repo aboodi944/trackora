@@ -70,7 +70,38 @@ export function candidate(base) {
   const verifiedGoogle = `return request.auth != null && request.auth.uid != 'local'
         && request.auth.token.email_verified == true
         && request.auth.token.firebase.sign_in_provider == 'google.com';`;
-  return prefix.replace(check, verifiedGoogle) + 'match /trackoraV2/{userId} {' + locks + assets + base.slice(end);
+  // New 2.0 licenses are versioned even when clients bypass the transaction helper.
+  const licenses = `
+      match /licenses/{licenseId} {
+        function validLicense(data) {
+          return isOwner(userId) && isValidLicenseRecord(data, userId, licenseId)
+            && data.version is int && data.version <= 9007199254740991
+            && data.updatedAt is int && data.updatedAt <= 9007199254740991
+            && data.usedSeats is int && data.totalSeats is int && data.usedSeats <= data.totalSeats
+            && data.serverUpdatedAt == request.time && data.licenseKey == ''
+            && !('conflictCopyOf' in data) && !('conflictDetectedAt' in data);
+        }
+        function validChange(old, data) {
+          return old.ownerUid == userId && old.id == licenseId && old.deleted == false
+            && data.version == old.version + 1 && data.updatedAt >= old.updatedAt
+            && data.serverCreatedAt == old.serverCreatedAt
+            && ((!data.deleted && !('deletedAt' in data))
+              || (data.deleted && data.deletedAt is int && data.deletedAt == data.updatedAt
+                && data.diff(old).affectedKeys().hasOnly(['deleted','deletedAt','updatedAt',
+                    'updatedByDevice','serverUpdatedAt','version'])));
+        }
+        allow get: if isOwner(userId) && isValidId(licenseId);
+        allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if validLicense(incoming()) && incoming().version == 1
+          && incoming().serverCreatedAt == request.time
+          && !incoming().deleted && !('deletedAt' in incoming());
+        allow update: if validLicense(incoming()) && validChange(existing(), incoming());
+        allow delete: if false;
+      }
+    }
+  }
+}`;
+  return prefix.replace(check, verifiedGoogle) + 'match /trackoraV2/{userId} {' + locks + assets + licenses;
 }
 
 export async function verifyClaims(t, record) {
