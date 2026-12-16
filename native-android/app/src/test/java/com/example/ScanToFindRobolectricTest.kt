@@ -85,6 +85,44 @@ class ScanToFindRobolectricTest {
     }
 
     @Test
+    fun homeScanInvokesScannerOnceAndNavigatesToMatchingAsset() {
+        val calls = java.util.concurrent.atomic.AtomicInteger(0)
+        withScannerTest({ calls.incrementAndGet(); "HOME-SCAN" },
+            AssetDraft(assetTag = "HOME-SCAN", manufacturer = "HP", model = "Elite", serialNumber = "000004")) { _, _ ->
+            click("nav_home")
+            ui.onNodeWithTag("home_scan_button").performScrollTo().performClick()
+            ui.waitUntil(timeoutMillis = 5_000) {
+                ui.onAllNodes(hasTestTag("detail_serial_value")).fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithTag("detail_serial_value").assertTextContains("000004")
+            assertEquals(1, calls.get())
+        }
+    }
+
+    @Test
+    fun dashboardMetricOpensMatchingAssetsAndClearsStaleFilters() {
+        withScannerTest({ null },
+            AssetDraft(assetTag = "READY-ASSET", manufacturer = "HP", model = "Elite"),
+            AssetDraft(assetTag = "REPAIR-ASSET", manufacturer = "HP", model = "Pro", availability = AssetAvailability.MAINTENANCE)) { _, model ->
+            model.setSearchQuery("stale")
+            model.setCategoryFilter(AssetCategory.SERVER)
+            model.setShowArchived(true)
+            click("nav_home")
+            ui.onNodeWithTag("home_metric_maintenance").performScrollTo().performClick()
+            ui.waitUntil(timeoutMillis = 5_000) {
+                model.inventoryState.value.computeFilteredAssets().map { it.assetTag } == listOf("REPAIR-ASSET")
+            }
+            assertEquals(AssetAvailability.MAINTENANCE, model.inventoryState.value.selectedAvailability)
+            assertEquals("", model.inventoryState.value.searchQuery)
+            assertNull(model.inventoryState.value.selectedCategory)
+            assertFalse(model.inventoryState.value.showArchived)
+            val snapshot = model.inventoryState.value
+            assertFalse(model.showDashboardInventory(snapshot.scope, snapshot.generation - 1, AssetAvailability.AVAILABLE))
+            assertEquals(AssetAvailability.MAINTENANCE, model.inventoryState.value.selectedAvailability)
+        }
+    }
+
+    @Test
     fun exactTagMatchNavigatesToDetail() {
         withScannerTest({ "TAG-FIND-1" }, AssetDraft(assetTag = "TAG-FIND-1", manufacturer = "HP", model = "Elite", serialNumber = "SER-1")) { _, _ ->
 
