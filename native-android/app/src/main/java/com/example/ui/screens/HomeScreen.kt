@@ -7,6 +7,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,10 +28,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Laptop
+import androidx.compose.material.icons.filled.DesktopWindows
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Monitor
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Router
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +59,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +69,23 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.WorkspaceScope
+import com.example.data.AssetAvailability
+import com.example.data.AssetCategory
+import com.example.data.AssetEntity
+import com.example.ui.components.AvailabilityBadge
+import com.example.ui.theme.TrackoraDarkBg
+import com.example.ui.theme.StatusAssignedFgLight
+import com.example.ui.theme.StatusAssignedFgDark
+import com.example.ui.theme.StatusAvailableFgLight
+import com.example.ui.theme.StatusAvailableFgDark
+import com.example.ui.theme.StatusMaintenanceFgLight
+import com.example.ui.theme.StatusMaintenanceFgDark
+import com.example.ui.theme.StatusMissingFgLight
+import com.example.ui.theme.StatusMissingFgDark
+import com.example.ui.theme.StatusReservedFgLight
+import com.example.ui.theme.StatusReservedFgDark
+import com.example.ui.theme.StatusRetiredFgLight
+import com.example.ui.theme.StatusRetiredFgDark
 import com.example.ui.AssetViewModel
 import com.example.ui.components.TrackoraBarcodeTLogo
 import com.example.ui.components.WorkspaceSwitcherDialog
@@ -64,11 +97,28 @@ import com.example.ui.theme.TrackoraMonoFontFamily
 fun HomeScreen(
     viewModel: AssetViewModel,
     onNavigateToAssets: () -> Unit,
-    onNavigateToAdd: () -> Unit
+    onNavigateToAdd: () -> Unit,
+    onNavigateToScan: () -> Unit,
+    onNavigateToDetail: (String) -> Unit
 ) {
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val currentWorkspace = state.scope
     val summary = remember(state) { state.computeSummary() }
+    val recentAssets = remember(state) { state.recentAssets() }
+    val dark = MaterialTheme.colorScheme.background == TrackoraDarkBg
+    fun showInventory(availability: AssetAvailability? = null, archived: Boolean = false) {
+        if (viewModel.showDashboardInventory(state.scope, state.generation, availability, archived)) onNavigateToAssets()
+    }
+    fun scan() {
+        if (viewModel.showDashboardInventory(state.scope, state.generation)) onNavigateToScan()
+    }
+    fun openRecent(asset: AssetEntity) {
+        val latest = viewModel.inventoryState.value
+        if (latest.scope == state.scope && latest.generation == state.generation &&
+            latest.assets.any { it.workspaceId == latest.scope.id && it.id == asset.id && !it.isArchived }) {
+            onNavigateToDetail(asset.id)
+        }
+    }
     var showWorkspaceDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -199,99 +249,131 @@ fun HomeScreen(
                                     textAlign = TextAlign.Center
                                 )
                                 Spacer(modifier = Modifier.height(20.dp))
-                                Button(
-                                    onClick = onNavigateToAdd,
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("home_add_asset_button")
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.add_asset))
-                                }
+                                HomeInventoryActions(onScan = ::scan, onAdd = onNavigateToAdd)
                             }
                         }
                     } else {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("home_overview_card")
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Card(
+                                shape = RoundedCornerShape(28.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth().testTag("home_overview_card")
                             ) {
-                                Text(
-                                    text = stringResource(R.string.home_overview_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                Column(
+                                    modifier = Modifier.padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    CompactMetricTile(
-                                        label = stringResource(R.string.stat_active),
-                                        value = summary.activeCount,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    CompactMetricTile(
-                                        label = stringResource(R.string.stat_available),
-                                        value = summary.availableCount,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    CompactMetricTile(
-                                        label = stringResource(R.string.stat_assigned),
-                                        value = summary.assignedCount,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    CompactMetricTile(
-                                        label = stringResource(R.string.stat_maintenance),
-                                        value = summary.maintenanceCount,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    CompactMetricTile(
-                                        label = stringResource(R.string.stat_archived),
-                                        value = summary.archivedCount,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Button(
-                                        onClick = onNavigateToAdd,
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("home_add_asset_button")
+                                    Surface(
+                                        onClick = { showInventory() },
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        modifier = Modifier.fillMaxWidth().testTag("home_view_assets_button")
                                     ) {
-                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(stringResource(R.string.add_asset))
+                                        Row(
+                                            modifier = Modifier.padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(stringResource(R.string.home_active_assets),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(summary.activeCount.toString(),
+                                                    style = MaterialTheme.typography.displaySmall,
+                                                    fontWeight = FontWeight.Bold)
+                                            }
+                                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary)
+                                        }
                                     }
-                                    OutlinedButton(
-                                        onClick = onNavigateToAssets,
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("home_view_assets_button")
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(stringResource(R.string.nav_assets))
+                                        CompactMetricTile(
+                                            stringResource(R.string.stat_assigned), summary.assignedCount,
+                                            if (dark) StatusAssignedFgDark else StatusAssignedFgLight,
+                                            { showInventory(AssetAvailability.ASSIGNED) },
+                                            Modifier.weight(1f).testTag("home_metric_assigned"))
+                                        CompactMetricTile(
+                                            stringResource(R.string.stat_available), summary.availableCount,
+                                            if (dark) StatusAvailableFgDark else StatusAvailableFgLight,
+                                            { showInventory(AssetAvailability.AVAILABLE) },
+                                            Modifier.weight(1f).testTag("home_metric_available"))
+                                        CompactMetricTile(
+                                            stringResource(R.string.stat_maintenance), summary.maintenanceCount,
+                                            if (dark) StatusMaintenanceFgDark else StatusMaintenanceFgLight,
+                                            { showInventory(AssetAvailability.MAINTENANCE) },
+                                            Modifier.weight(1f).testTag("home_metric_maintenance"))
+                                    }
+                                    if (summary.reservedCount + summary.retiredCount + summary.missingCount > 0) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            CompactMetricTile(
+                                                stringResource(R.string.status_reserved), summary.reservedCount,
+                                                if (dark) StatusReservedFgDark else StatusReservedFgLight,
+                                                { showInventory(AssetAvailability.RESERVED) },
+                                                Modifier.weight(1f).testTag("home_metric_reserved"))
+                                            CompactMetricTile(
+                                                stringResource(R.string.status_missing), summary.missingCount,
+                                                if (dark) StatusMissingFgDark else StatusMissingFgLight,
+                                                { showInventory(AssetAvailability.MISSING) },
+                                                Modifier.weight(1f).testTag("home_metric_missing"))
+                                            CompactMetricTile(
+                                                stringResource(R.string.status_retired), summary.retiredCount,
+                                                if (dark) StatusRetiredFgDark else StatusRetiredFgLight,
+                                                { showInventory(AssetAvailability.RETIRED) },
+                                                Modifier.weight(1f).testTag("home_metric_retired"))
+                                        }
+                                    }
+                                    if (summary.archivedCount > 0) {
+                                        TextButton(
+                                            onClick = { showInventory(archived = true) },
+                                            modifier = Modifier.testTag("home_metric_archived")
+                                        ) {
+                                            Text(stringResource(R.string.home_archive_count, summary.archivedCount))
+                                        }
                                     }
                                 }
+                            }
+                            HomeInventoryActions(onScan = ::scan, onAdd = onNavigateToAdd)
+                        }
+                    }
+                }
+            }
+
+            if (recentAssets.isNotEmpty()) {
+                item(key = "recent_assets") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(stringResource(R.string.home_recent_assets), style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold)
+                            TextButton(onClick = { showInventory() }, modifier = Modifier.testTag("home_recent_view_all")) {
+                                Text(stringResource(R.string.home_view_all))
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
+                                    modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth().testTag("home_recent_assets"),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            recentAssets.forEachIndexed { index, asset ->
+                                if (index != 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                RecentAssetRow(asset = asset, onClick = { openRecent(asset) })
                             }
                         }
                     }
@@ -390,32 +472,89 @@ fun HomeScreen(
 }
 
 @Composable
+private fun HomeInventoryActions(onScan: () -> Unit, onAdd: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onScan, shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("home_scan_button")) {
+            Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.scan_to_find), textAlign = TextAlign.Center)
+        }
+        FilledTonalButton(onClick = onAdd, shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("home_add_asset_button")) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.add_asset), textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
 private fun CompactMetricTile(
     label: String,
     value: Int,
+    accent: Color,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        modifier = modifier.heightIn(min = 64.dp),
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = value.toString(),
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = TrackoraMonoFontFamily,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(7.dp).background(accent, CircleShape))
+                Text(label, style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            }
+            Text(value.toString(), style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+@Composable
+private fun RecentAssetRow(asset: AssetEntity, onClick: () -> Unit) {
+    val icon = when (AssetCategory.fromStorageKey(asset.category)) {
+        AssetCategory.LAPTOP -> Icons.Default.Laptop
+        AssetCategory.DESKTOP -> Icons.Default.DesktopWindows
+        AssetCategory.SERVER -> Icons.Default.Storage
+        AssetCategory.MONITOR -> Icons.Default.Monitor
+        AssetCategory.MOBILE -> Icons.Default.Smartphone
+        AssetCategory.NETWORK -> Icons.Default.Router
+        else -> Icons.Default.Inventory2
+    }
+    Surface(
+        onClick = onClick, color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp).testTag("home_recent_${asset.assetTag}")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("${asset.manufacturer} ${asset.model}", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(asset.assetTag + if (asset.location.isNotBlank()) " · ${asset.location}" else "",
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AvailabilityBadge(availability = AssetAvailability.fromStorageKey(asset.availability))
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
     }
 }
