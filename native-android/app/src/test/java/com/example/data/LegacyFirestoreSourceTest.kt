@@ -35,7 +35,7 @@ class LegacyFirestoreSourceTest {
         assertEquals(longest, eligibleAccountUid(longest, true, false, true))
     }
 
-    @Test fun readMatchesBuild43AndNeverUsesCacheFallback() = runBlocking {
+    @Test fun readUsesV2OwnerPathAndNeverUsesCacheFallback() = runBlocking {
         assertSame(ok, source().fetchBatch(token))
         assertEquals(LegacyReadRequest(com.example.BuildConfig.LEGACY_PROJECT,
             com.example.BuildConfig.LEGACY_DATABASE,
@@ -204,6 +204,28 @@ class LegacyFirestoreSourceTest {
 
     @Test fun caseOnlyUpdateLeavesTheClaimUntouched() {
         assertTrue(LegacyFirestoreSource.reserveTag("one", "ABC", "abc", { true },
-            { error("read") }, { error("reserve") }, { error("release") }))
+            { assertEquals(LegacyFirestoreSource.tagDigest("abc"), it); mapOf("assetId" to "one") }, { error("reserve") }, { error("release") }))
+    }
+
+    private fun verifyClaim(read: (String) -> Map<String, Any?>?) =
+        LegacyFirestoreSource.reserveTag("one", "IT/007", "IT/007", { current === token },
+            read, { error("unexpected reserve") }, { error("unexpected release") })
+
+    @Test fun exactRetryRequiresExistingClaim() {
+        assertFalse(verifyClaim { null })
+        assertTrue(verifyClaim { mapOf("assetId" to "one") })
+    }
+
+    @Test fun exactRetryRejectsReassignedAndMalformedClaims() {
+        assertFalse(verifyClaim { mapOf("assetId" to "two") })
+        assertFalse(verifyClaim { mapOf("assetId" to "one", "extra" to true) })
+    }
+
+    @Test fun sessionChangedDuringClaimReadCannotAcknowledge() {
+        assertFalse(verifyClaim {
+            current = OutboxSession(uid)
+            mapOf("assetId" to "one")
+        })
+        assertFalse(verifyClaim { error("stale read") })
     }
 }

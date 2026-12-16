@@ -12,7 +12,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Query contract for build 43. There is no write or delete path here. */
+/** Server query for the authenticated Trackora 2.0 account. */
 internal data class LegacyReadRequest(
     val project: String, val database: String, val path: String,
     val field: String, val uid: String, val source: Source
@@ -65,7 +65,7 @@ internal class LegacyFirestoreSource(
 
         private fun createReader(db: AppDatabase, session: () -> OutboxSession?,
             releaseRestore: Boolean): LegacyAssetReader {
-            require(com.example.BuildConfig.LEGACY_CONFIGURED) { "Legacy backend is unconfigured" }
+            require(com.example.BuildConfig.LEGACY_CONFIGURED) { "Account backend is unconfigured" }
             val app = FirebaseApp.getInstance()
             val context = app.applicationContext
             require(app.options.projectId == PROJECT)
@@ -145,7 +145,7 @@ internal class LegacyFirestoreSource(
                 if (!ID.matches(id) || !seenIds.add(id)) return null
                 val data = doc.fields
                 if (data["id"] != id || data["ownerUid"] != uid) return null
-                // Never free a tag on evidence the build 43 recovery reader would reject.
+                // Never free a tag based on an invalid server record.
                 if (legacySafeInteger(data["version"])?.takeIf { it >= 1L } == null ||
                     legacySafeInteger(data["updatedAt"]) == null) return null
                 if (data["deleted"] == true) {
@@ -194,7 +194,7 @@ internal class LegacyFirestoreSource(
                 next != AssetValidator.trimTag(next) || previous?.isBlank() == true) return false
             val destination = tagDigest(next)
             val source = previous?.let { tagDigest(it) }
-            if (source == destination) return true
+            if (source == destination) return read(destination) == mapOf("assetId" to id) && active()
             if (read(destination) != null || !active()) return false
             if (source != null && (read(source) != mapOf("assetId" to id) || !active())) return false
             reserve(destination)
@@ -239,6 +239,12 @@ internal class LegacyFirestoreSource(
                 val ref = store.collection("trackoraV2").document(owner.uid).collection("assets").document(row.entityId)
                 val claims = store.collection("trackoraV2").document(owner.uid).collection("tagClaims")
                 val attempt = store.runTransaction { tx ->
+                    fun replayClaim(data: Map<String, Any?>?): Boolean {
+                        val tag = data?.get("tag") as? String ?: return false
+                        return reserveTag(row.entityId, tag, tag, { current() === owner },
+                            { key -> tx.get(claims.document(key)).data },
+                            { error("Replay cannot reserve") }, { error("Replay cannot release") })
+                    }
                     fun claim(old: String?, fields: Map<String, Any>): Boolean {
                         val tag = fields["tag"] as? String ?: return false
                         return reserveTag(row.entityId, old, tag, { current() === owner },
@@ -255,7 +261,7 @@ internal class LegacyFirestoreSource(
                         } else null
                         val fields = queue.legacyCreateFields(owner, row, existing, occupied)
                             ?: return@runTransaction false
-                        if (fields.isEmpty()) return@runTransaction true
+                        if (fields.isEmpty()) return@runTransaction replayClaim(existing)
                         if (snapshot.exists() || !claim(null, fields)) return@runTransaction false
                         val stamp = com.google.firebase.firestore.FieldValue.serverTimestamp()
                         tx.set(ref, fields + mapOf("serverCreatedAt" to stamp, "serverUpdatedAt" to stamp))
@@ -264,7 +270,7 @@ internal class LegacyFirestoreSource(
                     val remote = snapshot.data ?: return@runTransaction false
                     val fields = queue.checkedEdit(owner, row, remote, occupied)
                         ?: return@runTransaction false
-                    if (fields.isEmpty()) return@runTransaction true
+                    if (fields.isEmpty()) return@runTransaction replayClaim(remote)
                     val old = remote["tag"] as? String ?: return@runTransaction false
                     if (!claim(old, fields)) return@runTransaction false
                     tx.update(ref, fields + mapOf("updatedByDevice" to row.mutationId,
@@ -274,7 +280,7 @@ internal class LegacyFirestoreSource(
                 val committed = try {
                     attempt.resultOrThrow()
                 } catch (denied: com.google.firebase.firestore.FirebaseFirestoreException) {
-                    // Build 43 rules deny claims. Keep this chain pending and allow other restores.
+                    // If access is denied, fail closed. Keep this chain pending and allow other restores.
                     if (denied.code != com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) throw denied
                     return@send null
                 }
