@@ -3,7 +3,6 @@ package com.example.ui.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +56,15 @@ import com.example.ui.theme.StatusRetiredBgDark
 import com.example.ui.theme.StatusRetiredBgLight
 import com.example.ui.theme.StatusRetiredFgDark
 import com.example.ui.theme.StatusRetiredFgLight
+import com.example.ui.theme.TrackoraDarkBg
+import com.example.ui.theme.StatusReservedBgDark
+import com.example.ui.theme.StatusReservedBgLight
+import com.example.ui.theme.StatusReservedFgDark
+import com.example.ui.theme.StatusReservedFgLight
+import com.example.ui.theme.StatusMissingBgDark
+import com.example.ui.theme.StatusMissingBgLight
+import com.example.ui.theme.StatusMissingFgDark
+import com.example.ui.theme.StatusMissingFgLight
 import com.example.ui.theme.TrackoraBlue
 import com.example.ui.theme.TrackoraCyan
 
@@ -162,7 +170,7 @@ fun AvailabilityBadge(
     availability: AssetAvailability,
     modifier: Modifier = Modifier
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = MaterialTheme.colorScheme.background == TrackoraDarkBg
     val (bg, fg) = when (availability) {
         AssetAvailability.AVAILABLE -> if (isDark) StatusAvailableBgDark to StatusAvailableFgDark else StatusAvailableBgLight to StatusAvailableFgLight
         AssetAvailability.ASSIGNED -> if (isDark) StatusAssignedBgDark to StatusAssignedFgDark else StatusAssignedBgLight to StatusAssignedFgLight
