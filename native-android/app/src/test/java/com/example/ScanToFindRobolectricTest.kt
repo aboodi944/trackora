@@ -22,13 +22,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "en")
 class ScanToFindRobolectricTest {
     @get:Rule val ui = createComposeRule()
 
     private fun withScannerTest(
         scanner: suspend (Context) -> String?,
-        block: (FakeAuthGateway, AssetViewModel, AssetRepository) -> Unit
+        vararg drafts: AssetDraft,
+        block: (FakeAuthGateway, AssetViewModel) -> Unit
     ) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = AppDatabase.createInMemory(context)
@@ -36,6 +37,13 @@ class ScanToFindRobolectricTest {
         try {
             val gateway = FakeAuthGateway("ownerA")
             val repo = AssetRepository(db.assetDao())
+            // Seed the in-memory fixture before the inventory Flow is collected. This avoids
+            // depending on Robolectric's scheduling of Room invalidation after navigation.
+            runBlocking {
+                drafts.forEach { draft ->
+                    assertTrue(repo.createAsset(owner, draft) is AssetWriteResult.Success)
+                }
+            }
             val factory = AssetViewModel.provideFactory(repo, gateway)
             val model = ViewModelProvider(store, factory)[AssetViewModel::class.java]
             ui.setContent {
@@ -45,8 +53,13 @@ class ScanToFindRobolectricTest {
                     }
                 }
             }
-            ui.waitForIdle()
-            block(gateway, model, repo)
+            ui.waitUntil(timeoutMillis = 5_000) {
+                val state = model.inventoryState.value
+                state.scope == WorkspaceScope.Account("ownerA") &&
+                    state.assets.map { it.assetTag }.toSet() == drafts.map { it.assetTag }.toSet()
+            }
+            navigateToAssetList()
+            block(gateway, model)
         } finally {
             store.clear()
             db.close()
@@ -64,24 +77,16 @@ class ScanToFindRobolectricTest {
         ui.waitForIdle()
     }
 
-    private fun navigateToAssetList(repo: AssetRepository, ownerId: String = owner, vararg drafts: AssetDraft) {
+    private fun navigateToAssetList() {
         click("nav_assets")
         ui.waitUntil(timeoutMillis = 5_000) {
             ui.onAllNodes(hasTestTag("search_asset_input")).fetchSemanticsNodes().isNotEmpty()
         }
-        runBlocking {
-            for (draft in drafts) {
-                assertTrue(repo.createAsset(ownerId, draft) is AssetWriteResult.Success)
-            }
-        }
-        ui.waitForIdle()
     }
 
     @Test
     fun exactTagMatchNavigatesToDetail() {
-        withScannerTest({ "TAG-FIND-1" }) { _, model, repo ->
-            navigateToAssetList(repo, owner, AssetDraft(assetTag = "TAG-FIND-1", manufacturer = "HP", model = "Elite", serialNumber = "SER-1"))
-            ui.waitUntil(timeoutMillis = 5_000) { model.inventoryState.value.assets.isNotEmpty() }
+        withScannerTest({ "TAG-FIND-1" }, AssetDraft(assetTag = "TAG-FIND-1", manufacturer = "HP", model = "Elite", serialNumber = "SER-1")) { _, _ ->
 
             click("scan_to_find_button")
             ui.waitForIdle()
@@ -94,9 +99,7 @@ class ScanToFindRobolectricTest {
 
     @Test
     fun exactSerialMatchNavigatesToDetail() {
-        withScannerTest({ "SER-1" }) { _, model, repo ->
-            navigateToAssetList(repo, owner, AssetDraft(assetTag = "TAG-FIND-1", manufacturer = "HP", model = "Elite", serialNumber = "SER-1"))
-            ui.waitUntil(timeoutMillis = 5_000) { model.inventoryState.value.assets.isNotEmpty() }
+        withScannerTest({ "SER-1" }, AssetDraft(assetTag = "TAG-FIND-1", manufacturer = "HP", model = "Elite", serialNumber = "SER-1")) { _, _ ->
 
             click("scan_to_find_button")
             ui.waitForIdle()
@@ -109,9 +112,7 @@ class ScanToFindRobolectricTest {
 
     @Test
     fun noMatchShowsMessageAndPreservesSearch() {
-        withScannerTest({ "UNKNOWN-CODE" }) { _, model, repo ->
-            navigateToAssetList(repo, owner, AssetDraft(assetTag = "TAG-1", manufacturer = "HP", model = "Elite"))
-            ui.waitUntil(timeoutMillis = 5_000) { model.inventoryState.value.assets.isNotEmpty() }
+        withScannerTest({ "UNKNOWN-CODE" }, AssetDraft(assetTag = "TAG-1", manufacturer = "HP", model = "Elite")) { _, model ->
             model.setSearchQuery("existing search")
             ui.waitForIdle()
 
@@ -119,19 +120,17 @@ class ScanToFindRobolectricTest {
             ui.waitUntil(timeoutMillis = 5_000) {
                 ui.onAllNodes(hasTestTag("scan_message_text")).fetchSemanticsNodes().isNotEmpty()
             }
-            ui.onNodeWithTag("scan_message_text").assertIsDisplayed()
+            ui.onNodeWithTag("scan_message_text").assertTextEquals("No asset found matching scanned code.").assertIsDisplayed()
             assertEquals("existing search", model.searchQuery.value)
         }
     }
 
     @Test
     fun duplicateMatchShowsSelectionDialog() {
-        withScannerTest({ "SHARED-SER" }) { _, model, repo ->
-            navigateToAssetList(repo, owner,
+        withScannerTest({ "SHARED-SER" },
                 AssetDraft(assetTag = "TAG-A", manufacturer = "HP", model = "Model A", serialNumber = "SHARED-SER"),
                 AssetDraft(assetTag = "TAG-B", manufacturer = "Dell", model = "Model B", serialNumber = "SHARED-SER")
-            )
-            ui.waitUntil(timeoutMillis = 5_000) { model.inventoryState.value.assets.size >= 2 }
+        ) { _, _ ->
 
             click("scan_to_find_button")
             ui.waitForIdle()
@@ -149,46 +148,44 @@ class ScanToFindRobolectricTest {
                 ui.onAllNodes(hasTestTag("detail_serial_value")).fetchSemanticsNodes().isNotEmpty()
             }
             ui.onNodeWithTag("detail_serial_value").assertTextContains("SHARED-SER")
+            ui.onNodeWithText("TAG-A", substring = false).assertIsDisplayed()
+            ui.onNodeWithText("TAG-B", substring = false).assertDoesNotExist()
         }
     }
 
     @Test
     fun cancellationStaysOnInventory() {
-        withScannerTest({ null }) { _, model, repo ->
-            navigateToAssetList(repo, owner, AssetDraft(assetTag = "DUMMY-TAG", manufacturer = "HP", model = "Model"))
-            ui.waitUntil(timeoutMillis = 5_000) { model.inventoryState.value.assets.isNotEmpty() }
+        withScannerTest({ null }, AssetDraft(assetTag = "DUMMY-TAG", manufacturer = "HP", model = "Model")) { _, _ ->
 
             click("scan_to_find_button")
             ui.waitForIdle()
             ui.onNodeWithTag("search_asset_input").assertIsDisplayed()
+            ui.onNodeWithTag("scan_message_text").assertDoesNotExist()
+            ui.onNodeWithTag("detail_serial_value").assertDoesNotExist()
         }
     }
 
     @Test
     fun scannerUnavailableShowsMessage() {
-        withScannerTest({ throw IllegalStateException("unavailable") }) { _, model, repo ->
-            navigateToAssetList(repo, owner, AssetDraft(assetTag = "DUMMY-TAG", manufacturer = "HP", model = "Model"))
-            ui.waitUntil(timeoutMillis = 5_000) { model.inventoryState.value.assets.isNotEmpty() }
+        withScannerTest({ throw IllegalStateException("unavailable") }, AssetDraft(assetTag = "DUMMY-TAG", manufacturer = "HP", model = "Model")) { _, _ ->
 
             click("scan_to_find_button")
             ui.waitUntil(timeoutMillis = 5_000) {
                 ui.onAllNodes(hasTestTag("scan_message_text")).fetchSemanticsNodes().isNotEmpty()
             }
-            ui.onNodeWithTag("scan_message_text").assertIsDisplayed()
+            ui.onNodeWithTag("scan_message_text").assertTextEquals("Scanner unavailable. Enter the value manually or check Google Play services.").assertIsDisplayed()
         }
     }
 
     @Test
     fun invalidOrOversizedScanShowsInvalidMessage() {
-        withScannerTest({ "A".repeat(129) }) { _, model, repo ->
-            navigateToAssetList(repo, owner, AssetDraft(assetTag = "DUMMY-TAG", manufacturer = "HP", model = "Model"))
-            ui.waitUntil(timeoutMillis = 5_000) { model.inventoryState.value.assets.isNotEmpty() }
+        withScannerTest({ "A".repeat(129) }, AssetDraft(assetTag = "DUMMY-TAG", manufacturer = "HP", model = "Model")) { _, _ ->
 
             click("scan_to_find_button")
             ui.waitUntil(timeoutMillis = 5_000) {
                 ui.onAllNodes(hasTestTag("scan_message_text")).fetchSemanticsNodes().isNotEmpty()
             }
-            ui.onNodeWithTag("scan_message_text").assertIsDisplayed()
+            ui.onNodeWithTag("scan_message_text").assertTextEquals("Invalid or oversized code. Check the label and try again.").assertIsDisplayed()
         }
     }
 
@@ -196,9 +193,7 @@ class ScanToFindRobolectricTest {
     fun lateCallbackAfterWorkspaceSwitchIsDiscarded() {
         val deferred = CompletableDeferred<String>()
         var started = false
-        withScannerTest({ started = true; deferred.await() }) { gateway, model, repo ->
-            navigateToAssetList(repo, owner, AssetDraft(assetTag = "TAG-DEF", manufacturer = "HP", model = "Def"))
-            ui.waitUntil(timeoutMillis = 5_000) { model.inventoryState.value.assets.isNotEmpty() }
+        withScannerTest({ started = true; deferred.await() }, AssetDraft(assetTag = "TAG-DEF", manufacturer = "HP", model = "Def")) { gateway, model ->
 
             click("scan_to_find_button")
             ui.waitUntil(timeoutMillis = 5_000) { started }
@@ -225,11 +220,10 @@ class ScanToFindRobolectricTest {
         withScannerTest({
             callCount++
             if (callCount == 1) def1.await() else def2.await()
-        }) { _, model, repo ->
-            navigateToAssetList(repo, owner,
+        },
                 AssetDraft(assetTag = "OLD", manufacturer = "HP", model = "Model", serialNumber = "OLD-SERIAL"),
-                AssetDraft(assetTag = "NEW", manufacturer = "HP", model = "Model", serialNumber = "NEW-SERIAL"))
-            ui.waitUntil(timeoutMillis = 5_000) { model.inventoryState.value.assets.size == 2 }
+                AssetDraft(assetTag = "NEW", manufacturer = "HP", model = "Model", serialNumber = "NEW-SERIAL")
+        ) { _, _ ->
             click("scan_to_find_button")
             click("scan_to_find_button")
 
