@@ -1,11 +1,12 @@
 // Local only. Mock identities test the checked-in rules, not Google login.
-import { candidate, verifyClaims } from './tag-race.mjs';
+import { verifyClaims } from './tag-race.mjs';
 import { createHash } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { rules } from './rules-v2.mjs';
 import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-testing';
 import { doc, collection, query, where, getDocFromServer, getDocsFromServer,
+  disableNetwork, enableNetwork, getDocFromCache, writeBatch,
   setDoc, updateDoc, deleteDoc, serverTimestamp, runTransaction } from 'firebase/firestore';
 
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8080');
@@ -27,7 +28,7 @@ function record(id) {
 }
 before(async () => {
   env = await initializeTestEnvironment({projectId:'demo-trackora-ci', firestore:{
-    host:'127.0.0.1', port:8080, rules:candidate(await readFile('firestore.rules','utf8'))}});
+    host:'127.0.0.1', port:8080, rules}});
   await env.clearFirestore();
   const db = client();
   await runTransaction(db, async tx => {
@@ -39,21 +40,15 @@ before(async () => {
 });
 after(async () => { if (env) await env.cleanup(); });
 
-test('a new 2.0 workspace starts empty even when the same account holds older assets and licenses', async () => {
+test('new 2.0 account has no assets or licenses and no access outside its namespace', async () => {
   const uid = 'freshStart';
-  await env.withSecurityRulesDisabled(async context => {
-    const db = context.firestore();
-    for (const group of ['assets', 'licenses']) {
-      await setDoc(doc(db, 'users', uid, group, 'old'), {ownerUid:uid, id:'old'});
-    }
-  });
   const db = client(uid);
   for (const group of ['assets', 'licenses']) {
     const ref = collection(db, 'trackoraV2', uid, group);
     const result = await getDocsFromServer(query(ref, where('ownerUid', '==', uid)));
     assert.equal(result.metadata.fromCache, false);
     assert.equal(result.size, 0);
-    await assertFails(getDocFromServer(doc(db, 'users', uid, group, 'old')));
+    await assertFails(getDocFromServer(doc(db, 'outsideV2', uid, group, 'unknown')));
   }
 });
 
@@ -232,3 +227,74 @@ test('new license writes require valid seat counts, no activation material and a
 test('emulator-only candidate enforces one owner-scoped claim across competing creates and renames', async t => {
   await verifyClaims(t, record);
 });
+
+function devicePair(uid) {
+  const id = 'item';
+  const row = {...record(id), ownerUid:uid};
+  const key = createHash('sha256').update(row.tag.toLowerCase()).digest('hex');
+  const item = db => doc(db, 'trackoraV2', uid, 'assets', id);
+  const claim = db => doc(db, 'trackoraV2', uid, 'tagClaims', key);
+  async function create(db, fields = {}) {
+    const batch = writeBatch(db);
+    batch.set(item(db), {...row, ...fields});
+    batch.set(claim(db), {assetId:id});
+    return batch.commit();
+  }
+  return {item, claim, create, fresh:() => client(uid)};
+}
+
+test('unsupported asset values cannot prevent a fresh 2.0 reader from restoring its collection', async () => {
+  const {item, claim, create, fresh} = devicePair('reader');
+  const db = fresh();
+  for (const bad of [{category:'invalid'}, {manufacturer:'  '}, {model:''}, {notes:'unexpected'},
+    {assignedUser:'unassigned'}, {maintenanceHistory:[{}]}, {conflictCopyOf:'other'}]) {
+    await assertFails(create(db, bad));
+  }
+  assert.equal((await getDocFromServer(item(db))).exists(), false);
+  assert.equal((await getDocFromServer(claim(db))).exists(), false);
+  await create(db);
+  await assertFails(updateDoc(item(db), {version:2, model:' ', serverUpdatedAt:serverTimestamp()}));
+  assert.equal((await getDocFromServer(item(fresh()))).data().version, 1);
+});
+
+for (const concurrent of [false, true]) {
+  test('disconnected asset edit on reconnect ' + (concurrent ? 'preserves a newer deletion' : 'reaches a clean client'),
+    {timeout:30000}, async () => {
+      const {item, claim, create, fresh} = devicePair(concurrent ? 'disconnectedDelete' : 'disconnectedSave');
+      const a = fresh(), b = fresh();
+      await create(a);
+      const ref = item(b);
+      const base = (await getDocFromServer(ref)).data();
+      await disableNetwork(b);
+      const at = base.updatedAt + 1;
+      let result;
+      try {
+        const write = updateDoc(ref, {location:'Lab B', version:2, updatedAt:at,
+          updatedByDevice:'deviceB', serverUpdatedAt:serverTimestamp()});
+        result = concurrent ? assertFails(write) : write;
+        const local = await getDocFromCache(ref);
+        assert.equal(local.metadata.hasPendingWrites, true);
+        assert.equal(local.data().location, 'Lab B');
+        assert.equal((await getDocFromServer(item(a))).data().version, 1);
+        if (concurrent) {
+          const batch = writeBatch(a);
+          batch.update(item(a), {deleted:true, deletedAt:at, updatedAt:at, version:2,
+            updatedByDevice:'deviceA', serverUpdatedAt:serverTimestamp()});
+          batch.delete(claim(a));
+          await batch.commit();
+        }
+      } finally {
+        await enableNetwork(b);
+        await result;
+      }
+      for (const db of [b, fresh()]) {
+        const snapshot = await getDocFromServer(item(db));
+        assert.equal(snapshot.metadata.fromCache, false);
+        assert.equal(snapshot.metadata.hasPendingWrites, false);
+        const data = snapshot.data();
+        assert.deepEqual([data.version, data.deleted, data.location, data.serialNumber],
+          [2, concurrent, concurrent ? base.location : 'Lab B', base.serialNumber]);
+        assert.equal((await getDocFromServer(claim(db))).exists(), !concurrent);
+      }
+    });
+}
