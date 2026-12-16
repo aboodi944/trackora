@@ -55,6 +55,7 @@ import com.example.ui.screens.AssetListScreen
 import com.example.ui.screens.AuditsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.PeopleScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.TrackoraDarkBg
@@ -63,6 +64,7 @@ const val ROUTE_HOME = "home"
 const val ROUTE_ASSETS = "assets"
 const val ROUTE_SETTINGS = "settings"
 const val ROUTE_AUDITS = "audits"
+const val ROUTE_PEOPLE = "people"
 const val ROUTE_ADD_ASSET = "add_edit_asset"
 const val ROUTE_EDIT_ASSET = "add_edit_asset?assetId={assetId}"
 const val ROUTE_ASSET_DETAIL = "asset_detail/{assetId}"
@@ -252,7 +254,11 @@ fun TrackoraApp(
                 AuditsScreen(viewModel)
             }
             composable(ROUTE_SETTINGS) {
-                SettingsScreen(viewModel = viewModel, themeMode = themeMode, onThemeModeChange = onThemeModeChange)
+                SettingsScreen(viewModel = viewModel, themeMode = themeMode, onThemeModeChange = onThemeModeChange,
+                    onPeople = { navController.navigate(ROUTE_PEOPLE) { launchSingleTop = true } })
+            }
+            composable(ROUTE_PEOPLE) {
+                PeopleScreen(viewModel, onBack = { navController.popBackStack() })
             }
             composable(ROUTE_ADD_ASSET) {
                 AddEditAssetScreen(
