@@ -117,8 +117,11 @@ class AssetViewModel(
                 sync.value = TestSync.RUNNING
                 val ok = try {
                     syncOnce(session, ::active)
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
+                } catch (_: kotlinx.coroutines.CancellationException) {
+                    // A cancelled Firebase task may leave the parent session active.
+                    // Respect lifecycle cancellation, otherwise use the pending retry interval.
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    false
                 } catch (_: Exception) { false }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (active() == null) break
