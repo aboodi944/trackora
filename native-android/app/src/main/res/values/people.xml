@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_title">People</string>
+    <string name="people_back">Back</string>
+    <string name="people_add">Add employee</string>
+    <string name="people_local_only">Employee records are stored on this device only. They do not sync or change asset assignments.</string>
+    <string name="people_search">Search name, ID, email or department</string>
+    <string name="people_active">Active</string>
+    <string name="people_archived">Archived</string>
+    <string name="people_empty">No matching employees</string>
+    <string name="people_name">Full name (required)</string>
+    <string name="people_id">Employee ID</string>
+    <string name="people_id_value">Employee ID: %1$s</string>
+    <string name="people_email">Work email</string>
+    <string name="people_department">Department</string>
+    <string name="people_notes">Notes</string>
+    <string name="people_edit">Edit</string>
+    <string name="people_archive">Archive</string>
+    <string name="people_restore">Restore</string>
+    <string name="people_archive_confirm">Archive %1$s? Their record will remain in Archived.</string>
+    <string name="people_restore_confirm">Restore %1$s to the active directory?</string>
+    <string name="people_save">Save</string>
+    <string name="people_cancel">Cancel</string>
+    <string name="people_retry">Reload</string>
+    <string name="people_invalid">Enter a name and a valid email if provided. Check field lengths.</string>
+    <string name="people_duplicate">This employee ID or email already exists, including archived records.</string>
+    <string name="people_stale">This record changed. Reopen it and try again.</string>
+    <string name="people_storage_error">Unable to access the employee directory. Try again.</string>
+</resources>
