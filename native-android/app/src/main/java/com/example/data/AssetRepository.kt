@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONObject
 import java.util.UUID
 
+data class InventorySnapshot(val assets: List<AssetEntity>, val pendingMutationCount: Int)
+
 class AssetRepository(
     private val assetDao: AssetDao,
     private val clock: () -> Long = { System.currentTimeMillis() },
@@ -13,6 +15,14 @@ class AssetRepository(
     fun observeAssets(workspaceId: String): Flow<List<AssetEntity>> {
         return assetDao.deviceAssets(workspaceId).map { rows -> rows.map { it.visible() } }
     }
+
+    fun observeInventorySnapshot(workspaceId: String): Flow<InventorySnapshot> =
+        assetDao.inventorySnapshot(workspaceId).map { rows ->
+            InventorySnapshot(
+                assets = rows.mapNotNull { it.asset?.visible() },
+                pendingMutationCount = rows.first().pendingCount
+            )
+        }
 
     fun observeAsset(workspaceId: String, id: String): Flow<AssetEntity?> {
         return assetDao.deviceAsset(workspaceId, id).map { it?.visible() }
