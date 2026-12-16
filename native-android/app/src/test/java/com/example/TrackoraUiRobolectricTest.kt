@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import com.example.data.SyncOutcome
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelProvider
 import android.content.res.Configuration
@@ -46,8 +47,8 @@ class TrackoraUiRobolectricTest {
         viewModel = ViewModelProvider(store, AssetViewModel.provideFactory(AssetRepository(db.assetDao()), FakeAuthGateway()))[AssetViewModel::class.java]
     }
 
-    private fun checkSyncLabels(running: String, pending: String, off: String) {
-        val response = kotlinx.coroutines.CompletableDeferred<Boolean>()
+    private fun checkSyncLabels(running: String, pending: String, off: String, outcome: SyncOutcome = SyncOutcome.RETRY) {
+        val response = kotlinx.coroutines.CompletableDeferred<SyncOutcome>()
         val gateway = FakeAuthGateway("test_owner")
         val factory = AssetViewModel.provideFactory(AssetRepository(db.assetDao()), gateway) { _, _ -> response.await() }
         val account = ViewModelProvider(store, factory)["sync", AssetViewModel::class.java]
@@ -58,7 +59,7 @@ class TrackoraUiRobolectricTest {
             composeRule.onNodeWithTag("settings_sync_status").performScrollTo().assertIsDisplayed().assertTextContains(label)
         }
         status(running)
-        composeRule.runOnIdle { response.complete(false) }
+        composeRule.runOnIdle { response.complete(outcome) }
         status(pending)
         composeRule.runOnIdle { account.stopTestSync() }
         status(off)
@@ -69,6 +70,18 @@ class TrackoraUiRobolectricTest {
 
     @Test @Config(qualifiers = "ar-ldrtl")
     fun settingsShowsSyncAndPauseInArabic() = checkSyncLabels("جارٍ المزامنة…", "بانتظار إعادة المحاولة", "متوقفة")
+
+    @Test @Config(qualifiers = "en")
+    fun conflictStatus() = checkSyncLabels("Syncing…", "Sync conflict", "Off", SyncOutcome.CONFLICT)
+
+    @Test @Config(qualifiers = "ar-ldrtl")
+    fun conflictStatusArabic() = checkSyncLabels("جارٍ المزامنة…", "تعارض في المزامنة", "متوقفة", SyncOutcome.CONFLICT)
+
+    @Test @Config(qualifiers = "en")
+    fun localOnlyStatus() = checkSyncLabels("Syncing…", "Local-only assets", "Off", SyncOutcome.LOCAL_ONLY)
+
+    @Test @Config(qualifiers = "ar-ldrtl")
+    fun localOnlyStatusArabic() = checkSyncLabels("جارٍ المزامنة…", "أصول محلية فقط", "متوقفة", SyncOutcome.LOCAL_ONLY)
 
     @After
     fun tearDown() {

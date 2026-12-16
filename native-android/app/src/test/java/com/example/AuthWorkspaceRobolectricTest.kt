@@ -104,7 +104,7 @@ class AuthWorkspaceRobolectricTest {
             starts.add(session.uid)
             sessions.add(current)
             if (fail) throw java.io.IOException()
-            true
+            com.example.data.SyncOutcome.CHECKED
         }
         val vm = ViewModelProvider(owner, factory)[AssetViewModel::class.java]
         val job = vm.viewModelScope.coroutineContext[Job]

@@ -278,6 +278,8 @@ fun SettingsScreen(viewModel: AssetViewModel) {
                             value = when (accountSync) {
                                 AssetViewModel.TestSync.OFF -> stringResource(R.string.settings_cloud_status_value)
                                 AssetViewModel.TestSync.RUNNING -> if (ar) "جارٍ المزامنة…" else "Syncing…"
+                                AssetViewModel.TestSync.CONFLICT -> if (ar) "تعارض في المزامنة" else "Sync conflict"
+                                AssetViewModel.TestSync.LOCAL_ONLY -> if (ar) "أصول محلية فقط" else "Local-only assets"
                                 AssetViewModel.TestSync.PENDING -> if (ar) "بانتظار إعادة المحاولة" else "Retry pending"
                                 AssetViewModel.TestSync.CHECKED -> if (pendingMutations > 0) {
                                     if (ar) "تغييرات معلّقة" else "Changes pending"

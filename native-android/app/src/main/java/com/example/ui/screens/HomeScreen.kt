@@ -338,7 +338,11 @@ fun HomeScreen(
                             Text(
                                 text = if (off) stringResource(R.string.offline_local_desc) else when (sync) {
                                     AssetViewModel.TestSync.RUNNING -> if (ar) "جارٍ التحقق…" else "Syncing assets…"
-                                    AssetViewModel.TestSync.CHECKED -> if (ar) "اكتمل فحص الأصول الموجودة" else "Asset sync checked"
+                                    AssetViewModel.TestSync.CONFLICT -> if (ar) "تعارض في المزامنة. احتفظنا بتعديلاتك على هذا الجهاز." else "Sync conflict. Your edits are safe on this device."
+                                    AssetViewModel.TestSync.LOCAL_ONLY -> if (ar) "بعض الأصول محفوظة على هذا الجهاز فقط. راجعها قبل إعادة التثبيت." else "Some assets are only on this device. Review them before reinstalling."
+                                    AssetViewModel.TestSync.CHECKED -> if (state.pendingMutationCount > 0) {
+                                        if (ar) "تغييرات معلّقة" else "Changes pending"
+                                    } else if (ar) "اكتمل فحص الأصول الموجودة" else "Asset sync checked"
                                     else -> if (ar) "تعذرت المزامنة الكاملة. التغييرات محفوظة محليًا." else "Sync incomplete. Local changes are saved."
                                 },
                                 style = MaterialTheme.typography.bodySmall,

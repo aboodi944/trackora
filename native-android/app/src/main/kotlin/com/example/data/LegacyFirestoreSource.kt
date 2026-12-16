@@ -204,22 +204,22 @@ internal class LegacyFirestoreSource(
         }
 
         suspend fun syncExisting(db: AppDatabase, session: OutboxSession,
-            active: () -> OutboxSession?): Boolean {
+            active: () -> OutboxSession?): SyncOutcome {
             val reader = reader(db, active)
             val app = FirebaseApp.getInstance()
             val auth = FirebaseAuth.getInstance(app)
-            val user = auth.currentUser ?: return false
-            val job = currentCoroutineContext()[kotlinx.coroutines.Job] ?: return false
+            val user = auth.currentUser ?: return SyncOutcome.RETRY
+            val job = currentCoroutineContext()[kotlinx.coroutines.Job] ?: return SyncOutcome.RETRY
             fun current() = active()?.takeIf {
                 job.isActive && it === session && auth.currentUser === user &&
                     canReadLegacy(session, it, app.options.projectId, app.applicationContext.packageName,
                         user.uid, user.isEmailVerified, user.isAnonymous,
                         user.providerData.any { info -> info.providerId == GoogleAuthProvider.PROVIDER_ID })
             }
-            if (current() == null) return false
+            if (current() == null) return SyncOutcome.RETRY
             val proof = user.getIdToken(true).resultOrThrow()
             if (current() == null || proof.claims["sub"] != session.uid ||
-                proof.claims["email_verified"] != true || proof.signInProvider != GoogleAuthProvider.PROVIDER_ID) return false
+                proof.claims["email_verified"] != true || proof.signInProvider != GoogleAuthProvider.PROVIDER_ID) return SyncOutcome.RETRY
             val store = FirebaseFirestore.getInstance(app, DATABASE)
             val occupied = mutableMapOf<String, String>()
             val hasUploads = db.assetDao().pendingByVersion(WorkspaceScope.Account(session.uid).id)
@@ -227,8 +227,8 @@ internal class LegacyFirestoreSource(
             if (hasUploads) {
                 val batch = serverBatch(app, LegacyReadRequest(PROJECT, DATABASE,
                     "trackoraV2/${session.uid}/assets", "ownerUid", session.uid, Source.SERVER))
-                if (current() == null) return false
-                val initial = confirmedTags(batch, session.uid) ?: return false
+                if (current() == null) return SyncOutcome.RETRY
+                val initial = confirmedTags(batch, session.uid) ?: return SyncOutcome.RETRY
                 occupied.putAll(initial)
             }
             lateinit var queue: AccountOutbox
@@ -298,9 +298,9 @@ internal class LegacyFirestoreSource(
                 SyncAck(row.mutationId, row.workspaceId, row.entityId, row.targetVersion, true)
             }
             val result = queue.flush(session)
-            if (result.aborted || current() == null) return false
+            if (result.aborted || current() == null) return SyncOutcome.RETRY
             val restored = reader.fetchAndRestore(session)
-            return current() != null && result.retained == 0 && restored is RestoreResult.Success
+            return if (current() == null) SyncOutcome.RETRY else SyncOutcome.from(restored, result.retained)
         }
 
         private suspend fun serverBatch(app: FirebaseApp, request: LegacyReadRequest): LegacyAssetBatch {
@@ -325,6 +325,19 @@ internal class LegacyFirestoreSource(
                 LegacyDocument(doc.id, requireNotNull(doc.data))
             }
             return LegacyAssetBatch(request.uid, cached, pending, true, docs)
+        }
+    }
+}
+
+enum class SyncOutcome {
+    CHECKED, RETRY, CONFLICT, LOCAL_ONLY;
+
+    companion object {
+        fun from(restore: RestoreResult, retained: Int): SyncOutcome = when {
+            restore == RestoreResult.Failed.CONFLICT -> CONFLICT
+            restore is RestoreResult.NeedsReview && restore.localOnly > 0 -> LOCAL_ONLY
+            restore is RestoreResult.Success && retained == 0 -> CHECKED
+            else -> RETRY
         }
     }
 }

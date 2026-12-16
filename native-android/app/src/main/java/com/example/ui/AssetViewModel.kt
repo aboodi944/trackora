@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.content.Context
+import com.example.data.SyncOutcome
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -78,7 +79,7 @@ data class WorkspaceInventoryState(
     }
 }
 
-typealias AccountSyncTransport = suspend (com.example.data.OutboxSession, () -> com.example.data.OutboxSession?) -> Boolean
+typealias AccountSyncTransport = suspend (com.example.data.OutboxSession, () -> com.example.data.OutboxSession?) -> SyncOutcome
 
 class AssetViewModel(
     private val repository: AssetRepository,
@@ -86,7 +87,7 @@ class AssetViewModel(
     private val syncTransport: AccountSyncTransport? = null
 ) : ViewModel() {
 
-    enum class TestSync { OFF, RUNNING, CHECKED, PENDING }
+    enum class TestSync { OFF, RUNNING, CHECKED, PENDING, CONFLICT, LOCAL_ONLY }
     private val sync = MutableStateFlow(TestSync.OFF)
     val testSync = sync.asStateFlow()
     private var syncJob: Job? = null
@@ -115,19 +116,24 @@ class AssetViewModel(
         syncJob = viewModelScope.launch {
             while (active() != null) {
                 sync.value = TestSync.RUNNING
-                val ok = try {
+                val outcome = try {
                     syncOnce(session, ::active)
                 } catch (_: kotlinx.coroutines.CancellationException) {
                     // A cancelled Firebase task may leave the parent session active.
                     // Respect lifecycle cancellation, otherwise use the pending retry interval.
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    false
-                } catch (_: Exception) { false }
+                    SyncOutcome.RETRY
+                } catch (_: Exception) { SyncOutcome.RETRY }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (active() == null) break
                 val count = inventoryState.value.pendingMutationCount
-                val clean = ok && count == 0
-                sync.value = if (clean) TestSync.CHECKED else TestSync.PENDING
+                val clean = outcome == SyncOutcome.CHECKED && count == 0
+                sync.value = when (outcome) {
+                    SyncOutcome.CONFLICT -> TestSync.CONFLICT
+                    SyncOutcome.LOCAL_ONLY -> TestSync.LOCAL_ONLY
+                    SyncOutcome.CHECKED -> if (clean) TestSync.CHECKED else TestSync.PENDING
+                    SyncOutcome.RETRY -> TestSync.PENDING
+                }
                 kotlinx.coroutines.withTimeoutOrNull(if (clean) 300_000L else 60_000L) {
                     inventoryState.first { it.pendingMutationCount != count }
                 }
