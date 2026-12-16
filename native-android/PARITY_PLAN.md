@@ -12,7 +12,7 @@ Never migrate or even inspect old inventory, accounts, licenses or backups.
 | --- | --- | --- |
 | Calm cobalt light/dark Material theme; tonal cards, status colors, rounded controls, header and 4-item Home/Assets/Audits/More navigation | Different blue/cyan palette, 3 destinations | First pass: original palette and status colors, More icon/label, System/Light/Dark choice. Finish spacing, header, responsive tablet layout, four real destinations once audits exist; screenshot comparisons. |
 | Languages, including English/Arabic/Spanish/French/Persian/Japanese; RTL; dynamic colors; font and system theme | English/Arabic resources, system theme | Restore original language selector, persistence and RTL; translations for each new screen, opt-in dynamic colors, contrast and large text checks. |
-| Dashboard widgets, asset totals and status filters, value and warranty, loan and attention lists | Active/available/assigned/maintenance, archive, needs attention, clean start | Restore original card hierarchy, contextual actions, customizable widgets; use real current data; route/filter matching counts. |
+| Dashboard widgets, asset totals and status filters, value and warranty, loan and attention lists | Active/available/assigned/maintenance, archive, needs attention, clean start | Second pass: original portfolio hierarchy and status tiles, actionable scoped status/archive filters, scan/add shortcuts and recent assets (up to four, scoped and sorted). Customizable widgets, fleet valuation, warranty/loan reminders and screenshots remain pending; no fake financial data. |
 | Inventory list search, saved filters, categories, details, add/edit, selection, archive, refresh | Basic CRUD/filtering, archive, scanner, sync | Match original form/details/search and saved-view interaction. Add custom categories, hardware spec, financial/lifecycle, assignment fields, audit date, notes, conflict-safe persistence. Preserve leading-zero tags/serials. |
 | Scan QR/barcode, asset lookup, labels/print | Native scanner and label/PDF flow | Verify original scanner modes, physical camera lookup, label dimensions, printing/sharing, permissions and errors. |
 | Audits, locations, expected/scanned/verified/missing, review, history | No audit model or screen | Persist scoped audit session and snapshots, deduplicate scans, show missing assets without automatically changing inventory, finish/cancel/history; add real Audits tab. |
@@ -40,3 +40,18 @@ replace newer Studio changes, or release unverified builds. Compare actual
 screens side-by-side on a phone and tablet in light/dark and Arabic RTL.
 Original native app comparison sources: src/components, src/types, src/index.css,
 src/i18n/translations.ts, src/services. All references are source code only.
+
+
+## Increment 2: dashboard and inventory navigation
+- Implemented the original dashboard portfolio layout, with scoped counts and
+  clickable status tiles; reset unrelated search/category filters atomically.
+- Restored the direct scan/add action row. Home scan reuses the existing native
+  scan-to-find flow, including cancellation/invalid/deduplicated match handling.
+- Added the original-style recent assets list (up to four active records sorted
+  by modification), deep links to current scoped detail, and archive shortcut.
+- Added English and Arabic labels, model tests, and two Robolectric interaction
+  tests (dashboard filtering and Home scan). Local release compilation, manifest
+  and lint passed; 35 checks against compiled native release classes passed.
+  Full debug/Robolectric suite and physical device UI/camera remain pending;
+  the offline toolchain does not have debug/test dependencies.
+- No schema, authentication, cloud namespace, dataset, or published build changes.
