@@ -16,9 +16,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Laptop
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Laptop
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -50,6 +52,7 @@ import com.example.ui.AssetViewModel
 import com.example.ui.screens.AddEditAssetScreen
 import com.example.ui.screens.AssetDetailScreen
 import com.example.ui.screens.AssetListScreen
+import com.example.ui.screens.AuditsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.MyApplicationTheme
@@ -59,6 +62,7 @@ import com.example.ui.theme.TrackoraDarkBg
 const val ROUTE_HOME = "home"
 const val ROUTE_ASSETS = "assets"
 const val ROUTE_SETTINGS = "settings"
+const val ROUTE_AUDITS = "audits"
 const val ROUTE_ADD_ASSET = "add_edit_asset"
 const val ROUTE_EDIT_ASSET = "add_edit_asset?assetId={assetId}"
 const val ROUTE_ASSET_DETAIL = "asset_detail/{assetId}"
@@ -102,6 +106,7 @@ fun TrackoraApp(
 
         val showBottomBar = currentRoute == ROUTE_HOME ||
             currentRoute == ROUTE_ASSETS ||
+            currentRoute == ROUTE_AUDITS ||
             currentRoute == ROUTE_SETTINGS
 
         Scaffold(
@@ -161,6 +166,22 @@ fun TrackoraApp(
                         },
                         colors = tabColors,
                         modifier = Modifier.testTag("nav_assets")
+                    )
+
+                    val auditsSelected = currentRoute == ROUTE_AUDITS
+                    NavigationBarItem(
+                        icon = { Icon(if (auditsSelected) Icons.AutoMirrored.Filled.FactCheck else Icons.AutoMirrored.Outlined.FactCheck, contentDescription = null) },
+                        label = { Text(stringResource(R.string.nav_audits)) },
+                        selected = auditsSelected,
+                        onClick = {
+                            navController.navigate(ROUTE_AUDITS) {
+                                popUpTo(ROUTE_HOME) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        colors = tabColors,
+                        modifier = Modifier.testTag("nav_audits")
                     )
 
                     val settingsSelected = currentRoute == ROUTE_SETTINGS
@@ -226,6 +247,9 @@ fun TrackoraApp(
                     scanOnOpen = requestScan,
                     onScanConsumed = { requestScan = false }
                 )
+            }
+            composable(ROUTE_AUDITS) {
+                AuditsScreen(viewModel)
             }
             composable(ROUTE_SETTINGS) {
                 SettingsScreen(viewModel = viewModel, themeMode = themeMode, onThemeModeChange = onThemeModeChange)
