@@ -118,4 +118,79 @@ class RequestCancellationTest {
         assertEquals(listOf("first", "second"), attempts.map { it.uid })
         assertEquals(AssetViewModel.TestSync.CHECKED, vm.testSync.value)
     }
+
+    private fun scenario(transport: com.example.ui.AccountSyncTransport, check: (AssetViewModel) -> Unit) {
+        Dispatchers.setMain(UnconfinedTestDispatcher(clock))
+        val db = AppDatabase.createInMemory(context)
+        val store = ViewModelStore()
+        val factory = AssetViewModel.provideFactory(AssetRepository(db.assetDao()), auth, transport)
+        val vm = ViewModelProvider(store, factory)[AssetViewModel::class.java]
+        val job = vm.viewModelScope.coroutineContext[Job]
+        try {
+            check(vm)
+        } finally {
+            store.clear()
+            runBlocking { job?.join() }
+            db.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test fun stalledAttemptExpiresAndRetriesWithoutReopeningItsGuard() {
+        val reply = CompletableDeferred<SyncOutcome>()
+        lateinit var expired: () -> OutboxSession?
+        scenario({ session, active ->
+            assertSame(session, active())
+            attempts.add(session)
+            if (attempts.size == 1) {
+                expired = active
+                reply.await()
+            } else {
+                assertNull(expired())
+                SyncOutcome.CHECKED
+            }
+        }) { vm ->
+            clock.advanceTimeBy(119_999)
+            clock.runCurrent()
+            assertEquals(AssetViewModel.TestSync.RUNNING, vm.testSync.value)
+            assertSame(attempts.single(), expired())
+            clock.advanceTimeBy(1)
+            clock.runCurrent()
+            assertEquals(AssetViewModel.TestSync.PENDING, vm.testSync.value)
+            assertNull(expired())
+            clock.advanceTimeBy(59_999)
+            clock.runCurrent()
+            assertEquals(1, attempts.size)
+            clock.advanceTimeBy(1)
+            clock.runCurrent()
+            assertEquals(2, attempts.size)
+            assertSame(attempts[0], attempts[1])
+            reply.complete(SyncOutcome.CONFLICT)
+            clock.runCurrent()
+            assertNull(expired())
+            assertEquals(AssetViewModel.TestSync.CHECKED, vm.testSync.value)
+        }
+    }
+
+    @Test fun ownerSwitchDuringStallInvalidatesReplyAndTimeout() {
+        val reply = CompletableDeferred<SyncOutcome>()
+        lateinit var old: () -> OutboxSession?
+        scenario({ session, active ->
+            attempts.add(session)
+            if (session.uid == "first") {
+                old = active
+                reply.await()
+            } else SyncOutcome.CHECKED
+        }) { vm ->
+            clock.advanceTimeBy(30_000)
+            auth.currentUid = "second"
+            auth.listener!!.invoke("second", null)
+            reply.complete(SyncOutcome.RETRY)
+            clock.advanceTimeBy(180_001)
+            clock.runCurrent()
+            assertNull(old())
+            assertEquals(listOf("first", "second"), attempts.map { it.uid })
+            assertEquals(AssetViewModel.TestSync.CHECKED, vm.testSync.value)
+        }
+    }
 }

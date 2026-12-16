@@ -118,7 +118,11 @@ class AssetViewModel(
             while (active() != null) {
                 sync.value = TestSync.RUNNING
                 val outcome = try {
-                    syncOnce(session, ::active)
+                    // A stalled request must not suppress all future pulls and pushes.
+                    kotlinx.coroutines.withTimeoutOrNull(120_000L) {
+                        val attempt = coroutineContext[Job]!!
+                        syncOnce(session) { if (attempt.isCancelled) null else active() }
+                    } ?: SyncOutcome.RETRY
                 } catch (_: kotlinx.coroutines.CancellationException) {
                     // A cancelled Firebase task may leave the parent session active.
                     // Respect lifecycle cancellation, otherwise use the pending retry interval.
