@@ -12,14 +12,14 @@ const locks = `
         return hashing.sha256(tag.trim().lower()).toHexString().lower();
       }
       function claimPath(uid, tag) {
-        return /databases/$(database)/documents/users/$(uid)/tagClaims/$(tagKey(tag));
+        return /databases/$(database)/documents/trackoraV2/$(uid)/tagClaims/$(tagKey(tag));
       }
       function claimed(uid, id, tag) {
         return tag.trim().size() > 0 && tag == tag.trim()
           && getAfter(claimPath(uid, tag)).data.assetId == id;
       }
       function bound(uid, id, key) {
-        let asset = getAfter(/databases/$(database)/documents/users/$(uid)/assets/$(id)).data;
+        let asset = getAfter(/databases/$(database)/documents/trackoraV2/$(uid)/assets/$(id)).data;
         return asset.ownerUid == uid && asset.id == id && tagKey(asset.tag) == key;
       }
       match /tagClaims/{key} {
@@ -34,24 +34,37 @@ export function candidate(base) {
   const start = base.indexOf('match /assets/{assetId} {');
   const end = base.indexOf('match /licenses/{licenseId} {', start);
   assert.ok(start > 0 && end > start);
-  let assets = base.slice(start, end);
-  const amend = (before, after) => {
-    assert.equal(assets.split(before).length, 2);
-    assets = assets.replace(before, after);
-  };
-  const guard = ' && claimed(userId, assetId, incoming().tag)';
-  const create = 'allow create: if isOwner(userId)';
-  const edit = 'allow update: if isOwner(userId)';
-  amend(create, create + guard + ' && incoming().deleted == false');
-  amend(edit, edit + guard + `
-          && existing().deleted == false && incoming().version == existing().version + 1
-          && (tagKey(existing().tag) == tagKey(incoming().tag)
-            || (!incoming().deleted && get(claimPath(userId, existing().tag)).data.assetId == assetId
-              && !existsAfter(claimPath(userId, existing().tag))))`);
-  amend('allow delete: if isOwner(userId) && isValidId(assetId);', 'allow delete: if false;');
-  const rules = base.slice(0, start) + locks + assets + base.slice(end);
-  assert.ok(rules.includes('match /users/{userId}'));
-  return rules.replaceAll('/users/', '/trackoraV2/');
+  // Only the fields the native editor owns may change. Keep custody and archives local.
+  const assets = `
+      match /assets/{assetId} {
+        function validWrite(data) {
+          return isOwner(userId) && isValidAssetRecord(data, userId, assetId)
+            && data.deleted == false && !('deletedAt' in data)
+            && data.version is int && data.version <= 9007199254740991
+            && data.updatedAt is int && data.updatedAt <= 9007199254740991
+            && data.serverUpdatedAt == request.time && claimed(userId, assetId, data.tag);
+        }
+        function validEdit(old, data) {
+          return old.ownerUid == userId && old.id == assetId && old.deleted == false
+            && data.version == old.version + 1 && data.updatedAt >= old.updatedAt
+            && data.diff(old).affectedKeys().hasOnly(['tag', 'serialNumber', 'manufacturer',
+                'model', 'location', 'category', 'version', 'updatedAt', 'updatedByDevice', 'serverUpdatedAt'])
+            && (tagKey(old.tag) == tagKey(data.tag)
+              || (get(claimPath(userId, old.tag)).data.assetId == assetId
+                && !existsAfter(claimPath(userId, old.tag))));
+        }
+        allow get: if isOwner(userId) && isValidId(assetId);
+        allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if validWrite(incoming()) && incoming().version == 1
+          && incoming().status == 'available' && incoming().custodyHistory.size() == 0
+          && incoming().serverCreatedAt == request.time;
+        allow update: if validEdit(existing(), incoming()) && validWrite(incoming());
+        allow delete: if false;
+      }
+  `;
+  const root = base.indexOf('match /users/{userId} {');
+  assert.ok(root > 0 && root < start);
+  return base.slice(0, root) + 'match /trackoraV2/{userId} {' + locks + assets + base.slice(end);
 }
 
 export async function verifyClaims(t, record) {

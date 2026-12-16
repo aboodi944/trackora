@@ -95,8 +95,14 @@ test('concurrent version-checked edits commit once and the other client sees the
     tx.update(ref,{location,version:2,updatedAt:1789000000001,updatedByDevice:location,serverUpdatedAt:serverTimestamp()});
     return location;
   });
-  const winners = (await Promise.all([edit(a,'Office'), edit(b,'Lab')])).filter(Boolean);
+  // Firestore may reject a stale transaction at rules evaluation before an SDK retry.
+  const results = await Promise.allSettled([edit(a,'Office'), edit(b,'Lab')]);
+  const winners = results.filter(r => r.status === 'fulfilled' && r.value).map(r => r.value);
+  for (const r of results) if (r.status === 'rejected') assert.equal(r.reason.code, 'permission-denied');
   assert.equal(winners.length,1);
+  assert.equal(await edit(client(), 'Stale'), null);
+  const stale = client();
+  await assertFails(updateDoc(asset(stale), {version:2, location:'Stale', serverUpdatedAt:serverTimestamp()}));
   const row = (await getDocFromServer(asset(client()))).data();
   assert.deepEqual([row.version,row.location,row.serialNumber],[2,winners[0],'000043']);
 });
