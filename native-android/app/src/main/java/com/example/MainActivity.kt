@@ -95,6 +95,8 @@ fun TrackoraApp(
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     key(state.scope.id, state.generation) {
         val navController = rememberNavController()
+        // One-shot request lives only in the currently open workspace/generation.
+        var requestScan by remember { mutableStateOf(false) }
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route
 
@@ -204,14 +206,25 @@ fun TrackoraApp(
                             restoreState = true
                         }
                     },
-                    onNavigateToAdd = { navController.navigate(ROUTE_ADD_ASSET) }
+                    onNavigateToAdd = { navController.navigate(ROUTE_ADD_ASSET) },
+                    onNavigateToScan = {
+                        requestScan = true
+                        navController.navigate(ROUTE_ASSETS) {
+                            popUpTo(ROUTE_HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onNavigateToDetail = { assetId -> navController.navigate("asset_detail/$assetId") }
                 )
             }
             composable(ROUTE_ASSETS) {
                 AssetListScreen(
                     viewModel = viewModel,
                     onNavigateToAdd = { navController.navigate(ROUTE_ADD_ASSET) },
-                    onNavigateToDetail = { assetId -> navController.navigate("asset_detail/$assetId") }
+                    onNavigateToDetail = { assetId -> navController.navigate("asset_detail/$assetId") },
+                    scanOnOpen = requestScan,
+                    onScanConsumed = { requestScan = false }
                 )
             }
             composable(ROUTE_SETTINGS) {
