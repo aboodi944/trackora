@@ -123,6 +123,48 @@ class ScanToFindRobolectricTest {
     }
 
     @Test
+    fun savedViewRestoresNamedFiltersForTheCurrentWorkspace() {
+        val uniqueName = "Repairs-" + java.util.UUID.randomUUID().toString().take(8)
+        withScannerTest({ null },
+            AssetDraft(assetTag = "REPAIR-01", manufacturer = "HP", model = "Pro", availability = AssetAvailability.MAINTENANCE)) { _, model ->
+            model.setSearchQuery("REPAIR")
+            model.setCategoryFilter(AssetCategory.LAPTOP)
+            model.setAvailabilityFilter(AssetAvailability.MAINTENANCE)
+            ui.waitForIdle()
+            ui.onNodeWithTag("saved_views_button").performScrollTo().performClick()
+            ui.waitUntil(timeoutMillis = 5_000) {
+                ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithTag("saved_view_name").performTextInput(uniqueName)
+            ui.onNodeWithTag("saved_view_save").performScrollTo().performClick()
+            ui.waitUntil(timeoutMillis = 5_000) {
+                ui.onAllNodes(hasTestTag("saved_view_apply_$uniqueName") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithText("Close").performClick()
+            model.setSearchQuery("stale")
+            model.setCategoryFilter(AssetCategory.SERVER)
+            model.setAvailabilityFilter(AssetAvailability.ASSIGNED)
+            ui.waitForIdle()
+            ui.onNodeWithTag("saved_views_button").performScrollTo().performClick()
+            ui.waitUntil(timeoutMillis = 5_000) {
+                ui.onAllNodes(hasTestTag("saved_view_apply_$uniqueName") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithTag("saved_view_apply_$uniqueName").performScrollTo().performClick()
+            ui.waitUntil(timeoutMillis = 5_000) {
+                model.inventoryState.value.computeFilteredAssets().map { it.assetTag } == listOf("REPAIR-01")
+            }
+            val current = model.inventoryState.value
+            assertEquals("REPAIR", current.searchQuery)
+            assertEquals(AssetCategory.LAPTOP, current.selectedCategory)
+            assertEquals(AssetAvailability.MAINTENANCE, current.selectedAvailability)
+            assertFalse(model.applySavedView(current.scope, current.generation - 1,
+                SavedAssetView("Stale", "bad", null, null, false)))
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            assertTrue(SavedAssetViewStore(context).remove(current.scope, uniqueName))
+        }
+    }
+
+    @Test
     fun exactTagMatchNavigatesToDetail() {
         withScannerTest({ "TAG-FIND-1" }, AssetDraft(assetTag = "TAG-FIND-1", manufacturer = "HP", model = "Elite", serialNumber = "SER-1")) { _, _ ->
 
