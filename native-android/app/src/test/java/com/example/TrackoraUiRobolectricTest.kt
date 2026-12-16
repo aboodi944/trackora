@@ -6,6 +6,9 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelProvider
 import android.content.res.Configuration
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.runtime.mutableStateOf
+import com.example.ui.theme.ThemeMode
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -87,6 +90,26 @@ class TrackoraUiRobolectricTest {
     fun tearDown() {
         store.clear()
         db.close()
+    }
+
+    @Test @Config(qualifiers = "en")
+    fun appearancePickerChangesSelectedThemeWithoutChangingWorkspace() {
+        val mode = mutableStateOf(ThemeMode.SYSTEM)
+        val scope = viewModel.inventoryState.value.scope
+        composeRule.setContent {
+            MyApplicationTheme(darkTheme = mode.value.isDark(false)) {
+                com.example.ui.screens.SettingsScreen(
+                    viewModel, mode.value, onThemeModeChange = { mode.value = it }
+                )
+            }
+        }
+        composeRule.onNodeWithTag("theme_system").performScrollTo().assertIsSelected()
+        composeRule.onNodeWithTag("theme_dark").performScrollTo().performClick().assertIsSelected()
+        composeRule.onNodeWithTag("theme_light").performScrollTo().performClick().assertIsSelected()
+        composeRule.runOnIdle {
+            assertTrue(mode.value == ThemeMode.LIGHT)
+            assertTrue(viewModel.inventoryState.value.scope == scope)
+        }
     }
 
     @Test
