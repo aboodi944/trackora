@@ -142,13 +142,19 @@ internal class LegacyFirestoreSource(
             val seenIds = mutableSetOf<String>()
             for (doc in batch.documents) {
                 val id = doc.id
-                if (id.isBlank() || !seenIds.add(id)) return null
+                if (!ID.matches(id) || !seenIds.add(id)) return null
                 val data = doc.fields
                 if (data["id"] != id || data["ownerUid"] != uid) return null
-                if (data["deleted"] == true) continue
+                // Never free a tag on evidence the build 43 recovery reader would reject.
+                if (legacySafeInteger(data["version"])?.takeIf { it >= 1L } == null ||
+                    legacySafeInteger(data["updatedAt"]) == null) return null
+                if (data["deleted"] == true) {
+                    if ("deletedAt" in data && legacySafeInteger(data["deletedAt"]) == null) return null
+                    continue
+                }
                 if (data["deleted"] != false || "deletedAt" in data) return null
                 val tag = data["tag"] as? String ?: return null
-                if (tag.isBlank()) return null
+                if (tag.isBlank() || tag.trim().length > 80) return null
                 val norm = AssetValidator.normalizeTag(tag)
                 if (occupied.put(norm, id) != null) return null
             }

@@ -95,10 +95,44 @@ class LegacyFirestoreSourceTest {
         }
     }
 
+    private fun checkedTags(id: String = "doc1", changes: Map<String, Any?> = emptyMap()): Map<String, String>? {
+        val fields = mapOf("id" to id, "ownerUid" to uid, "tag" to " Tag1 ", "deleted" to false,
+            "version" to 1L, "updatedAt" to 10L) + changes
+        return LegacyFirestoreSource.confirmedTags(ok.copy(documents = listOf(LegacyDocument(id, fields))), uid)
+    }
+
+    @Test fun tagScanRejectsMalformedTombstones() {
+        val deleted = mapOf("deleted" to true)
+        assertEquals(emptyMap<String, String>(), checkedTags(changes = deleted + ("deletedAt" to 10L)))
+        for (bad in listOf(null, -1L, 1.25, "10", 9_007_199_254_740_992L)) {
+            assertNull(checkedTags(changes = deleted + ("deletedAt" to bad)))
+        }
+        assertNull(checkedTags(changes = mapOf("deletedAt" to 10L)))
+    }
+
+    @Test fun tagScanRequiresSafeVersionsAndTimesForEveryRow() {
+        for (deleted in listOf(false, true)) {
+            val row = mapOf("deleted" to deleted)
+            assertNull(checkedTags(changes = row + ("version" to 0L)))
+            for (bad in listOf(null, -1L, 1.25, "10", 9_007_199_254_740_992L)) {
+                assertNull(checkedTags(changes = row + ("version" to bad)))
+                assertNull(checkedTags(changes = row + ("updatedAt" to bad)))
+            }
+        }
+    }
+
+    @Test fun tagScanMatchesRecoveryIdentityAndTrimmedTagLimits() {
+        assertEquals(mapOf("tag1" to "doc1"), checkedTags())
+        assertNull(checkedTags("x/y"))
+        assertNull(checkedTags("x".repeat(129), mapOf("deleted" to true)))
+        assertNull(checkedTags(changes = mapOf("tag" to "x".repeat(81))))
+        assertNotNull(checkedTags("x".repeat(128), mapOf("tag" to " " + "x".repeat(80) + " ")))
+    }
+
     @Test fun confirmedTagsRejectsNormalizedCollisions() {
         val batch = LegacyAssetBatch(uid, false, false, true, listOf(
-            LegacyDocument("doc1", mapOf("id" to "doc1", "ownerUid" to uid, "tag" to "Asset1", "deleted" to false)),
-            LegacyDocument("doc2", mapOf("id" to "doc2", "ownerUid" to uid, "tag" to "asset1", "deleted" to false))
+            LegacyDocument("doc1", mapOf("id" to "doc1", "ownerUid" to uid, "version" to 1L, "updatedAt" to 10L, "tag" to "Asset1", "deleted" to false)),
+            LegacyDocument("doc2", mapOf("id" to "doc2", "ownerUid" to uid, "version" to 1L, "updatedAt" to 10L, "tag" to "asset1", "deleted" to false))
         ))
         assertNull(LegacyFirestoreSource.confirmedTags(batch, uid))
     }
@@ -108,22 +142,22 @@ class LegacyFirestoreSourceTest {
         assertNull(LegacyFirestoreSource.confirmedTags(ok.copy(hasPendingWrites = true), uid))
         assertNull(LegacyFirestoreSource.confirmedTags(ok.copy(complete = false), uid))
         assertNull(LegacyFirestoreSource.confirmedTags(ok.copy(ownerUid = "other"), uid))
-        val badDoc = ok.copy(documents = listOf(LegacyDocument("doc1", mapOf("id" to "doc2", "ownerUid" to uid, "tag" to "Tag", "deleted" to false))))
+        val badDoc = ok.copy(documents = listOf(LegacyDocument("doc1", mapOf("id" to "doc2", "ownerUid" to uid, "version" to 1L, "updatedAt" to 10L, "tag" to "Tag", "deleted" to false))))
         assertNull(LegacyFirestoreSource.confirmedTags(badDoc, uid))
     }
 
     @Test fun confirmedTagsRejectsRepeatedIds() {
         val batch = LegacyAssetBatch(uid, false, false, true, listOf(
-            LegacyDocument("doc1", mapOf("id" to "doc1", "ownerUid" to uid, "tag" to "Tag1", "deleted" to false)),
-            LegacyDocument("doc1", mapOf("id" to "doc1", "ownerUid" to uid, "tag" to "Tag2", "deleted" to false))
+            LegacyDocument("doc1", mapOf("id" to "doc1", "ownerUid" to uid, "version" to 1L, "updatedAt" to 10L, "tag" to "Tag1", "deleted" to false)),
+            LegacyDocument("doc1", mapOf("id" to "doc1", "ownerUid" to uid, "version" to 1L, "updatedAt" to 10L, "tag" to "Tag2", "deleted" to false))
         ))
         assertNull(LegacyFirestoreSource.confirmedTags(batch, uid))
     }
 
     @Test fun confirmedTagsAcceptsValidTombstones() {
         val batch = LegacyAssetBatch(uid, false, false, true, listOf(
-            LegacyDocument("doc1", mapOf("id" to "doc1", "ownerUid" to uid, "tag" to "Tag1", "deleted" to true)),
-            LegacyDocument("doc2", mapOf("id" to "doc2", "ownerUid" to uid, "tag" to "Tag2", "deleted" to false))
+            LegacyDocument("doc1", mapOf("id" to "doc1", "ownerUid" to uid, "version" to 1L, "updatedAt" to 10L, "tag" to "Tag1", "deleted" to true)),
+            LegacyDocument("doc2", mapOf("id" to "doc2", "ownerUid" to uid, "version" to 1L, "updatedAt" to 10L, "tag" to "Tag2", "deleted" to false))
         ))
         val map = LegacyFirestoreSource.confirmedTags(batch, uid)
         assertNotNull(map)
