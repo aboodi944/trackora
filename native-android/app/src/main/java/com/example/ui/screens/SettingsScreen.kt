@@ -62,7 +62,8 @@ import com.example.ui.theme.ThemeMode
 fun SettingsScreen(
     viewModel: AssetViewModel,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    onThemeModeChange: (ThemeMode) -> Unit = {}
+    onThemeModeChange: (ThemeMode) -> Unit = {},
+    onPeople: (() -> Unit)? = null
 ) {
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val authState by viewModel.authState.collectAsStateWithLifecycle()
@@ -120,6 +121,11 @@ fun SettingsScreen(
                     .widthIn(max = 600.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (onPeople != null) {
+                    OutlinedButton(onClick = onPeople, modifier = Modifier.fillMaxWidth().testTag("open_people")) {
+                        Text(stringResource(R.string.people_title))
+                    }
+                }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
