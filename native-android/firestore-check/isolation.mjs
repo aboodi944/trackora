@@ -14,7 +14,9 @@ const owner = 'owner43';
 const asset = (db, id='first') => doc(db, 'trackoraV2', owner, 'assets', id);
 const inventory = db => collection(db, 'trackoraV2', owner, 'assets');
 const recover = db => getDocsFromServer(query(inventory(db), where('ownerUid', '==', owner)));
-const client = (uid=owner, verified=true) => env.authenticatedContext(uid, {email_verified: verified}).firestore();
+const client = (uid=owner, verified=true, provider='google.com') => env.authenticatedContext(uid, {
+  email_verified:verified, firebase:{sign_in_provider:provider}
+}).firestore();
 function record(id) {
   return { id, ownerUid:owner, tag:'TR-' + id, serialNumber:'000043', manufacturer:'Fixture',
     model:'Laptop', location:'مختبر', category:'laptop', status:'available',
@@ -67,18 +69,28 @@ test('a fresh owner client recovers the committed record from the server', async
 for (const [name, makeClient] of [
   ['other account', () => client('other')],
   ['unverified owner', () => client(owner,false)],
+  ['verified password identity', () => client(owner, true, 'password')],
+  ['anonymous provider', () => client(owner, true, 'anonymous')],
   ['signed out', () => env.unauthenticatedContext().firestore()]
 ]) {
   test(name + ' cannot read, query, create, edit or remove owner inventory', async () => {
     const db = makeClient();
     await assertFails(getDocFromServer(asset(db)));
     await assertFails(recover(db));
+    const key = createHash('sha256').update('tr-first').digest('hex');
+    await assertFails(getDocFromServer(doc(db, 'trackoraV2', owner, 'tagClaims', key)));
     await assertFails(setDoc(asset(db,'new'), record('new')));
     await assertFails(updateDoc(asset(db), {location:'Other', version:2, serverUpdatedAt:serverTimestamp()}));
     await assertFails(deleteDoc(asset(db)));
     await assertFails(getDocFromServer(doc(db,'trackoraV2',owner,'licenses','license1')));
   });
 }
+test('reserved local identity cannot read its own cloud partitions', async () => {
+  const db = client('local');
+  for (const partition of ['assets', 'tagClaims', 'licenses']) {
+    await assertFails(getDocFromServer(doc(db, 'trackoraV2', 'local', partition, 'first')));
+  }
+});
 test('owner cannot fetch an unfiltered collection or submit an inconsistent record', async () => {
   const db = client();
   await assertFails(getDocsFromServer(inventory(db)));

@@ -64,7 +64,13 @@ export function candidate(base) {
   `;
   const root = base.indexOf('match /users/{userId} {');
   assert.ok(root > 0 && root < start);
-  return base.slice(0, root) + 'match /trackoraV2/{userId} {' + locks + assets + base.slice(end);
+  const check = 'return request.auth != null && request.auth.token.email_verified == true;';
+  const prefix = base.slice(0, root);
+  assert.equal(prefix.split(check).length, 2, 'review changed authentication rule');
+  const verifiedGoogle = `return request.auth != null && request.auth.uid != 'local'
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';`;
+  return prefix.replace(check, verifiedGoogle) + 'match /trackoraV2/{userId} {' + locks + assets + base.slice(end);
 }
 
 export async function verifyClaims(t, record) {
@@ -74,7 +80,7 @@ export async function verifyClaims(t, record) {
     firestore:{host:'127.0.0.1',port:8080,rules}});
   t.after(() => env.cleanup());
   const owner = 'claimsOwner';
-  const client = (uid=owner) => env.authenticatedContext(uid, {email_verified:true}).firestore();
+  const client = (uid=owner) => env.authenticatedContext(uid, {email_verified:true, firebase:{sign_in_provider:'google.com'}}).firestore();
   const asset = (db,id,uid=owner) => doc(db,'trackoraV2',uid,'assets',id);
   const claim = (db,tag,uid=owner) => doc(db,'trackoraV2',uid,'tagClaims',digest(tag));
   const create = (db,id,tag,uid=owner) => {

@@ -93,6 +93,71 @@ class AuthWorkspaceRobolectricTest {
         viewModel = ViewModelProvider(store, AssetViewModel.provideFactory(repository, fakeGateway))[AssetViewModel::class.java]
     }
 
+    private fun withSync(uid: String? = null, fail: Boolean = false,
+        check: (AssetViewModel, List<String>, List<() -> com.example.data.OutboxSession?>) -> Unit) {
+        val owner = ViewModelStore()
+        fakeGateway.currentUid = uid
+        val starts = mutableListOf<String>()
+        val sessions = mutableListOf<() -> com.example.data.OutboxSession?>()
+        val factory = AssetViewModel.provideFactory(repository, fakeGateway) { session, current ->
+            assertTrue(current() === session)
+            starts.add(session.uid)
+            sessions.add(current)
+            if (fail) throw java.io.IOException()
+            true
+        }
+        val vm = ViewModelProvider(owner, factory)[AssetViewModel::class.java]
+        val job = vm.viewModelScope.coroutineContext[Job]
+        try { check(vm, starts, sessions) } finally {
+            owner.clear()
+            runBlocking { job?.join() }
+        }
+        assertTrue(sessions.all { it() == null })
+    }
+
+    @Test fun syncStartsOnlyAfterLoginAndStopsOnLogout() = withSync { vm, starts, sessions ->
+        assertTrue(starts.isEmpty())
+        vm.signInWithGoogle(context) { ok, _ -> assertTrue(ok) }
+        assertEquals(listOf("uid_alpha"), starts)
+        vm.signOut(context)
+        fakeGateway.currentUid = "uid_alpha"
+        vm.checkCurrentUser()
+        assertTrue(sessions.single()() == null)
+        assertEquals(WorkspaceScope.DEFAULT, vm.inventoryState.value.scope)
+        assertEquals(AssetViewModel.TestSync.OFF, vm.testSync.value)
+    }
+
+    @Test fun restoredLoginStartsOnceAndAccountSwitchRevokesPreviousSession() = withSync("uid_A") { vm, starts, sessions ->
+        fakeGateway.listener?.invoke("uid_A", null)
+        vm.checkCurrentUser()
+        assertEquals(listOf("uid_A"), starts)
+        fakeGateway.currentUid = "uid_B"
+        fakeGateway.listener?.invoke("uid_B", null)
+        assertEquals(listOf("uid_A", "uid_B"), starts)
+        assertTrue(sessions.first()() == null)
+        assertEquals("uid_B", sessions.last()()?.uid)
+    }
+
+    @Test fun manualStopSurvivesRepeatedAuthCallbacks() = withSync("uid_A") { vm, starts, sessions ->
+        vm.stopTestSync()
+        fakeGateway.listener?.invoke("uid_A", null)
+        assertEquals(AssetViewModel.TestSync.OFF, vm.testSync.value)
+        vm.startTestSync(WorkspaceScope.Account("uid_A"), vm.inventoryState.value.generation)
+        assertEquals(2, starts.size)
+        assertTrue(sessions.first()() == null)
+        assertEquals(AssetViewModel.TestSync.CHECKED, vm.testSync.value)
+    }
+
+    @Test fun failedTransportStaysPendingUntilSessionLoss() = withSync("uid_A", true) { vm, starts, sessions ->
+        assertEquals(AssetViewModel.TestSync.PENDING, vm.testSync.value)
+        assertEquals(1, starts.size)
+        fakeGateway.currentUid = null
+        vm.checkCurrentUser()
+        assertTrue(sessions.single()() == null)
+        assertEquals(WorkspaceScope.DEFAULT, vm.inventoryState.value.scope)
+        assertEquals(AssetViewModel.TestSync.OFF, vm.testSync.value)
+    }
+
     @After
     fun tearDown() {
         // Drain Room collectors before replacing Dispatchers.Main for the next test.

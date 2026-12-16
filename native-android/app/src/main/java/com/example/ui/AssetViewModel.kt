@@ -76,10 +76,12 @@ data class WorkspaceInventoryState(
     }
 }
 
+typealias AccountSyncTransport = suspend (com.example.data.OutboxSession, () -> com.example.data.OutboxSession?) -> Boolean
+
 class AssetViewModel(
     private val repository: AssetRepository,
     private val authGateway: AuthGateway = RealAuthGateway(),
-    private val database: AppDatabase? = null
+    private val syncTransport: AccountSyncTransport? = null
 ) : ViewModel() {
 
     enum class TestSync { OFF, RUNNING, CHECKED, PENDING }
@@ -87,36 +89,42 @@ class AssetViewModel(
     val testSync = sync.asStateFlow()
     private var syncJob: Job? = null
 
+    @Volatile private var runningSession: com.example.data.OutboxSession? = null
+
     fun stopTestSync() {
+        runningSession = null
         syncJob?.cancel()
         syncJob = null
         sync.value = TestSync.OFF
     }
 
     fun startTestSync(expected: WorkspaceScope.Account, generation: Long) {
-        val db = database ?: return
-        if (authGateway !is RealAuthGateway || syncJob != null) return
+        val syncOnce = syncTransport ?: return
+        if (syncJob != null) return
         val session = com.example.data.OutboxSession(expected.uid)
-        fun active() = session.takeIf {
+        fun matchesWorkspace() = session.takeIf {
             val state = inventoryState.value
             state.scope == expected && state.generation == generation &&
                 (authState.value as? AuthState.SignedIn)?.uid == expected.uid
         }
-        if (active() == null) return
+        if (matchesWorkspace() == null) return
+        runningSession = session
+        fun active() = matchesWorkspace()?.takeIf { runningSession === session }
         syncJob = viewModelScope.launch {
             while (active() != null) {
                 sync.value = TestSync.RUNNING
                 val ok = try {
-                    com.example.data.LegacyFirestoreSource.syncExisting(db, session, ::active)
+                    syncOnce(session, ::active)
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (_: Exception) { false }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (active() == null) break
-                sync.value = if (ok) TestSync.CHECKED else TestSync.PENDING
-                kotlinx.coroutines.withTimeoutOrNull(if (ok) 300_000L else 60_000L) {
-                    val count = inventoryState.value.pendingMutationCount
-                    inventoryState.first { it.pendingMutationCount != count || (ok && it.pendingMutationCount > 0) }
+                val count = inventoryState.value.pendingMutationCount
+                val clean = ok && count == 0
+                sync.value = if (clean) TestSync.CHECKED else TestSync.PENDING
+                kotlinx.coroutines.withTimeoutOrNull(if (clean) 300_000L else 60_000L) {
+                    inventoryState.first { it.pendingMutationCount != count }
                 }
             }
         }
@@ -203,6 +211,7 @@ class AssetViewModel(
     }
 
     override fun onCleared() {
+        stopTestSync()
         super.onCleared()
         try {
             removeListener()
@@ -247,6 +256,7 @@ class AssetViewModel(
                 showArchived = false
             )
             launchInventoryCollector(scope, nextGen)
+            startTestSync(scope, nextGen)
         }
     }
 
@@ -365,16 +375,14 @@ class AssetViewModel(
     }
 
     fun checkCurrentUser() {
-        try {
-            val uid = authGateway.getCurrentUserUid()
-            if (uid != null && uid.isNotEmpty()) {
-                _authState.value = AuthState.SignedIn(uid, uid)
-                setAuthenticatedWorkspace(uid)
-            } else {
-                _authState.value = AuthState.SignedOut
-            }
-        } catch (e: Exception) {
+        if (activeTicket != null || !accountSessionGate.acceptsListener()) return
+        val uid = try { authGateway.getCurrentUserUid() } catch (_: Exception) { null }
+        if (!uid.isNullOrBlank()) {
+            _authState.value = AuthState.SignedIn(uid, uid)
+            setAuthenticatedWorkspace(uid)
+        } else {
             _authState.value = AuthState.SignedOut
+            if (_inventoryState.value.scope is WorkspaceScope.Account) setWorkspace(WorkspaceScope.DEFAULT)
         }
     }
 
@@ -446,14 +454,19 @@ class AssetViewModel(
     companion object {
         fun provideFactory(context: Context, authGateway: AuthGateway = RealAuthGateway()): ViewModelProvider.Factory {
             val db = AppDatabase.getDatabase(context)
-            return provideFactory(AssetRepository(db.assetDao()), authGateway, db)
+            val transport: AccountSyncTransport? = if (authGateway is RealAuthGateway &&
+                context.packageName == "com.trackora.itassets.debug" &&
+                (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                { session, current -> com.example.data.LegacyFirestoreSource.syncExisting(db, session, current) }
+            } else null
+            return provideFactory(AssetRepository(db.assetDao()), authGateway, transport)
         }
 
-        fun provideFactory(repository: AssetRepository, authGateway: AuthGateway = RealAuthGateway(), db: AppDatabase? = null): ViewModelProvider.Factory {
+        fun provideFactory(repository: AssetRepository, authGateway: AuthGateway = RealAuthGateway(), transport: AccountSyncTransport? = null): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return AssetViewModel(repository, authGateway, db) as T
+                    return AssetViewModel(repository, authGateway, transport) as T
                 }
             }
         }
