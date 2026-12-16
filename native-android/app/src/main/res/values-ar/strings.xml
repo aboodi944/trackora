@@ -158,4 +158,9 @@
     <string name="theme_system">حسب النظام</string>
     <string name="theme_light">فاتح</string>
     <string name="theme_dark">داكن</string>
+
+    <string name="home_active_assets">الأصول النشطة</string>
+    <string name="home_recent_assets">الأصول الأخيرة</string>
+    <string name="home_view_all">عرض الكل</string>
+    <string name="home_archive_count">الأصول المؤرشفة: %1$d</string>
 </resources>
