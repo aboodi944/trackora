@@ -138,6 +138,33 @@ class AuthWorkspaceRobolectricTest {
         assertEquals("uid_B", sessions.last()()?.uid)
     }
 
+    @Test fun delayedAccountCallbackDoesNotReopenSignedOutWorkspace() = withSync { vm, starts, _ ->
+        fakeGateway.listener?.invoke("uid_A", null)
+        assertEquals(WorkspaceScope.DEFAULT, vm.inventoryState.value.scope)
+        assertEquals(AssetViewModel.AuthState.SignedOut, vm.authState.value)
+        assertTrue(starts.isEmpty())
+    }
+
+    @Test fun lateCallbackLeavesVerifiedNewOwnerAlone() = withSync("uid_B") { vm, starts, sessions ->
+        val before = vm.authState.value
+        fakeGateway.listener?.invoke("uid_A", null)
+        assertEquals(before, vm.authState.value)
+        assertEquals(WorkspaceScope.Account("uid_B"), vm.inventoryState.value.scope)
+        assertEquals(listOf("uid_B"), starts)
+        assertEquals("uid_B", sessions.single()()?.uid)
+    }
+
+    @Test fun mismatchedSessionRevokesOldWorkspaceUntilVerified() = withSync("uid_A") { vm, starts, sessions ->
+        fakeGateway.currentUid = "uid_B"
+        fakeGateway.listener?.invoke("uid_A", null)
+        assertEquals(WorkspaceScope.DEFAULT, vm.inventoryState.value.scope)
+        assertTrue(sessions.single()() == null)
+        assertEquals(AssetViewModel.TestSync.OFF, vm.testSync.value)
+        fakeGateway.listener?.invoke("uid_B", null)
+        assertEquals(listOf("uid_A", "uid_B"), starts)
+        assertEquals("uid_B", sessions.last()()?.uid)
+    }
+
     @Test fun manualStopSurvivesRepeatedAuthCallbacks() = withSync("uid_A") { vm, starts, sessions ->
         vm.stopTestSync()
         fakeGateway.listener?.invoke("uid_A", null)
@@ -202,9 +229,11 @@ class AuthWorkspaceRobolectricTest {
 
     @Test
     fun `synchronous restoration and active A to B via listener`() = runBlocking {
+        fakeGateway.currentUid = "uid_A"
         fakeGateway.listener?.invoke("uid_A", "a@example.com")
         assertEquals(WorkspaceScope.Account("uid_A"), viewModel.inventoryState.value.scope)
 
+        fakeGateway.currentUid = "uid_B"
         fakeGateway.listener?.invoke("uid_B", "b@example.com")
         assertEquals(WorkspaceScope.Account("uid_B"), viewModel.inventoryState.value.scope)
     }
@@ -250,6 +279,7 @@ class AuthWorkspaceRobolectricTest {
 
     @Test
     fun `unauthorized manual account access when authenticated is rejected`() = runBlocking {
+        fakeGateway.currentUid = "uid_auth"
         fakeGateway.listener?.invoke("uid_auth", "auth@example.com")
         assertEquals(WorkspaceScope.Account("uid_auth"), viewModel.inventoryState.value.scope)
 
@@ -259,6 +289,7 @@ class AuthWorkspaceRobolectricTest {
 
     @Test
     fun `same-tag isolation in Room across distinct account workspaces`() = runBlocking {
+        fakeGateway.currentUid = "uid_A"
         fakeGateway.listener?.invoke("uid_A", "a@example.com")
         val resA = repository.createAsset(
             WorkspaceScope.Account("uid_A").id,
@@ -266,6 +297,7 @@ class AuthWorkspaceRobolectricTest {
         )
         assertTrue(resA is AssetWriteResult.Success)
 
+        fakeGateway.currentUid = "uid_B"
         fakeGateway.listener?.invoke("uid_B", "b@example.com")
         val resB = repository.createAsset(
             WorkspaceScope.Account("uid_B").id,

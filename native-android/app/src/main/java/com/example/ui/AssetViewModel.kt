@@ -196,7 +196,16 @@ class AssetViewModel(
                 }
                 return@addAuthStateListener
             }
+            // A delayed callback must never open the previous account's Room workspace.
             if (uid != null) {
+                val liveUid = try { authGateway.getCurrentUserUid() } catch (_: Exception) { null }
+                if (uid != liveUid) {
+                    if (liveUid == null || (_authState.value as? AuthState.SignedIn)?.uid != liveUid) {
+                        _authState.value = AuthState.SignedOut
+                        if (_inventoryState.value.scope is WorkspaceScope.Account) setWorkspace(WorkspaceScope.DEFAULT)
+                    }
+                    return@addAuthStateListener
+                }
                 if (_authState.value !is AuthState.SignedIn || (_authState.value as AuthState.SignedIn).uid != uid) {
                     _authState.value = AuthState.SignedIn(email ?: uid, uid)
                     setAuthenticatedWorkspace(uid)
