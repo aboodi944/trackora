@@ -163,4 +163,17 @@
     <string name="home_recent_assets">Recent assets</string>
     <string name="home_view_all">View all</string>
     <string name="home_archive_count">Archived assets: %1$d</string>
+
+    <string name="saved_views_title">Saved views</string>
+    <string name="saved_views_device_hint">Saved filters on this device, for this workspace only.</string>
+    <string name="saved_views_loading">Loading saved views…</string>
+    <string name="saved_views_empty">No saved views yet.</string>
+    <string name="saved_views_remove">Remove %1$s</string>
+    <string name="saved_views_name">View name</string>
+    <string name="saved_views_save">Save current filters</string>
+    <string name="saved_views_duplicate">A view with this name already exists.</string>
+    <string name="saved_views_limit">You can save up to 30 views.</string>
+    <string name="saved_views_invalid">Enter a name and use a search of at most 256 characters.</string>
+    <string name="saved_views_storage_error">Could not read or save views on this device.</string>
+    <string name="saved_views_close">Close</string>
 </resources>
