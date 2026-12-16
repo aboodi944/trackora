@@ -4,29 +4,37 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Laptop
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Laptop
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,6 +53,8 @@ import com.example.ui.screens.AssetListScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.ThemeMode
+import com.example.ui.theme.TrackoraDarkBg
 
 const val ROUTE_HOME = "home"
 const val ROUTE_ASSETS = "assets"
@@ -57,9 +67,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val preferences = getSharedPreferences("trackora2_appearance", MODE_PRIVATE)
         setContent {
-            MyApplicationTheme {
-                TrackoraApp()
+            var mode by remember { mutableStateOf(ThemeMode.fromPreference(preferences.getString("theme", null))) }
+            val dark = mode.isDark(isSystemInDarkTheme())
+            SideEffect {
+                val bars = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+            MyApplicationTheme(darkTheme = dark) {
+                TrackoraApp(themeMode = mode, onThemeModeChange = {
+                    mode = it
+                    preferences.edit().putString("theme", it.name).apply()
+                })
             }
         }
     }
@@ -67,7 +88,9 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun TrackoraApp(
-    viewModel: AssetViewModel = viewModel(factory = AssetViewModel.provideFactory(LocalContext.current))
+    viewModel: AssetViewModel = viewModel(factory = AssetViewModel.provideFactory(LocalContext.current)),
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeChange: (ThemeMode) -> Unit = {}
 ) {
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     key(state.scope.id, state.generation) {
@@ -86,9 +109,16 @@ fun TrackoraApp(
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = if (MaterialTheme.colorScheme.background == TrackoraDarkBg) Color(0xFF171A21) else Color.White,
                     modifier = Modifier.testTag("bottom_navigation")
                 ) {
+                    val tabColors = NavigationBarItemDefaults.colors(
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     val homeSelected = currentRoute == ROUTE_HOME
                     NavigationBarItem(
                         icon = {
@@ -106,6 +136,7 @@ fun TrackoraApp(
                                 restoreState = true
                             }
                         },
+                        colors = tabColors,
                         modifier = Modifier.testTag("nav_home")
                     )
 
@@ -113,7 +144,7 @@ fun TrackoraApp(
                     NavigationBarItem(
                         icon = {
                             Icon(
-                                imageVector = if (assetsSelected) Icons.Filled.Inventory2 else Icons.Outlined.Inventory2,
+                                imageVector = if (assetsSelected) Icons.Filled.Laptop else Icons.Outlined.Laptop,
                                 contentDescription = null
                             )
                         },
@@ -126,6 +157,7 @@ fun TrackoraApp(
                                 restoreState = true
                             }
                         },
+                        colors = tabColors,
                         modifier = Modifier.testTag("nav_assets")
                     )
 
@@ -133,7 +165,7 @@ fun TrackoraApp(
                     NavigationBarItem(
                         icon = {
                             Icon(
-                                imageVector = if (settingsSelected) Icons.Filled.Settings else Icons.Outlined.Settings,
+                                imageVector = if (settingsSelected) Icons.Filled.GridView else Icons.Outlined.GridView,
                                 contentDescription = null
                             )
                         },
@@ -146,6 +178,7 @@ fun TrackoraApp(
                                 restoreState = true
                             }
                         },
+                        colors = tabColors,
                         modifier = Modifier.testTag("nav_settings")
                     )
                 }
@@ -182,7 +215,7 @@ fun TrackoraApp(
                 )
             }
             composable(ROUTE_SETTINGS) {
-                SettingsScreen(viewModel = viewModel)
+                SettingsScreen(viewModel = viewModel, themeMode = themeMode, onThemeModeChange = onThemeModeChange)
             }
             composable(ROUTE_ADD_ASSET) {
                 AddEditAssetScreen(
