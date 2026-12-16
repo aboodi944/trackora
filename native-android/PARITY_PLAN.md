@@ -1,0 +1,42 @@
+# Trackora 1.x → Trackora 2.0 parity
+
+Reference: original Trackora 1.10.7 (Android version code 43), React/Capacitor
+source under src/. Native baseline: 2.0.0-alpha01 (44), source
+27dce6980b4bdf10165d9d91c6122d590ad38d4c, Internal testing. Preserve both.
+Use the original UI and workflow as acceptance reference, not the 1.x database.
+Never migrate or even inspect old inventory, accounts, licenses or backups.
+
+## Feature inventory and acceptance checklist
+
+| Original | Native 44 baseline | Native parity acceptance |
+| --- | --- | --- |
+| Calm cobalt light/dark Material theme; tonal cards, status colors, rounded controls, header and 4-item Home/Assets/Audits/More navigation | Different blue/cyan palette, 3 destinations | First pass: original palette and status colors, More icon/label, System/Light/Dark choice. Finish spacing, header, responsive tablet layout, four real destinations once audits exist; screenshot comparisons. |
+| Languages, including English/Arabic/Spanish/French/Persian/Japanese; RTL; dynamic colors; font and system theme | English/Arabic resources, system theme | Restore original language selector, persistence and RTL; translations for each new screen, opt-in dynamic colors, contrast and large text checks. |
+| Dashboard widgets, asset totals and status filters, value and warranty, loan and attention lists | Active/available/assigned/maintenance, archive, needs attention, clean start | Restore original card hierarchy, contextual actions, customizable widgets; use real current data; route/filter matching counts. |
+| Inventory list search, saved filters, categories, details, add/edit, selection, archive, refresh | Basic CRUD/filtering, archive, scanner, sync | Match original form/details/search and saved-view interaction. Add custom categories, hardware spec, financial/lifecycle, assignment fields, audit date, notes, conflict-safe persistence. Preserve leading-zero tags/serials. |
+| Scan QR/barcode, asset lookup, labels/print | Native scanner and label/PDF flow | Verify original scanner modes, physical camera lookup, label dimensions, printing/sharing, permissions and errors. |
+| Audits, locations, expected/scanned/verified/missing, review, history | No audit model or screen | Persist scoped audit session and snapshots, deduplicate scans, show missing assets without automatically changing inventory, finish/cancel/history; add real Audits tab. |
+| People directory and equipment custody (employee profile, signature, handover/return, condition, document/print) | Assignment status only | Persist scoped people, assignment, return and immutable custody history; signed documents, multi-item handover, safe availability checks and current-data history. |
+| Equipment loans and reservations (pickup/return dates, extensions, agenda, history, cancellation) | Status only | Real booking and loan models, prevent overlaps/stale issue, return/extend, notifications and date-aware history. |
+| Maintenance/repair tickets, costs, technician, notes, resolution/history | Maintenance status only | Real repair records and status transitions, history and cost reports, no destructive overwrite. |
+| Locations and transfers, consumables stock and movements | Free-text location only | Location hierarchy, transfer records, scoped stock movement and low-stock views; maintain quantities and auditable history. |
+| Licenses, vendor/category/seats/assignments/cost/renewal | No native license model | Scoped licenses and seat/renewal validation, assigned people, license-key sensitive access and reports; never read legacy key records. |
+| More menu: Operations / account & plans / data and backup / appearance / device management | Account, workspace, sync status and technical IDs | Rebuild grouped functioning menu, show only implemented actions; add plan/account features with correct entitlements, legal/support information and settings. |
+| Google Drive backup, CSV/Excel templates/import preview/export, reset, first-run guide | Isolated local & Firestore sync; no equivalent import/export/guide | Export and backup 2.0 only, explicit restore/import validation/deduplication, user-confirmed destructive reset, simple guide, empty initial state. Do not access legacy backups. |
+| Business workspace, online/offline and auth/sync | Room + isolated 2.0 backend, Google sign-in, queue/retry | Maintain namespace isolation and scope guards for every new entity. Verify actual Play-installed sign-in, two-device sync, offline edits/tombstones, reinstall and security rules. |
+| Android back navigation, sheets, selection, print, transitions, tablet sidebar and pull refresh | Native scaffold and basic transitions | Match flow and accessibility on device light/dark/RTL; handle back/dirty changes, selection/copy without overlay, edge-to-edge, touch targets, responsive tablet, refresh, print. |
+
+## Delivery sequence
+1. Visual foundation and appearance preference. Keep functional data paths untouched.
+2. Original dashboard, inventory field expansion, filtering, responsive screen shell. Implement additive scoped Room/Firestore changes with schema, migrations and tests.
+3. Native audits (fourth destination), people and signed custody; reservations, loans and repairs. Define conflict-safe data contracts and validate every scope boundary before showing action.
+4. Locations/transfers, consumables, licenses, financial/warranty summaries.
+5. Original More, import/export/backup, onboarding, all translations, accessibility, device and UI parity. Only show features which actually work.
+6. Confirm each original workflow as implemented, verified, and visually matched; remaining rows must not be called complete. Maintain a release checklist, unique version code, release build, signer/package verification, actual device tests when available. Existing Internal testing only; never overwrite production.
+
+Preserve original main, current published 44, and private release signing/config.
+Keep a staging branch until tested and synced with AI Studio; don't force-push,
+replace newer Studio changes, or release unverified builds. Compare actual
+screens side-by-side on a phone and tablet in light/dark and Arabic RTL.
+Original native app comparison sources: src/components, src/types, src/index.css,
+src/i18n/translations.ts, src/services. All references are source code only.
