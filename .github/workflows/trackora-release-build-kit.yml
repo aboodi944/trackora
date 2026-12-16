@@ -16,11 +16,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      GRADLE_USER_HOME: ${{ runner.temp }}/trackora-gradle-home
-      KEYSTORE_PATH: ${{ runner.temp }}/offline-fixture.p12
       STORE_PASSWORD: android
       KEY_PASSWORD: android
     steps:
+      - name: Set isolated runner paths
+        run: |
+          echo "GRADLE_USER_HOME=$RUNNER_TEMP/trackora-gradle-home" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/offline-fixture.p12" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           ref: 27dce6980b4bdf10165d9d91c6122d590ad38d4c
