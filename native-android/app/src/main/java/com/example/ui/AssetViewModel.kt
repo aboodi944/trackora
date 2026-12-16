@@ -14,6 +14,7 @@ import com.example.data.AppDatabase
 import com.example.data.AssetAvailability
 import com.example.data.AssetCategory
 import com.example.data.AssetDraft
+import com.example.data.SavedAssetView
 import com.example.data.AssetEntity
 import com.example.data.AssetRepository
 import com.example.data.AssetWriteResult
@@ -360,6 +361,19 @@ class AssetViewModel(
             val current = _inventoryState.value
             if (current.scope != scope || current.generation != generation) return false
             if (_inventoryState.compareAndSet(current, current.dashboardInventory(availability, archived))) return true
+        }
+    }
+
+    fun applySavedView(scope: WorkspaceScope, generation: Long, view: SavedAssetView): Boolean {
+        if (!view.valid()) return false
+        while (true) {
+            val current = _inventoryState.value
+            if (current.scope != scope || current.generation != generation) return false
+            val updated = current.copy(
+                searchQuery = view.query, selectedCategory = view.category,
+                selectedAvailability = view.availability, showArchived = view.archived
+            )
+            if (_inventoryState.compareAndSet(current, updated)) return true
         }
     }
 
