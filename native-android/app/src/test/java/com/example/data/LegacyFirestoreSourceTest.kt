@@ -39,7 +39,7 @@ class LegacyFirestoreSourceTest {
         assertSame(ok, source().fetchBatch(token))
         assertEquals(LegacyReadRequest(com.example.BuildConfig.LEGACY_PROJECT,
             com.example.BuildConfig.LEGACY_DATABASE,
-            "users/user_55/assets", "ownerUid", "user_55", Source.SERVER), requests.single())
+            "trackoraV2/user_55/assets", "ownerUid", "user_55", Source.SERVER), requests.single())
     }
 
     @Test fun wrongProjectBlocksRead() = runBlocking {

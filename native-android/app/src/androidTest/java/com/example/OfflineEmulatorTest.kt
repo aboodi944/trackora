@@ -50,6 +50,13 @@ class OfflineEmulatorTest {
     @Test fun blankFormAndOfflineCreate() {
         isolated()
         waitForTag("home_empty_card")
+        node("nav_settings").performClick()
+        waitForTag("settings_pending_mutations")
+        for (label in listOf(R.string.debug_guest_import, R.string.guest_restore_action)) {
+            ui.onNodeWithText(ui.activity.getString(label), useUnmergedTree = true).assertDoesNotExist()
+        }
+        node("nav_home").performClick()
+        waitForTag("home_empty_card")
         node("home_add_asset_button").performClick()
         waitForTag("input_asset_tag")
         val values = mapOf("input_asset_tag" to "EMU-701", "input_manufacturer" to "Test",
@@ -65,6 +72,8 @@ class OfflineEmulatorTest {
         for ((field, value) in values) node(field).performScrollTo().performTextReplacement(value)
         node("save_asset_button").performScrollTo().performClick()
         checkInventory()
+        assertTrue(ui.activity.getDatabasePath("trackora_2_inventory.db").isFile)
+        assertFalse(ui.activity.getDatabasePath("trackora_native_v2.db").exists())
     }
 
     // Run in a second instrumentation process after force-stopping only the disposable app.

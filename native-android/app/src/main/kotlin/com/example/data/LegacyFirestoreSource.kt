@@ -32,7 +32,7 @@ internal class LegacyFirestoreSource(
         currentCoroutineContext().ensureActive()
         if (!valid(session)) return null
         val uid = session.uid
-        val result = fetch(LegacyReadRequest(PROJECT, DATABASE, "users/$uid/assets", "ownerUid", uid, Source.SERVER))
+        val result = fetch(LegacyReadRequest(PROJECT, DATABASE, "trackoraV2/$uid/assets", "ownerUid", uid, Source.SERVER))
         currentCoroutineContext().ensureActive()
         if (!valid(session)) return null
         // LegacyAssetReader distinguishes an unverified snapshot from a stale session.
@@ -226,7 +226,7 @@ internal class LegacyFirestoreSource(
                 .any { it.operation == SyncMutationEntity.OP_CREATE || it.operation == SyncMutationEntity.OP_UPDATE }
             if (hasUploads) {
                 val batch = serverBatch(app, LegacyReadRequest(PROJECT, DATABASE,
-                    "users/${session.uid}/assets", "ownerUid", session.uid, Source.SERVER))
+                    "trackoraV2/${session.uid}/assets", "ownerUid", session.uid, Source.SERVER))
                 if (current() == null) return false
                 val initial = confirmedTags(batch, session.uid) ?: return false
                 occupied.putAll(initial)
@@ -236,8 +236,8 @@ internal class LegacyFirestoreSource(
                 if (current() !== owner) return@send null
                 val create = row.operation == SyncMutationEntity.OP_CREATE
                 if (!hasUploads || (!create && row.operation != SyncMutationEntity.OP_UPDATE)) return@send null
-                val ref = store.collection("users").document(owner.uid).collection("assets").document(row.entityId)
-                val claims = store.collection("users").document(owner.uid).collection("tagClaims")
+                val ref = store.collection("trackoraV2").document(owner.uid).collection("assets").document(row.entityId)
+                val claims = store.collection("trackoraV2").document(owner.uid).collection("tagClaims")
                 val attempt = store.runTransaction { tx ->
                     fun claim(old: String?, fields: Map<String, Any>): Boolean {
                         val tag = fields["tag"] as? String ?: return false
@@ -283,7 +283,7 @@ internal class LegacyFirestoreSource(
                 val tagChanged = create || occupied[normTag] != row.entityId
                 if (tagChanged) {
                     val postBatch = serverBatch(app, LegacyReadRequest(PROJECT, DATABASE,
-                        "users/${owner.uid}/assets", "ownerUid", owner.uid, Source.SERVER))
+                        "trackoraV2/${owner.uid}/assets", "ownerUid", owner.uid, Source.SERVER))
                     if (current() !== owner) throw java.io.IOException()
                     confirmWrite(postBatch, owner, row, queue, occupied)
                 } else {

@@ -358,7 +358,7 @@ class VerifiedReaderTest {
     private fun reader(token: suspend () -> LegacyFirestoreSource.Evidence? = { evidence },
         server: suspend () -> LegacyAssetBatch = { batch }) =
         LegacyFirestoreSource.guardedReader(db, { session }, { identity }, { refreshes++; token() }) {
-            assertEquals("users/$uid/assets", it.path)
+            assertEquals("trackoraV2/$uid/assets", it.path)
             assertEquals(uid, it.uid)
             reads++
             server()

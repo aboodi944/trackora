@@ -6,9 +6,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
-import com.example.data.Build43GuestBridge
-import com.example.data.LocalUpgradeGeneration
-import com.example.data.UpgradeResult
 import com.example.data.AccountSessionGate
 import com.example.data.AppDatabase
 import com.example.data.AssetAvailability
@@ -125,70 +122,9 @@ class AssetViewModel(
         }
     }
 
-    // Kept for one authenticated workspace generation. No cloud writes on the Play path.
-    @Volatile private var restoreSession: com.example.data.OutboxSession? = null
-    private var restoring = false
-
-    suspend fun restoreAccountAssets(expected: WorkspaceScope.Account, generation: Long): com.example.data.RestoreResult {
-        val noSession = com.example.data.RestoreResult.Failed.SESSION
-        val db = database ?: return noSession
-        if (restoring || activeTicket != null || authGateway !is RealAuthGateway) return noSession
-        val session = restoreSession?.takeIf { it.uid == expected.uid }
-            ?: com.example.data.OutboxSession(expected.uid)
-        fun matches(): Boolean {
-            val state = inventoryState.value
-            return state.scope == expected && state.generation == generation &&
-                (authState.value as? AuthState.SignedIn)?.uid == expected.uid
-        }
-        if (!matches()) return noSession
-        restoreSession = session
-        restoring = true
-        return try {
-            com.example.data.LegacyFirestoreSource.restoreAccount(db, session) {
-                session.takeIf { restoreSession === session && matches() }
-            }
-        } catch (cancel: kotlinx.coroutines.CancellationException) {
-            throw cancel
-        } catch (_: Exception) {
-            com.example.data.RestoreResult.Failed.STORAGE
-        } finally {
-            restoring = false
-        }
-    }
-
     private val accountSessionGate = AccountSessionGate()
     private val _authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
-
-    @Volatile private var guestImport: LocalUpgradeGeneration? = null
-
-    // Launched by the signed-out Settings screen on main. Never infer sign-out from an SDK failure.
-    suspend fun importGuestAssets(context: Context): UpgradeResult {
-        val db = database ?: return UpgradeResult.Failed.STORAGE
-        if (authGateway !is RealAuthGateway || guestImport != null || activeTicket != null ||
-            !Build43GuestBridge.allowed(context.packageName, context.applicationInfo.flags))
-            return UpgradeResult.Failed.SESSION
-        val token = LocalUpgradeGeneration()
-        val generation = inventoryState.value.generation
-        guestImport = token
-        try {
-            val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
-            return Build43GuestBridge.run(context, db, token) {
-                val state = inventoryState.value
-                token.takeIf {
-                    guestImport === token && state.scope == WorkspaceScope.DEFAULT &&
-                        state.generation == generation && authState.value is AuthState.SignedOut &&
-                        auth.currentUser == null
-                }
-            }
-        } catch (cancel: kotlinx.coroutines.CancellationException) {
-            throw cancel
-        } catch (_: Exception) {
-            return UpgradeResult.Failed.STORAGE
-        } finally {
-            if (guestImport === token) guestImport = null
-        }
-    }
 
     private var activeTicket: Long? = null
 
@@ -243,7 +179,6 @@ class AssetViewModel(
         launchInventoryCollector(WorkspaceScope.DEFAULT, 1L)
         checkCurrentUser()
         removeListener = authGateway.addAuthStateListener { uid, email ->
-            if (uid != null) guestImport = null
             if (activeTicket != null) {
                 return@addAuthStateListener
             }
@@ -268,8 +203,6 @@ class AssetViewModel(
     }
 
     override fun onCleared() {
-        guestImport = null
-        restoreSession = null
         super.onCleared()
         try {
             removeListener()
@@ -318,7 +251,6 @@ class AssetViewModel(
     }
 
     private fun launchInventoryCollector(scope: WorkspaceScope, generation: Long) {
-        restoreSession = null
         stopTestSync()
         inventoryCollectorJob?.cancel()
         inventoryCollectorJob = viewModelScope.launch {
@@ -447,13 +379,11 @@ class AssetViewModel(
     }
 
     fun signInWithGoogle(context: Context, onResult: (Boolean, String?) -> Unit) {
-        guestImport = null
         val ticket = accountSessionGate.begin()
         if (ticket == null) {
             onResult(false, "Sign-in already in progress")
             return
         }
-        restoreSession = null
         stopTestSync()
         activeTicket = ticket
         _authState.value = AuthState.SigningIn
@@ -501,7 +431,6 @@ class AssetViewModel(
     }
 
     fun signOut(context: Context) {
-        guestImport = null
         activeTicket = null
         accountSessionGate.signOut()
         _authState.value = AuthState.SignedOut

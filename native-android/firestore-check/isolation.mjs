@@ -1,4 +1,6 @@
 // Local only. Mock identities test the checked-in rules, not Google login.
+import { candidate, verifyClaims } from './tag-race.mjs';
+import { createHash } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -9,8 +11,8 @@ import { doc, collection, query, where, getDocFromServer, getDocsFromServer,
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8080');
 let env;
 const owner = 'owner43';
-const asset = (db, id='first') => doc(db, 'users', owner, 'assets', id);
-const inventory = db => collection(db, 'users', owner, 'assets');
+const asset = (db, id='first') => doc(db, 'trackoraV2', owner, 'assets', id);
+const inventory = db => collection(db, 'trackoraV2', owner, 'assets');
 const recover = db => getDocsFromServer(query(inventory(db), where('ownerUid', '==', owner)));
 const client = (uid=owner, verified=true) => env.authenticatedContext(uid, {email_verified: verified}).firestore();
 function record(id) {
@@ -23,11 +25,35 @@ function record(id) {
 }
 before(async () => {
   env = await initializeTestEnvironment({projectId:'demo-trackora-ci', firestore:{
-    host:'127.0.0.1', port:8080, rules:await readFile('firestore.rules','utf8')}});
+    host:'127.0.0.1', port:8080, rules:candidate(await readFile('firestore.rules','utf8'))}});
   await env.clearFirestore();
-  await setDoc(asset(client()), record('first'));
+  const db = client();
+  await runTransaction(db, async tx => {
+    const item = record('first');
+    const key = createHash('sha256').update(item.tag.toLowerCase()).digest('hex');
+    tx.set(doc(db, 'trackoraV2', owner, 'tagClaims', key), {assetId:item.id});
+    tx.set(asset(db), item);
+  });
 });
 after(async () => { if (env) await env.cleanup(); });
+
+test('a new 2.0 workspace starts empty even when the same account holds older assets and licenses', async () => {
+  const uid = 'freshStart';
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    for (const group of ['assets', 'licenses']) {
+      await setDoc(doc(db, 'users', uid, group, 'old'), {ownerUid:uid, id:'old'});
+    }
+  });
+  const db = client(uid);
+  for (const group of ['assets', 'licenses']) {
+    const ref = collection(db, 'trackoraV2', uid, group);
+    const result = await getDocsFromServer(query(ref, where('ownerUid', '==', uid)));
+    assert.equal(result.metadata.fromCache, false);
+    assert.equal(result.size, 0);
+    await assertFails(getDocFromServer(doc(db, 'users', uid, group, 'old')));
+  }
+});
 
 test('a fresh owner client recovers the committed record from the server', async () => {
   const result = await recover(client());
@@ -50,7 +76,7 @@ for (const [name, makeClient] of [
     await assertFails(setDoc(asset(db,'new'), record('new')));
     await assertFails(updateDoc(asset(db), {location:'Other', version:2, serverUpdatedAt:serverTimestamp()}));
     await assertFails(deleteDoc(asset(db)));
-    await assertFails(getDocFromServer(doc(db,'users',owner,'licenses','license1')));
+    await assertFails(getDocFromServer(doc(db,'trackoraV2',owner,'licenses','license1')));
   });
 }
 test('owner cannot fetch an unfiltered collection or submit an inconsistent record', async () => {
@@ -76,7 +102,7 @@ test('concurrent version-checked edits commit once and the other client sees the
 });
 
 // Only the demo project and synthetic users above. Do not seed an activation code.
-const licenses = (db, uid) => collection(db, 'users', uid, 'licenses');
+const licenses = (db, uid) => collection(db, 'trackoraV2', uid, 'licenses');
 const license = (db, uid, id) => doc(licenses(db, uid), id);
 const readLicenses = (db, uid) => getDocsFromServer(query(licenses(db, uid), where('ownerUid', '==', uid)));
 function entitlement(uid, id, name) {
@@ -139,39 +165,5 @@ test('stale seat changes cannot revive a deleted license in a version-checked tr
 });
 
 test('emulator-only candidate enforces one owner-scoped claim across competing creates and renames', async t => {
-  const {verifyClaims} = await import('./tag-race.mjs');
   await verifyClaims(t, record);
-});
-
-test('measure current build 43 rules under two concurrent same-tag writes', async t => {
-  const uid = 'raceBaseline';
-  const tag = 'IT/0043';
-  const send = (id, value) => setDoc(doc(client(uid),'users',uid,'assets',id),
-    {...record(id), ownerUid:uid, tag:value});
-  const replies = await Promise.allSettled([send('left',tag),send('right',tag.toLowerCase())]);
-  for (const r of replies) if (r.status === 'rejected') assert.equal(r.reason.code,'permission-denied');
-  const rows = await getDocsFromServer(query(collection(client(uid),'users',uid,'assets'),where('ownerUid','==',uid)));
-  assert.equal(rows.size,replies.filter(r => r.status === 'fulfilled').length);
-  t.diagnostic('Current rules accepted ' + rows.size + ' of 2 concurrent same-tag writes');
-  if (rows.size > 1) t.todo('release blocker: no atomic tag claim in deployed rules');
-  else assert.equal(rows.size,1);
-});
-
-test('build 43 rules deny the new claim and leave no partially created asset', async () => {
-  const db = client('rollout');
-  const ref = doc(db, 'users', 'rollout', 'assets', 'pending');
-  const lock = doc(db, 'users', 'rollout', 'tagClaims',
-    'f48adae20d0d5a48171df61c1e470d224cdc1b3b7182cafbf8540b3edc4fa4a6');
-  await assertFails(runTransaction(db, async tx => {
-    await tx.get(ref);
-    await tx.get(lock);
-    tx.set(lock, {assetId:'pending'});
-    tx.set(ref, {...record('pending'),ownerUid:'rollout',tag:'IT/0043'});
-  }));
-  assert.equal((await getDocFromServer(ref)).exists(), false);
-});
-
-test('emulator-only upgrade of existing tag reservations', async t => {
-  const {verifyExisting} = await import('./tag-race.mjs');
-  await verifyExisting(t, record);
 });

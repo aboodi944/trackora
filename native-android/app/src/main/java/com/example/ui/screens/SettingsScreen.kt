@@ -46,11 +46,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import com.example.data.Build43GuestBridge
-import com.example.data.UpgradeResult
-import com.example.data.RestoreResult
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.WorkspaceScope
@@ -115,12 +110,6 @@ fun SettingsScreen(viewModel: AssetViewModel) {
                     .widthIn(max = 600.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (authState is AssetViewModel.AuthState.SignedOut &&
-                    currentWorkspace == WorkspaceScope.DEFAULT && isGoogleSignInConfigured &&
-                    Build43GuestBridge.allowed(context.packageName, context.applicationInfo.flags)) {
-                    androidx.compose.runtime.key(state.generation) { GuestRecovery(viewModel) }
-                }
-
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -146,13 +135,6 @@ fun SettingsScreen(viewModel: AssetViewModel) {
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.testTag("auth_status_text")
                                 )
-                                if (currentWorkspace is WorkspaceScope.Account && isGoogleSignInConfigured &&
-                                    com.example.data.LegacyFirestoreSource.releaseEligible(
-                                        context.packageName, context.applicationInfo.flags, BuildConfig.LEGACY_CONFIGURED)) {
-                                    androidx.compose.runtime.key(state.generation) {
-                                        AccountRecovery(viewModel, currentWorkspace, state.generation)
-                                    }
-                                }
                                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(4.dp))
                                 OutlinedButton(
                                     onClick = { viewModel.signOut(context) },
@@ -338,87 +320,4 @@ fun SettingsScreen(viewModel: AssetViewModel) {
             }
         }
     }
-}
-
-@Composable
-private fun GuestRecovery(viewModel: AssetViewModel) {
-    val context = LocalContext.current
-    val release = context.packageName == BuildConfig.TARGET_PRODUCTION_APP_ID
-    val scope = rememberCoroutineScope()
-    var running by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<UpgradeResult?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(if (release) R.string.guest_restore_scope else R.string.debug_guest_scope), style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(enabled = !running, onClick = {
-            if (!running) {
-                running = true
-                result = null
-                scope.launch {
-                    try {
-                        result = viewModel.importGuestAssets(context)
-                    } finally {
-                        running = false
-                    }
-                }
-            }
-        }) {
-            Text(stringResource(when {
-                running -> R.string.debug_guest_running
-                release -> R.string.guest_restore_action
-                else -> R.string.debug_guest_import
-            }))
-        }
-        val status = when (val outcome = result) {
-            is UpgradeResult.Success -> stringResource(R.string.debug_guest_count, outcome.inserted, outcome.unchanged)
-            UpgradeResult.ReviewRequired -> stringResource(R.string.debug_guest_review)
-            is UpgradeResult.Failed -> stringResource(when (outcome) {
-                UpgradeResult.Failed.CONFLICT -> R.string.debug_guest_conflict
-                UpgradeResult.Failed.SESSION -> R.string.debug_guest_session
-                UpgradeResult.Failed.STORAGE, UpgradeResult.Failed.INVALID -> R.string.debug_guest_error
-            })
-            null -> null
-        }
-        if (status != null) Text(status, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    }
-}
-
-@Composable
-private fun AccountRecovery(viewModel: AssetViewModel, account: WorkspaceScope.Account, generation: Long) {
-    val scope = rememberCoroutineScope()
-    val ar = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
-    var running by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<RestoreResult?>(null) }
-    Text(if (ar) "استرجع بيانات الأصول الأساسية من حسابك. لن تُرفع التعديلات المحلية."
-        else "Recover basic asset details from this account. Local changes stay on this device.",
-        style = MaterialTheme.typography.bodySmall)
-    OutlinedButton(enabled = !running, modifier = Modifier.fillMaxWidth().testTag("restore_account_assets"),
-        onClick = {
-            if (!running) {
-                running = true
-                result = null
-                scope.launch {
-                    try { result = viewModel.restoreAccountAssets(account, generation) }
-                    finally { running = false }
-                }
-            }
-        }) {
-        Text(if (running) { if (ar) "جارٍ الاسترجاع…" else "Restoring…" }
-            else if (ar) "استرجاع أصول الحساب" else "Restore account assets")
-    }
-    val message = when (val status = result) {
-        is RestoreResult.Success -> if (ar)
-            "تمت إضافة ${status.inserted} وتحديث ${status.updated} دون تغيير ${status.unchanged}."
-            else "Added ${status.inserted}, updated ${status.updated}, unchanged ${status.unchanged}."
-        is RestoreResult.NeedsReview -> if (ar)
-            "تم استرجاع الأصول المتاحة. راجع السجلات المحلية قبل المتابعة."
-            else "Recovered available assets. Review local records before continuing."
-        RestoreResult.Failed.CONFLICT -> if (ar) "تعارض في البيانات. تم الاحتفاظ بالتعديلات المحلية."
-            else "Records conflict. Your local changes are safe."
-        RestoreResult.Failed.SESSION -> if (ar) "تحقق من حساب Google وحاول مجددًا."
-            else "Check your Google account and try again."
-        is RestoreResult.Failed -> if (ar) "تعذّر التحقق من بيانات الحساب. حاول مجددًا."
-            else "Could not verify the account inventory. Try again."
-        null -> null
-    }
-    if (message != null) Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }

@@ -16,7 +16,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun assetDao(): AssetDao
 
     companion object {
-        const val DATABASE_NAME = "trackora_native_v2.db"
+        const val DATABASE_NAME = "trackora_2_inventory.db"
 
         @Volatile
         private var INSTANCE: AppDatabase? = null
