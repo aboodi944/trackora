@@ -33,7 +33,9 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,20 +44,31 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -93,6 +106,19 @@ fun AssetListScreen(
     var showFilters by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val hasActiveFilter = selectedCategory != null || selectedAvailability != null
+
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val scanner = LocalAssetScanner.current
+    var scanMessage by remember(state.generation) { mutableStateOf<String?>(null) }
+    var matchingAssetsForSelection by remember(state.generation) { mutableStateOf<Pair<String, List<AssetEntity>>?>(null) }
+    var scanAttemptCounter by remember { mutableIntStateOf(0) }
+    var scanJob by remember { mutableStateOf<Job?>(null) }
+
+    fun matchesCode(asset: AssetEntity, code: String): Boolean =
+        (ScanField.TAG.accepts(code) && asset.assetTag.equals(code, ignoreCase = true)) ||
+            (ScanField.SERIAL.accepts(code) && asset.serialNumber == code)
+
 
     Scaffold(
         topBar = {
@@ -159,38 +185,177 @@ fun AssetListScreen(
                     .fillMaxWidth()
                     .widthIn(max = 600.dp)
             ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { viewModel.setSearchQuery(it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("search_asset_input"),
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.search_hint),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { viewModel.setSearchQuery(it) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("search_asset_input"),
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.search_hint),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { viewModel.setSearchQuery("") },
+                                        modifier = Modifier.testTag("clear_search_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Clear,
+                                            contentDescription = stringResource(R.string.cd_clear_search)
+                                        )
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
                         )
-                    },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
+                    }
+
+                    IconButton(
+                        onClick = {
+                            val captured = viewModel.inventoryState.value
+                            if (captured.scope != currentWorkspace || captured.generation != state.generation) return@IconButton
+                            val attemptId = ++scanAttemptCounter
+                            scanJob?.cancel()
+                            scanMessage = null
+                            matchingAssetsForSelection = null
+                            focusManager.clearFocus()
+                            fun currentAttempt() = viewModel.inventoryState.value.takeIf {
+                                it.scope == captured.scope && it.generation == captured.generation && attemptId == scanAttemptCounter
+                            }
+                            scanJob = scope.launch {
+                                val rawValue = try {
+                                    scanner(context)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    if (currentAttempt() != null) scanMessage = context.getString(R.string.scan_unavailable)
+                                    return@launch
+                                }
+                                ensureActive()
+                                val latestState = currentAttempt() ?: return@launch
+                                if (rawValue == null) return@launch
+                                if (!ScanField.TAG.accepts(rawValue) && !ScanField.SERIAL.accepts(rawValue)) {
+                                    scanMessage = context.getString(R.string.scan_invalid)
+                                    return@launch
+                                }
+                                val matches = latestState.assets.filter { matchesCode(it, rawValue) }
+                                when (matches.size) {
+                                    0 -> scanMessage = context.getString(R.string.scan_no_match)
+                                    1 -> onNavigateToDetail(matches.single().id)
+                                    else -> matchingAssetsForSelection = rawValue to matches
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .testTag("scan_to_find_button")
+                    ) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.QrCodeScanner,
+                            contentDescription = stringResource(R.string.scan_to_find),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                scanMessage?.let { message ->
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("scan_message_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("scan_message_text")
+                            )
                             IconButton(
-                                onClick = { viewModel.setSearchQuery("") },
-                                modifier = Modifier.testTag("clear_search_button")
+                                onClick = { scanMessage = null },
+                                modifier = Modifier.minimumInteractiveComponentSize()
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Clear,
-                                    contentDescription = stringResource(R.string.cd_clear_search)
+                                    contentDescription = stringResource(R.string.scan_cancel),
+                                    tint = MaterialTheme.colorScheme.onErrorContainer
                                 )
                             }
                         }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
-                )
+                    }
+                }
+
+                matchingAssetsForSelection?.let { selection ->
+                    val generation = state.generation
+                    val workspace = state.scope
+                    val attempt = scanAttemptCounter
+                    val currentMatches = selection.second
+                    AlertDialog(
+                        onDismissRequest = { matchingAssetsForSelection = null },
+                        title = { Text(stringResource(R.string.scan_multiple_matches)) },
+                        text = {
+                            Column(modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                currentMatches.forEach { asset ->
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                val latest = viewModel.inventoryState.value
+                                                matchingAssetsForSelection = null
+                                                if (latest.scope == workspace && latest.generation == generation &&
+                                                    attempt == scanAttemptCounter && latest.assets.any { it.id == asset.id && matchesCode(it, selection.first) }) {
+                                                    onNavigateToDetail(asset.id)
+                                                } else if (latest.scope == workspace && latest.generation == generation) {
+                                                    scanMessage = context.getString(R.string.scan_no_match)
+                                                }
+                                            }
+                                            .testTag("scan_match_item_${asset.assetTag}")
+                                    ) {
+                                        Column(modifier = Modifier.padding(10.dp)) {
+                                            Text(text = asset.assetTag, fontWeight = FontWeight.Bold, fontFamily = TrackoraMonoFontFamily)
+                                            Text(text = "${asset.manufacturer} ${asset.model}", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {},
+                        dismissButton = {
+                            OutlinedButton(onClick = { matchingAssetsForSelection = null }) {
+                                Text(stringResource(R.string.scan_cancel))
+                            }
+                        },
+                        modifier = Modifier.testTag("scan_multiple_dialog")
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 

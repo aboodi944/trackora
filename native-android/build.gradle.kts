@@ -41,6 +41,7 @@ project(":app") {
         includeTestsMatching("com.example.TrackoraUiRobolectricTest")
         includeTestsMatching("com.example.FreshWorkspaceUiTest")
         includeTestsMatching("com.example.RequestCancellationTest")
+        includeTestsMatching("com.example.ScanToFindRobolectricTest")
         isFailOnNoMatchingTests = true
       }
       testLogging {
