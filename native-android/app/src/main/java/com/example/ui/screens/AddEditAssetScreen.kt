@@ -1,5 +1,20 @@
 package com.example.ui.screens
 
+import android.content.Context
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +83,32 @@ import com.example.ui.AssetViewModel
 import com.example.ui.components.labelRes
 import com.example.ui.theme.TrackoraMonoFontFamily
 
+// Keep the raw text (including leading zeros). Never act on a QR payload as a URI.
+internal val LocalAssetScanner = staticCompositionLocalOf<suspend (Context) -> String?> {
+    { context ->
+        suspendCancellableCoroutine { continuation ->
+            GmsBarcodeScanning.getClient(context).startScan().addOnCompleteListener { result ->
+                if (continuation.isActive) {
+                    when {
+                        result.isCanceled -> continuation.resume(null)
+                        result.isSuccessful -> continuation.resume(result.result.rawValue.orEmpty())
+                        else -> continuation.resumeWithException(IllegalStateException("Scan unavailable"))
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal enum class ScanField(val label: Int, val limit: Int, val id: String) {
+    TAG(R.string.scan_asset_tag, 80, "scan_tag"),
+    SERIAL(R.string.scan_serial, 128, "scan_serial");
+
+    fun accepts(value: String): Boolean = value.length in 1..limit && value == value.trim() &&
+        value.none { it.isISOControl() || it.category == CharCategory.FORMAT ||
+            it.category == CharCategory.LINE_SEPARATOR || it.category == CharCategory.PARAGRAPH_SEPARATOR }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditAssetScreen(
@@ -135,8 +176,75 @@ fun AddEditAssetScreen(
 
     val formSessionGeneration = remember { viewModel.inventoryState.value.generation }
 
+    val context = LocalContext.current
+    val scanner = LocalAssetScanner.current
+    val scope = rememberCoroutineScope()
+    var scanning by remember { mutableStateOf(false) }
+    var scanError by remember { mutableStateOf<Pair<ScanField, Int>?>(null) }
+    var review by remember { mutableStateOf<Pair<ScanField, String>?>(null) }
+    fun activeForm() = viewModel.inventoryState.value.generation == formSessionGeneration &&
+        isLoaded && !isSaving && !notFoundError && staleVersionConflict == null
+
+    @Composable fun ScanButton(field: ScanField) {
+        IconButton(
+            enabled = activeForm() && !scanning && review == null,
+            modifier = Modifier.testTag(field.id),
+            onClick = {
+                if (!scanning && review == null && activeForm()) {
+                    focusManager.clearFocus()
+                    scanning = true
+                    scanError = null
+                    scope.launch {
+                        try {
+                            val value = scanner(context) ?: return@launch
+                            ensureActive()
+                            if (activeForm()) {
+                                if (field.accepts(value)) review = field to value
+                                else scanError = field to R.string.scan_invalid
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            if (activeForm()) scanError = field to R.string.scan_unavailable
+                        } finally {
+                            scanning = false
+                        }
+                    }
+                }
+            }
+        ) { Icon(Icons.Outlined.QrCodeScanner, stringResource(field.label)) }
+    }
+
+    review?.let { (field, value) ->
+        AlertDialog(
+            onDismissRequest = { review = null },
+            title = { Text(stringResource(field.label)) },
+            text = { Text(value, fontFamily = TrackoraMonoFontFamily) },
+            confirmButton = {
+                TextButton(modifier = Modifier.testTag("scan_use"), onClick = {
+                    if (activeForm()) {
+                        when (field) {
+                            ScanField.TAG -> {
+                                draft = draft.copy(assetTag = value)
+                                fieldErrors = fieldErrors - AssetValidationError.TAG_REQUIRED
+                                duplicateTagError = false
+                            }
+                            ScanField.SERIAL -> draft = draft.copy(serialNumber = value)
+                        }
+                    }
+                    review = null
+                }) { Text(stringResource(R.string.scan_use)) }
+            },
+            dismissButton = {
+                TextButton(modifier = Modifier.testTag("scan_cancel"), onClick = { review = null }) {
+                    Text(stringResource(R.string.scan_cancel))
+                }
+            }
+        )
+    }
+
     val attemptSave: () -> Unit = {
-        if (!isSaving) {
+        if (!isSaving && !scanning && review == null) {
             isSaving = true
             fieldErrors = emptySet()
             duplicateTagError = false
@@ -252,19 +360,22 @@ fun AddEditAssetScreen(
                     OutlinedTextField(
                         value = draft.assetTag,
                         onValueChange = {
+                            scanError = null
                             draft = draft.copy(assetTag = it)
                             fieldErrors = fieldErrors - AssetValidationError.TAG_REQUIRED
                             duplicateTagError = false
                         },
                         label = { Text(stringResource(R.string.asset_tag_required)) },
-                        isError = tagHasError,
+                        trailingIcon = { ScanButton(ScanField.TAG) },
+                        isError = tagHasError || scanError?.first == ScanField.TAG,
                         supportingText = {
                             val text = when {
+                                scanError?.first == ScanField.TAG -> stringResource(scanError?.second ?: R.string.scan_invalid)
                                 AssetValidationError.TAG_REQUIRED in fieldErrors -> stringResource(R.string.error_tag_required)
                                 duplicateTagError -> stringResource(R.string.error_tag_unique)
                                 else -> stringResource(R.string.asset_tag_supporting)
                             }
-                            Text(text)
+                            Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         },
                         textStyle = TextStyle(fontFamily = TrackoraMonoFontFamily),
                         singleLine = true,
@@ -339,9 +450,18 @@ fun AddEditAssetScreen(
 
                     OutlinedTextField(
                         value = draft.serialNumber,
-                        onValueChange = { draft = draft.copy(serialNumber = it) },
+                        onValueChange = {
+                            scanError = null
+                            draft = draft.copy(serialNumber = it)
+                        },
+                        trailingIcon = { ScanButton(ScanField.SERIAL) },
+                        isError = scanError?.first == ScanField.SERIAL,
                         label = { Text(stringResource(R.string.serial_number)) },
-                        supportingText = { Text(stringResource(R.string.serial_number_supporting)) },
+                        supportingText = {
+                            val message = scanError?.takeIf { it.first == ScanField.SERIAL }?.second
+                            Text(stringResource(message ?: R.string.serial_number_supporting),
+                                Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        },
                         textStyle = TextStyle(fontFamily = TrackoraMonoFontFamily),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
@@ -465,7 +585,7 @@ fun AddEditAssetScreen(
                         }
                         Button(
                             onClick = attemptSave,
-                            enabled = !isSaving && !notFoundError,
+                            enabled = !isSaving && !notFoundError && !scanning && review == null,
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .weight(2f)

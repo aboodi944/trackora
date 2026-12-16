@@ -1,0 +1,8 @@
+<resources>
+    <string name="scan_asset_tag">Scan asset tag</string>
+    <string name="scan_serial">Scan serial number</string>
+    <string name="scan_unavailable">Scanner unavailable. Enter the value manually or check Google Play services.</string>
+    <string name="scan_invalid">Invalid or oversized code. Check the label and try again.</string>
+    <string name="scan_use">Use value</string>
+    <string name="scan_cancel">Cancel</string>
+</resources>

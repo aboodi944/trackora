@@ -1,0 +1,8 @@
+<resources>
+    <string name="scan_asset_tag">مسح رمز الأصل</string>
+    <string name="scan_serial">مسح الرقم التسلسلي</string>
+    <string name="scan_unavailable">تعذّر تشغيل الماسح. أدخل القيمة يدويًا أو تحقّق من خدمات Google Play.</string>
+    <string name="scan_invalid">الرمز غير صالح أو طويل جدًا. تحقّق من الملصق وحاول مجددًا.</string>
+    <string name="scan_use">استخدام القيمة</string>
+    <string name="scan_cancel">إلغاء</string>
+</resources>

@@ -307,6 +307,7 @@ tasks.register("verifyTrackoraDebugFirebase") {
 // This makes it easy to add them back in the future if needed.
 dependencies {
   implementation("com.google.zxing:core:3.5.3")
+  implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
   implementation(platform(libs.androidx.compose.bom))
   // implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
