@@ -29,6 +29,10 @@ project(":app") {
       group = "verification"
       description = "Exercise the Compose inventory and sync states with in-memory Room and fake auth."
       val debugTests = tasks.named<Test>("testDebugUnitTest").get()
+      // API 36 Robolectric runs on JDK 21. Keep Gradle and the compiler on the CI default.
+      providers.environmentVariable("JAVA_HOME_21_X64").orNull?.let { jdk ->
+        executable = file("$jdk/bin/java").absolutePath
+      }
       testClassesDirs = debugTests.testClassesDirs
       classpath = debugTests.classpath
       systemProperty("robolectric.dependency.repo.url",
@@ -39,7 +43,10 @@ project(":app") {
         includeTestsMatching("com.example.RequestCancellationTest")
         isFailOnNoMatchingTests = true
       }
-      testLogging { events("passed", "failed", "skipped") }
+      testLogging {
+        events("passed", "failed", "skipped")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+      }
     }
     // The existing CI release check installs the complete SDK and runs lint without signing.
     if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
