@@ -6,7 +6,7 @@
     <!-- Navigation -->
     <string name="nav_home">الرئيسية</string>
     <string name="nav_assets">الأصول</string>
-    <string name="nav_settings">الإعدادات</string>
+    <string name="nav_settings">المزيد</string>
     <string name="cd_navigate_back">رجوع</string>
     <string name="cd_switch_workspace">تبديل مساحة العمل</string>
     <string name="cd_toggle_filters">إظهار أو إخفاء التصفية</string>
@@ -153,4 +153,9 @@
     <string name="debug_guest_error">تعذّر التحقق من السجلات الأصلية. توقّف الاستيراد.</string>
     <string name="guest_restore_scope">انسخ بيانات أصول الضيف الأساسية من إصدار Trackora 1.10.7 على هذا الجهاز. تبقى البيانات الأصلية محفوظة على الجهاز. لا يشمل النسخ سجلات الحساب أو السجلّات السابقة أو التراخيص.</string>
     <string name="guest_restore_action">استيراد أصول الضيف</string>
+
+    <string name="appearance_section">المظهر</string>
+    <string name="theme_system">حسب النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
 </resources>
