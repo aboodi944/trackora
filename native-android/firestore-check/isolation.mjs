@@ -170,3 +170,8 @@ test('build 43 rules deny the new claim and leave no partially created asset', a
   }));
   assert.equal((await getDocFromServer(ref)).exists(), false);
 });
+
+test('emulator-only upgrade of existing tag reservations', async t => {
+  const {verifyExisting} = await import('./tag-race.mjs');
+  await verifyExisting(t, record);
+});

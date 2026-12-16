@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-testing';
 import { doc, collection, getDocFromServer, getDocsFromServer, query, where,
-  setDoc, deleteDoc, updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
+  setDoc, deleteDoc, updateDoc, writeBatch, runTransaction, serverTimestamp } from 'firebase/firestore';
 
 const digest = tag => createHash('sha256').update(tag.trim().toLowerCase()).digest('hex');
 const locks = `
@@ -97,4 +97,74 @@ export async function verifyClaims(t, record) {
   assert.equal((await getDocFromServer(claim(fresh,tag))).exists(),false);
   await create(b,'reuse',tag);
   await assertFails(create(b,'duplicate',renamed));
+}
+
+// Tiny frozen fixtures only. Real rollout requires coordinating all build 43 writers.
+export async function verifyExisting(t, record) {
+  assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8080');
+  const rules = candidate(await readFile('firestore.rules', 'utf8'));
+  const env = await initializeTestEnvironment({projectId:'demo-trackora-existing',
+    firestore:{host:'127.0.0.1',port:8080,rules}});
+  t.after(() => env.cleanup());
+  const dbFor = uid => env.authenticatedContext(uid, {email_verified:true}).firestore();
+  const row = (db,uid,id) => doc(db,'users',uid,'assets',id);
+  const lock = (db,uid,tag) => doc(db,'users',uid,'tagClaims',digest(tag));
+  const seed = async (uid,tags) => env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    const batch = writeBatch(db);
+    tags.forEach((tag,i) => {
+      const id = 'old' + i;
+      batch.set(row(db,uid,id), {...record(id),ownerUid:uid,tag});
+    });
+    await batch.commit();
+  });
+  async function audit(uid) {
+    const db = dbFor(uid);
+    const snapshot = await getDocsFromServer(query(collection(db,'users',uid,'assets'), where('ownerUid','==',uid)));
+    const seen = new Set();
+    for (const entry of snapshot.docs) {
+      const item = entry.data();
+      if (entry.id !== item.id || item.ownerUid !== uid || item.deleted !== false ||
+          !item.tag.trim() || item.tag !== item.tag.trim() || seen.has(digest(item.tag))) return 'review';
+      seen.add(digest(item.tag));
+    }
+    return runTransaction(db,async tx => {
+      const missing = [];
+      for (const previous of snapshot.docs) {
+        const actual = await tx.get(previous.ref);
+        if (!actual.exists() || actual.data().version !== previous.data().version ||
+            actual.data().tag !== previous.data().tag || actual.data().deleted !== false) return 'review';
+        const ref = lock(db,uid,actual.data().tag);
+        const current = await tx.get(ref);
+        if (!current.exists()) missing.push([ref,actual.id]);
+        else if (current.data().assetId !== actual.id) return 'review';
+      }
+      for (const [ref,assetId] of missing) tx.set(ref,{assetId});
+      return missing.length;
+    });
+  }
+  await t.test('duplicate tags block all claims without altering old records',async () => {
+    const uid = 'conflict', db = dbFor(uid);
+    const tags = ['safe','IT/0043','it/0043'];
+    await seed(uid,tags);
+    assert.equal(await audit(uid),'review');
+    for (const [i,tag] of tags.entries()) {
+      assert.equal((await getDocFromServer(lock(db,uid,tag))).exists(),false);
+      assert.equal((await getDocFromServer(row(db,uid,'old'+i))).data().tag,tag);
+    }
+  });
+  await t.test('existing assets reserve once and allow only a matching owner revision',async () => {
+    const uid = 'upgrade', db = dbFor(uid);
+    await seed(uid,['IT/0043','جهاز-0007']);
+    await assertFails(setDoc(lock(dbFor('other'),uid,'IT/0043'),{assetId:'old0'}));
+    assert.equal(await audit(uid),2);
+    assert.equal(await audit(uid),0);
+    const ref = row(db,uid,'old0');
+    const edit = {location:'Room A', version:2, updatedAt:1789000000001, serverUpdatedAt:serverTimestamp()};
+    await updateDoc(ref,edit);
+    await assertFails(updateDoc(ref,{...edit,location:'stale'}));
+    const recovered = (await getDocFromServer(row(dbFor(uid),uid,'old0'))).data();
+    assert.deepEqual([recovered.version,recovered.location,recovered.serialNumber],[2,'Room A','000043']);
+    assert.equal((await getDocFromServer(lock(db,uid,'جهاز-0007'))).data().assetId,'old1');
+  });
 }
