@@ -7,54 +7,82 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
+// Theme selection is device-only, independent of inventory and account scope.
+enum class ThemeMode {
+    SYSTEM, LIGHT, DARK;
+    fun isDark(systemDark: Boolean): Boolean = when (this) {
+        SYSTEM -> systemDark
+        LIGHT -> false
+        DARK -> true
+    }
+
+    companion object {
+        fun fromPreference(value: String?): ThemeMode = entries.firstOrNull { it.name == value } ?: SYSTEM
+    }
+}
+
+internal val DarkColorScheme = darkColorScheme(
     primary = TrackoraCyan,
-    onPrimary = Color(0xFF002338),
-    primaryContainer = Color(0xFF0A316B),
-    onPrimaryContainer = Color(0xFFD8ECFF),
-    secondary = TrackoraBlue,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF102A4F),
-    onSecondaryContainer = Color(0xFFB5E8FF),
-    tertiary = TrackoraCyanDeep,
-    onTertiary = Color.White,
+    onPrimary = Color(0xFF062E6F),
+    primaryContainer = TrackoraBlueDark,
+    onPrimaryContainer = Color(0xFFD3E3FD),
+    secondary = Color(0xFFB9C8E1),
+    onSecondary = Color(0xFF243348),
+    secondaryContainer = Color(0xFF263345),
+    onSecondaryContainer = Color(0xFFD3E3FD),
+    tertiary = StatusReservedFgDark,
+    onTertiary = Color(0xFF402060),
     background = TrackoraDarkBg,
-    onBackground = Color(0xFFF1F5FB),
+    onBackground = Color(0xFFE8EDF5),
     surface = TrackoraSurfaceDark,
-    onSurface = Color(0xFFF1F5FB),
+    onSurface = Color(0xFFE8EDF5),
     surfaceVariant = TrackoraSurfaceVariantDark,
-    onSurfaceVariant = Color(0xFFB0C2DD),
+    onSurfaceVariant = Color(0xFFAEB8C9),
+    surfaceDim = Color(0xFF0E1014),
+    surfaceBright = Color(0xFF303542),
+    surfaceContainerLowest = TrackoraDarkBg,
+    surfaceContainerLow = TrackoraSurfaceDark,
+    surfaceContainer = TrackoraSurfaceVariantDark,
+    surfaceContainerHigh = Color(0xFF262A34),
+    surfaceContainerHighest = Color(0xFF303542),
     outline = TrackoraOutlineDark,
-    outlineVariant = Color(0xFF1D2C49),
-    error = Color(0xFFFF6B7A),
-    onError = Color(0xFF4A0010),
-    errorContainer = Color(0xFF4D1420),
-    onErrorContainer = Color(0xFFFFD6DC)
+    outlineVariant = Color(0x3DFFFFFF),
+    error = StatusMissingFgDark,
+    onError = Color(0xFF571313),
+    errorContainer = Color(0xFF51252A),
+    onErrorContainer = StatusMissingFgDark
 )
 
-private val LightColorScheme = lightColorScheme(
+internal val LightColorScheme = lightColorScheme(
     primary = TrackoraBlue,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCEBFF),
-    onPrimaryContainer = Color(0xFF002B7A),
-    secondary = TrackoraCyanDeep,
+    primaryContainer = Color(0xFFD3E3FD),
+    onPrimaryContainer = Color(0xFF041E49),
+    secondary = Color(0xFF475569),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD4F5FF),
-    onSecondaryContainer = Color(0xFF003B4F),
-    tertiary = TrackoraBlueDark,
+    secondaryContainer = Color(0xFFE3ECF8),
+    onSecondaryContainer = Color(0xFF1B2D48),
+    tertiary = StatusReservedFgLight,
     onTertiary = Color.White,
     background = TrackoraLightBg,
-    onBackground = Color(0xFF0B1528),
+    onBackground = Color(0xFF111827),
     surface = TrackoraSurfaceLight,
-    onSurface = Color(0xFF0B1528),
+    onSurface = Color(0xFF111827),
     surfaceVariant = TrackoraSurfaceVariantLight,
-    onSurfaceVariant = Color(0xFF415472),
+    onSurfaceVariant = Color(0xFF475569),
+    surfaceDim = TrackoraSurfaceVariantLight,
+    surfaceBright = TrackoraLightBg,
+    surfaceContainerLowest = TrackoraSurfaceLight,
+    surfaceContainerLow = TrackoraSurfaceLight,
+    surfaceContainer = TrackoraSurfaceVariantLight,
+    surfaceContainerHigh = Color(0xFFE5ECF6),
+    surfaceContainerHighest = Color(0xFFDCE4F1),
     outline = TrackoraOutlineLight,
-    outlineVariant = Color(0xFFD8E3F2),
-    error = Color(0xFFC62839),
+    outlineVariant = Color(0x1F0F172A),
+    error = StatusMissingFgLight,
     onError = Color.White,
-    errorContainer = Color(0xFFFFE4E8),
-    onErrorContainer = Color(0xFF7D1120)
+    errorContainer = StatusMissingBgLight,
+    onErrorContainer = StatusMissingFgLight
 )
 
 @Composable
@@ -62,10 +90,8 @@ fun MyApplicationTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
         typography = Typography,
         content = content
     )
