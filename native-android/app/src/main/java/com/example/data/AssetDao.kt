@@ -20,6 +20,13 @@ data class DeviceAsset(
     )
 }
 
+// The LEFT JOIN retains the outbox count even in an empty inventory. The
+// nested projection is null only for that single empty-inventory row.
+data class InventorySnapshotRow(
+    @androidx.room.Embedded val asset: DeviceAsset?,
+    val pendingCount: Int
+)
+
 private const val EVENTS = " FROM pending_mutations m WHERE m.workspaceId = a.workspaceId " +
     "AND m.entityId = a.id AND m.entityType = 'DEVICE_ARCHIVE' AND m.status = 'LOCAL' "
 private const val DEVICE_ASSETS = "SELECT a.*, (SELECT COUNT(*)" + EVENTS + ") AS localSteps, " +
@@ -37,6 +44,15 @@ interface AssetDao {
 
     @Query(DEVICE_ASSETS + " ORDER BY a.updatedAt DESC, a.assetTag ASC")
     fun deviceAssets(workspaceId: String): Flow<List<DeviceAsset>>
+
+    // Observe both tables in one SQLite statement, so an atomic asset/outbox
+    // write can never be displayed as a new asset with a stale pending count.
+    @Query("SELECT d.*, c.pendingCount FROM " +
+        "(SELECT COUNT(*) AS pendingCount FROM pending_mutations " +
+        "WHERE workspaceId = :workspaceId AND status = 'PENDING') c " +
+        "LEFT JOIN (" + DEVICE_ASSETS + ") d ON 1 = 1 " +
+        "ORDER BY d.updatedAt DESC, d.assetTag ASC")
+    fun inventorySnapshot(workspaceId: String): Flow<List<InventorySnapshotRow>>
 
     @Query(DEVICE_ASSETS + " AND a.id = :id")
     fun deviceAsset(workspaceId: String, id: String): Flow<DeviceAsset?>
