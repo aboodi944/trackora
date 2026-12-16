@@ -7,6 +7,25 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+// Local visibility changes advance the UI revision, never the cloud revision.
+data class DeviceAsset(
+    @androidx.room.Embedded val raw: AssetEntity,
+    val localSteps: Long,
+    val hiddenAt: Long?
+) {
+    fun visible(): AssetEntity = if (localSteps == 0L) raw else raw.copy(
+        version = raw.version + localSteps,
+        isArchived = raw.isArchived || hiddenAt != null,
+        archivedAt = raw.archivedAt ?: hiddenAt
+    )
+}
+
+private const val EVENTS = " FROM pending_mutations m WHERE m.workspaceId = a.workspaceId " +
+    "AND m.entityId = a.id AND m.entityType = 'DEVICE_ARCHIVE' AND m.status = 'LOCAL' "
+private const val DEVICE_ASSETS = "SELECT a.*, (SELECT COUNT(*)" + EVENTS + ") AS localSteps, " +
+    "(SELECT CASE WHEN m.operation = 'ARCHIVE' THEN m.createdAt END" + EVENTS +
+    "ORDER BY m.targetVersion DESC LIMIT 1) AS hiddenAt FROM assets a WHERE a.workspaceId = :workspaceId"
+
 @Dao
 interface AssetDao {
     companion object {
@@ -14,6 +33,35 @@ interface AssetDao {
         const val WRITE_DUPLICATE_TAG = 1
         const val WRITE_STALE_VERSION = 2
         const val WRITE_NOT_FOUND = 3
+    }
+
+    @Query(DEVICE_ASSETS + " ORDER BY a.updatedAt DESC, a.assetTag ASC")
+    fun deviceAssets(workspaceId: String): Flow<List<DeviceAsset>>
+
+    @Query(DEVICE_ASSETS + " AND a.id = :id")
+    fun deviceAsset(workspaceId: String, id: String): Flow<DeviceAsset?>
+
+    @Query(DEVICE_ASSETS + " AND a.id = :id")
+    suspend fun deviceRow(workspaceId: String, id: String): DeviceAsset?
+
+    @Transaction
+    suspend fun recordVisibility(
+        workspaceId: String, id: String, version: Long, archive: Boolean, time: Long, eventId: String
+    ): AssetWriteResult {
+        val row = deviceRow(workspaceId, id) ?: return AssetWriteResult.NotFound
+        val item = row.visible()
+        if (row.raw.isArchived || item.version != version || item.isArchived == archive) {
+            return AssetWriteResult.StaleVersion(item.version)
+        }
+        val now = maxOf(time, item.updatedAt, item.archivedAt ?: 0L)
+        insertMutation(SyncMutationEntity(
+            mutationId = eventId, workspaceId = workspaceId, entityId = id,
+            entityType = "DEVICE_ARCHIVE", status = "LOCAL", payloadJson = "{}",
+            operation = if (archive) SyncMutationEntity.OP_ARCHIVE else SyncMutationEntity.OP_RESTORE,
+            baseVersion = version, targetVersion = version + 1L, createdAt = now
+        ))
+        return AssetWriteResult.Success(item.copy(version = version + 1L,
+            isArchived = archive, archivedAt = if (archive) now else null))
     }
 
     @Query(
@@ -152,10 +200,12 @@ interface AssetDao {
         category: String,
         availability: String,
         updatedAt: Long,
-        mutation: SyncMutationEntity
+        mutation: SyncMutationEntity,
+        displayVersion: Long = expectedVersion
     ): Int {
-        val existing = getAssetById(workspaceId, id) ?: return WRITE_NOT_FOUND
-        if (existing.isArchived || existing.version != expectedVersion) {
+        val row = deviceRow(workspaceId, id) ?: return WRITE_NOT_FOUND
+        val existing = row.visible()
+        if (existing.isArchived || existing.version != displayVersion || row.raw.version != expectedVersion) {
             return WRITE_STALE_VERSION
         }
         val tagOwner = getAssetByNormalizedTag(workspaceId, normalizedTag)

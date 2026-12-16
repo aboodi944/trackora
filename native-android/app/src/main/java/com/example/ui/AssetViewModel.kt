@@ -367,7 +367,7 @@ class AssetViewModel(
                 onResult(AssetWriteResult.WorkspaceSessionMismatch)
                 return@launch
             }
-            val result = repository.setArchived(latestState.scope.id, assetId, expectedVersion, archive)
+            val result = repository.setDeviceArchived(latestState.scope, assetId, expectedVersion, archive)
             val postState = _inventoryState.value
             if (postState.generation == formSessionGeneration && postState.scope.id == latestState.scope.id) {
                 onResult(result)

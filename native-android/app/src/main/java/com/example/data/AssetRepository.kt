@@ -1,6 +1,7 @@
 package com.example.data
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import org.json.JSONObject
 import java.util.UUID
 
@@ -10,11 +11,11 @@ class AssetRepository(
     private val idGenerator: () -> String = { UUID.randomUUID().toString() }
 ) {
     fun observeAssets(workspaceId: String): Flow<List<AssetEntity>> {
-        return assetDao.observeAssetsForWorkspace(workspaceId)
+        return assetDao.deviceAssets(workspaceId).map { rows -> rows.map { it.visible() } }
     }
 
     fun observeAsset(workspaceId: String, id: String): Flow<AssetEntity?> {
-        return assetDao.observeAssetById(workspaceId, id)
+        return assetDao.deviceAsset(workspaceId, id).map { it?.visible() }
     }
 
     fun observePendingMutationCount(workspaceId: String): Flow<Int> {
@@ -22,7 +23,7 @@ class AssetRepository(
     }
 
     suspend fun getAssetById(workspaceId: String, id: String): AssetEntity? {
-        return assetDao.getAssetById(workspaceId, id)
+        return assetDao.deviceRow(workspaceId, id)?.visible()
     }
 
     suspend fun getPendingMutations(workspaceId: String): List<SyncMutationEntity> {
@@ -91,10 +92,12 @@ class AssetRepository(
             return AssetWriteResult.ValidationFailed(validationErrors)
         }
 
-        val existingBefore = assetDao.getAssetById(workspaceId, assetId)
+        val row = assetDao.deviceRow(workspaceId, assetId)
             ?: return AssetWriteResult.NotFound
-        if (existingBefore.version != expectedVersion) {
-            return AssetWriteResult.StaleVersion(existingBefore.version)
+        val existingBefore = row.raw
+        val visible = row.visible()
+        if (visible.isArchived || visible.version != expectedVersion) {
+            return AssetWriteResult.StaleVersion(visible.version)
         }
 
         val rawNow = clock()
@@ -107,7 +110,7 @@ class AssetRepository(
         val trimmedModel = draft.model.trim()
         val preservedSerial = AssetValidator.normalizeSerial(draft.serialNumber)
         val trimmedLocation = draft.location.trim()
-        val targetVersion = expectedVersion + 1L
+        val targetVersion = existingBefore.version + 1L
 
         val candidate = existingBefore.copy(
             assetTag = trimmedTag,
@@ -127,7 +130,7 @@ class AssetRepository(
             workspaceId = workspaceId,
             entityId = assetId,
             operation = SyncMutationEntity.OP_UPDATE,
-            baseVersion = expectedVersion,
+            baseVersion = existingBefore.version,
             targetVersion = targetVersion,
             payloadJson = serializeAssetPayload(candidate),
             status = SyncMutationEntity.STATUS_PENDING,
@@ -138,7 +141,8 @@ class AssetRepository(
             assetDao.updateAssetAtomic(
                 id = assetId,
                 workspaceId = workspaceId,
-                expectedVersion = expectedVersion,
+                expectedVersion = existingBefore.version,
+                displayVersion = expectedVersion,
                 assetTag = trimmedTag,
                 normalizedTag = normalizedTag,
                 manufacturer = trimmedManufacturer,
@@ -151,14 +155,22 @@ class AssetRepository(
                 mutation = mutation
             )
         ) {
-            AssetDao.WRITE_OK -> AssetWriteResult.Success(candidate)
+            AssetDao.WRITE_OK -> AssetWriteResult.Success(candidate.copy(version = expectedVersion + 1L))
             AssetDao.WRITE_DUPLICATE_TAG -> AssetWriteResult.DuplicateTag
             AssetDao.WRITE_STALE_VERSION -> {
-                val latest = assetDao.getAssetById(workspaceId, assetId)
+                val latest = getAssetById(workspaceId, assetId)
                 if (latest != null) AssetWriteResult.StaleVersion(latest.version) else AssetWriteResult.NotFound
             }
             else -> AssetWriteResult.NotFound
         }
+    }
+
+    suspend fun setDeviceArchived(
+        scope: WorkspaceScope, assetId: String, expectedVersion: Long, archive: Boolean
+    ): AssetWriteResult = if (scope is WorkspaceScope.Account) {
+        assetDao.recordVisibility(scope.id, assetId, expectedVersion, archive, clock(), idGenerator())
+    } else {
+        setArchived(scope.id, assetId, expectedVersion, archive)
     }
 
     suspend fun setArchived(
