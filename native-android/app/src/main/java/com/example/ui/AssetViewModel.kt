@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -327,12 +326,7 @@ class AssetViewModel(
         stopTestSync()
         inventoryCollectorJob?.cancel()
         inventoryCollectorJob = viewModelScope.launch {
-            combine(
-                repository.observeAssets(scope.id),
-                repository.observePendingMutationCount(scope.id)
-            ) { assets, pendingCount ->
-                assets to pendingCount
-            }.collect { (assets, pendingCount) ->
+            repository.observeInventorySnapshot(scope.id).collect { (assets, pendingCount) ->
                 // Retry against the latest state. A late Room emission cannot reinstate an old session.
                 _inventoryState.update { current ->
                     if (current.scope == scope && current.generation == generation) {
