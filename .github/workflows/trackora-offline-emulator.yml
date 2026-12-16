@@ -33,11 +33,13 @@ jobs:
         run: |
           set -euo pipefail
           test ! -e native-android/app/src/debug/google-services.json
+          test ! -e native-android/app/src/release/google-services.json
+          test ! -e native-android/app/google-services.json
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36.1' 'build-tools;36.0.0' 'emulator' 'system-images;android-35;google_apis;x86_64' >/dev/null
-      - name: Exercise offline creation and cold start on API 35
+      - name: Exercise isolated Trackora 2.0 on API 35
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
@@ -80,6 +82,15 @@ jobs:
             echo "Running $1"
             timeout 120 adb shell am instrument -w -e isolated yes -e class "$1" com.trackora.itassets.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/check.log"
             grep -Fq 'OK (1 test)' "$RUNNER_TEMP/check.log"
+            ! grep -Eq '^INSTRUMENTATION_STATUS_CODE: (-3|-4)
+          }
+          run_check "com.example.OfflineEmulatorTest#blankFormAndOfflineCreate"
+          adb shell am force-stop com.trackora.itassets.debug
+          run_check "com.example.OfflineEmulatorTest#savedRecordAfterProcessRestart"
+          run_check "com.example.OfflineEmulatorTest#copySerialBetweenEditableFields"
+          run_check "com.example.OfflineEmulatorTest#printDialogAndReadableQr"
+          echo "Four fresh 2.0 runtime checks passed; no migration, backend, signing, or distribution performed."
+ "$RUNNER_TEMP/check.log"
           }
           run_check "com.example.OfflineEmulatorTest#blankFormAndOfflineCreate"
           adb shell am force-stop com.trackora.itassets.debug
