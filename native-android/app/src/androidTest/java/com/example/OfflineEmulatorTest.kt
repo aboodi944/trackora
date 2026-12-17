@@ -12,6 +12,8 @@ import org.junit.Assume.assumeTrue
 import com.example.ui.screens.AssetLabel
 import com.example.ui.screens.labelPaper
 import com.example.data.AssetEntity
+import com.example.data.CustodyEvent
+import com.example.ui.screens.CustodyDocument
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -21,6 +23,7 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import org.junit.Rule
 import org.junit.Test
+import java.io.ByteArrayOutputStream
 
 /** Use only on a fresh, isolated emulator with no backend. Never touch existing inventory. */
 class OfflineEmulatorTest {
@@ -175,5 +178,24 @@ class OfflineEmulatorTest {
             location.fetchSemanticsNode().config[SemanticsProperties.EditableText].text == "000719"
         }
         assertEquals("000719", serial.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test fun signedCustodyDocumentProducesReadablePdf() {
+        isolated()
+        val signature = "0.1,0.2;0.3,0.4;0.8,0.7"
+        val event = CustodyEvent("account_fixture", "event-1", CustodyEvent.ASSIGN,
+            "asset-1", "LT-0007", "00007", "person-1", "Fixture Employee", "E-01",
+            "Good", "Charger included", signature, "IT Supervisor", signature, 1_800_000_000_000)
+        val output = ByteArrayOutputStream()
+        CustodyDocument.write(event, output)
+        val bytes = output.toByteArray()
+        assertTrue(bytes.size > 1_000)
+        assertEquals("%PDF", bytes.copyOfRange(0, 4).toString(Charsets.US_ASCII))
+        val file = java.io.File.createTempFile("custody", ".pdf", ui.activity.cacheDir)
+        try {
+            file.writeBytes(bytes)
+            val pdf = PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY))
+            try { assertEquals(1, pdf.pageCount) } finally { pdf.close() }
+        } finally { file.delete() }
     }
 }

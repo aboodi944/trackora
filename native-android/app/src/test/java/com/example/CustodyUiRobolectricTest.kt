@@ -69,9 +69,9 @@ class CustodyUiRobolectricTest {
             }
             click("custody_save")
             ui.waitUntil(10_000) { runBlocking { custody.active(owner).first().size == 1 } }
-            ui.waitUntil(10_000) {
-                model.inventoryState.value.assets.singleOrNull()?.availability == AssetAvailability.ASSIGNED.storageKey
-            }
+            ui.onNodeWithTag("custody_active_${model.inventoryState.value.assets.single().id}").performScrollTo().assertIsDisplayed()
+            assertEquals(AssetAvailability.ASSIGNED.storageKey,
+                runBlocking { inventory.assetDao().deviceRow(owner.id, model.inventoryState.value.assets.single().id)!!.visible().availability })
             click("custody_return_${model.inventoryState.value.assets.single().id}", scroll = true)
             ui.onNodeWithTag("custody_condition").performTextInput("Returned good")
             ui.onNodeWithTag("custody_issuer").performScrollTo().performTextInput("IT Supervisor")
@@ -83,11 +83,10 @@ class CustodyUiRobolectricTest {
             }
             click("custody_save")
             ui.waitUntil(10_000) { runBlocking { custody.active(owner).first().isEmpty() } }
-            ui.waitUntil(10_000) {
-                model.inventoryState.value.assets.singleOrNull()?.availability == AssetAvailability.AVAILABLE.storageKey
-            }
             val events = runBlocking { custody.history(owner).first() }
             assertEquals(listOf(CustodyEvent.RETURN, CustodyEvent.ASSIGN), events.map { it.kind })
+            assertEquals(AssetAvailability.AVAILABLE.storageKey,
+                runBlocking { inventory.assetDao().deviceRow(owner.id, model.inventoryState.value.assets.single().id)!!.visible().availability })
             ui.onNodeWithTag("custody_pdf_${events.first().id}").performScrollTo().assertIsDisplayed()
         } finally { store.clear(); directory.close(); inventory.close() }
     }

@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -44,9 +45,18 @@ class CustodyRepositoryTest {
 
     @Test fun assignmentAndReturnAreImmutableScopedEventsWithLocalAvailability() = runBlocking {
         val person = person(); val asset = asset()
+        val repository = AssetRepository(inventory.assetDao())
+        val assignedProjection = async {
+            withTimeout(5_000) {
+                repository.observeAssets(scope.id).first {
+                    it.singleOrNull()?.availability == AssetAvailability.ASSIGNED.storageKey
+                }
+            }
+        }
         val pendingBefore = inventory.assetDao().pendingByVersion(scope.id)
         val assigned = custody.assign(scope, asset.id, asset.version, person.id, draft, 20) { true }
         assertTrue(assigned is CustodyResult.Saved)
+        assertEquals(asset.id, assignedProjection.await().single().id)
         assertEquals(AssetAvailability.ASSIGNED.storageKey,
             inventory.assetDao().deviceRow(scope.id, asset.id)!!.visible().availability)
         assertEquals(pendingBefore, inventory.assetDao().pendingByVersion(scope.id))

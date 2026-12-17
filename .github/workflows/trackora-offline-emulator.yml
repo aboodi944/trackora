@@ -1,11 +1,12 @@
 name: Trackora offline emulator
 on:
   push:
-    branches: [native-2.0]
+    branches: [native-2.0, native-2.0-parity]
     paths:
       - '.github/workflows/trackora-offline-emulator.yml'
       - 'native-android/app/src/androidTest/**'
       - 'native-android/app/src/main/java/com/example/ui/screens/AssetLabel.kt'
+      - 'native-android/app/src/main/java/com/example/ui/screens/CustodyDocument.kt'
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   android:
-    if: github.ref == 'refs/heads/native-2.0'
+    if: github.ref == 'refs/heads/native-2.0' || github.ref == 'refs/heads/native-2.0-parity'
     runs-on: ubuntu-24.04
     timeout-minutes: 24
     steps:
@@ -43,7 +44,6 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          # Only the runner on this disposable VM needs access to its virtual CPU.
           if [ ! -w /dev/kvm ]; then
             if command -v setfacl >/dev/null; then
               sudo -n setfacl -m "u:$(id -un):rw" /dev/kvm
@@ -89,4 +89,5 @@ jobs:
           run_check "com.example.OfflineEmulatorTest#savedRecordAfterProcessRestart"
           run_check "com.example.OfflineEmulatorTest#copySerialBetweenEditableFields"
           run_check "com.example.OfflineEmulatorTest#printDialogAndReadableQr"
-          echo "Four fresh 2.0 runtime checks passed; no migration, backend, signing, or distribution performed."
+          run_check "com.example.OfflineEmulatorTest#signedCustodyDocumentProducesReadablePdf"
+          echo "Five fresh 2.0 runtime checks passed; no migration, backend, signing, or distribution performed."

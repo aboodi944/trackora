@@ -29,7 +29,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
-internal object CustodyDocument {
+object CustodyDocument {
     private fun safe(value: String) = value.replace(Regex("[\\p{Cc}\\p{Cf}]+"), " ").take(500)
     private fun points(value: String) = value.split('|').map { stroke ->
         stroke.split(';').mapNotNull { pair ->
