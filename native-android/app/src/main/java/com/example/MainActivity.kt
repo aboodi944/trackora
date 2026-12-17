@@ -60,6 +60,7 @@ import com.example.ui.screens.CustodyScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.TrackoraDarkBg
+import com.example.ui.update.PlayUpdateReminder
 
 const val ROUTE_HOME = "home"
 const val ROUTE_ASSETS = "assets"
@@ -89,6 +90,7 @@ class MainActivity : ComponentActivity() {
                     mode = it
                     preferences.edit().putString("theme", it.name).apply()
                 })
+                PlayUpdateReminder()
             }
         }
     }
