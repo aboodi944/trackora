@@ -190,3 +190,11 @@ src/i18n/translations.ts, src/services. All references are source code only.
   custody sync remain unavailable and are not claimed.
   Closed Testing also remains blocked on genuine reviewer access and accurate completion of Sign
   in details, Target audience and Data safety declarations.
+
+### Verified multi-item custody increment — 17 December
+
+- Native app/test source `0bb513852fcbb73e4dec6aac1d99f278779c9ebe`; the isolated full check ran at `a0405629874b2ac9f08b4897a141710c7e8fea73` (only a feature-branch workflow routing change, not included in canonical source).
+- GitHub Native UI verification [49983221462](https://github.com/aboodi944/trackora/actions/runs/49983221462): 299 tests, 0 failures/errors/skips, all 12 Scan-to-Find cases, unsigned release compile, merged release manifest, and lint passed.
+- Explicitly select up to 25 available equipment items and one person; review common condition/notes and two signatures. Return from an active assignment can include other explicitly chosen devices held by the same person. Changes to the selected equipment invalidate signatures. Validate asset revision, custody history revision, person revision, scope, distinct identities and active locks before any writes; all event/lock writes commit together or roll back, with no cloud outbox mutation.
+- Each item keeps its own immutable event, original assignment reference on return, and PDF, with a shared batch reference. Existing 2.0 signed rows and their T2C codes remain unchanged (nullable additive Room v4→v5 column); new batch references are included in record codes. Eight synthetic generated SQLite assertions and four compiled-code reference checks also passed.
+- Limitations: batch custody and People remain device-local; a consolidated multi-item PDF, physical printing/camera/layout/RTL verification and true multi-device cloud consistency are not proven. No legacy data touched, no new release bundle or publication. Existing Play Internal build 48 remains active; build 49 signed candidate remains gated.
