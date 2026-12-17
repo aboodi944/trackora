@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_available_title">يتوفر تحديث لتطبيق Trackora</string>
+    <string name="update_available_message">الإصدار رقم %1$d متاح لجهازك على Google Play. احفظ أي عمل غير مكتمل قبل التحديث.</string>
+    <string name="update_open_play">فتح Google Play</string>
+    <string name="update_later">لاحقًا</string>
+    <string name="update_open_failed">تعذر فتح Google Play. حاول مجددًا أو افتح متجر Play يدويًا.</string>
+    <string name="update_section">تحديثات التطبيق</string>
+    <string name="update_installed_version">الإصدار المثبت: %1$s (رقم %2$d)</string>
+    <string name="update_check_action">التحقق من التحديثات في Google Play</string>
+</resources>
