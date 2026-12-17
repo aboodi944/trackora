@@ -8,13 +8,17 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [AssetEntity::class, SyncMutationEntity::class, CustodyEvent::class, ActiveCustody::class],
-    version = 5,
+    entities = [
+        AssetEntity::class, SyncMutationEntity::class, CustodyEvent::class, ActiveCustody::class,
+        LocationEntity::class, AssetTransferEvent::class
+    ],
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun assetDao(): AssetDao
     abstract fun custodyDao(): CustodyDao
+    abstract fun locationTransferDao(): LocationTransferDao
 
     companion object {
         const val DATABASE_NAME = "trackora_2_inventory.db"
@@ -115,6 +119,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+
+        // Add 2.0-only workspace locations and immutable transfer history. Existing free-text
+        // asset locations are deliberately not imported or guessed into the directory.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS locations (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL,
+                    normalizedName TEXT NOT NULL, code TEXT NOT NULL, normalizedCode TEXT NOT NULL,
+                    notes TEXT NOT NULL, archived INTEGER NOT NULL, revision INTEGER NOT NULL,
+                    createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_locations_workspaceId_normalizedName ON locations(workspaceId, normalizedName)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_locations_workspaceId_normalizedCode ON locations(workspaceId, normalizedCode)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_locations_workspaceId_archived_name ON locations(workspaceId, archived, name)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS asset_transfer_events (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, assetId TEXT NOT NULL,
+                    assetTag TEXT NOT NULL, serialNumber TEXT NOT NULL,
+                    fromLocationName TEXT NOT NULL, toLocationId TEXT NOT NULL,
+                    toLocationName TEXT NOT NULL, toLocationCode TEXT NOT NULL,
+                    performedBy TEXT NOT NULL, notes TEXT NOT NULL,
+                    baseAssetVersion INTEGER NOT NULL, targetAssetVersion INTEGER NOT NULL,
+                    createdAt INTEGER NOT NULL, PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_asset_transfer_events_workspaceId_assetId_createdAt ON asset_transfer_events(workspaceId, assetId, createdAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_asset_transfer_events_workspaceId_toLocationId_createdAt ON asset_transfer_events(workspaceId, toLocationId, createdAt)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -122,7 +153,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     // Intentionally NO fallbackToDestructiveMigration: schema upgrades must use explicit migrations.
                     .build()
                 INSTANCE = instance
