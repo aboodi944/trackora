@@ -1,0 +1,15 @@
+<resources>
+    <string name="branding_title">هوية الشركة</string>
+    <string name="branding_notice">تُستخدم في ملفات PDF الجديدة والموقعة للحيازة ضمن مساحة العمل هذه. يحتفظ كل سجل موقّع بنسخة الهوية الأصلية. تُحفظ على هذا الجهاز ولم تُفعّل مزامنة الهوية سحابيًا.</string>
+    <string name="branding_company_name">اسم الشركة</string>
+    <string name="branding_choose_logo">اختيار الشعار</string>
+    <string name="branding_replace_logo">استبدال الشعار</string>
+    <string name="branding_remove_logo">إزالة الشعار</string>
+    <string name="branding_logo_preview">معاينة شعار الشركة</string>
+    <string name="branding_save">حفظ الهوية</string>
+    <string name="branding_saved">تم حفظ هوية الشركة لمساحة العمل هذه.</string>
+    <string name="branding_invalid">أدخل اسم شركة صالحًا.</string>
+    <string name="branding_logo_invalid">اختر شعار PNG أو JPEG صالحًا بحجم لا يتجاوز 2 ميجابايت وأبعاد 2048 × 2048 بكسل.</string>
+    <string name="branding_stale">تغيّرت الهوية. راجع القيم الحالية وحاول مرة أخرى.</string>
+    <string name="branding_workspace_changed">تغيّرت مساحة العمل. لم يتم حفظ الهوية.</string>
+</resources>

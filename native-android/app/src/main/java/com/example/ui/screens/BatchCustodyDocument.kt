@@ -12,6 +12,7 @@ import android.text.TextPaint
 import com.example.data.CustodyEvent
 import com.example.data.CustodyRepository
 import com.example.data.SignatureEncoding
+import com.example.data.CompanyBrandingValidation
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
@@ -31,12 +32,15 @@ object BatchCustodyDocument {
         require(items.map { it.id }.distinct().size == items.size && items.map { it.assetId }.distinct().size == items.size)
         val first = items.first()
         require(first.kind == CustodyEvent.ASSIGN || first.kind == CustodyEvent.RETURN)
+        require(CompanyBrandingValidation.validName(first.brandingName) &&
+            CompanyBrandingValidation.validLogo(first.brandingLogoPngBase64))
         require(items.all { item ->
             item.workspaceId == workspaceId && item.batchId == batchId && item.id.isNotBlank() &&
                 item.assetId.isNotBlank() && item.personId.isNotBlank() &&
                 item.kind == first.kind && item.personId == first.personId &&
                 item.createdAt == first.createdAt && item.condition == first.condition && item.notes == first.notes &&
                 item.issuerName == first.issuerName && item.issuerSignature == first.issuerSignature &&
+                item.brandingName == first.brandingName && item.brandingLogoPngBase64 == first.brandingLogoPngBase64 &&
                 item.custodianSignature == first.custodianSignature &&
                 SignatureEncoding.valid(item.issuerSignature) && SignatureEncoding.valid(item.custodianSignature) &&
                 (if (item.kind == CustodyEvent.RETURN) !item.assignmentEventId.isNullOrBlank() else item.assignmentEventId == null)
@@ -99,7 +103,10 @@ object BatchCustodyDocument {
                     val p = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, ++pageNumber).create())
                     page = p
                     val c = p.canvas
-                    y = draw(c, "Trackora", 32f, 22f, primary, true) + 7
+                    val hasLogo = PdfBranding.drawLogo(c, event.brandingLogoPngBase64, left, 24f, 48f)
+                    y = draw(c, event.brandingName, 32f, 22f, primary, true,
+                        if (hasLogo) left + 62f else left, if (hasLogo) width - 62 else width) + 7
+                    if (hasLogo) y = maxOf(y, 76f)
                     y = draw(c, if (event.kind == CustodyEvent.ASSIGN) tr("Equipment handover", "تسليم المعدات")
                         else tr("Equipment return", "إرجاع المعدات"), y, 17f, ink, true) + 7
                     y = draw(c, tr("Batch reference", "مرجع المجموعة") + ": " + checked.id, y, 10f, muted) + 3

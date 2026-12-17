@@ -208,4 +208,18 @@ class CustodyRepositoryTest {
         assertEquals(2, custody.history(scope).first().size)
     }
 
+    @Test fun signedEventsFreezeTheCurrentWorkspaceBrandingSnapshot() = runBlocking {
+        val p = person(); val firstAsset = asset("BRAND-1"); val secondAsset = asset("BRAND-2")
+        val branding = CompanyBrandingRepository(inventory)
+        assertTrue(branding.save(scope, null, "First Company", null, 1) { true } is CompanyBrandingResult.Saved)
+        val first = custody.assign(scope, firstAsset.id, firstAsset.version, p.id, draft, 20) { true } as CustodyResult.Saved
+        val current = branding.observe(scope).first()!!
+        assertTrue(branding.save(scope, current.revision, "Renamed Company", null, 2) { true } is CompanyBrandingResult.Saved)
+        val second = custody.assign(scope, secondAsset.id, secondAsset.version, p.id, draft, 30) { true } as CustodyResult.Saved
+        assertEquals("First Company", first.event.brandingName)
+        assertEquals("Renamed Company", second.event.brandingName)
+        assertEquals("First Company", custody.history(scope).first().first { it.id == first.event.id }.brandingName)
+        assertTrue(custody.history(other).first().isEmpty())
+    }
+
 }

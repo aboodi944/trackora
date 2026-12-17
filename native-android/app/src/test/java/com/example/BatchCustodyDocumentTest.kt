@@ -36,6 +36,7 @@ class BatchCustodyDocumentTest {
         reject(listOf(a,b.copy(personId = "different")))
         reject(listOf(a,b.copy(issuerSignature = "0,0;1,1")))
         reject(listOf(a,b.copy(notes = "Different")))
+        reject(listOf(a,b.copy(brandingName = "Different company")))
         reject(listOf(a,b.copy(kind = CustodyEvent.RETURN, assignmentEventId = "assign-2")))
     }
 

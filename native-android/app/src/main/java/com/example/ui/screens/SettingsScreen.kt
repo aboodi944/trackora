@@ -140,6 +140,9 @@ fun SettingsScreen(
                         Text(stringResource(R.string.locations_title))
                     }
                 }
+                CompanyBrandingCard(currentWorkspace) {
+                    viewModel.inventoryState.value.scope == currentWorkspace
+                }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),

@@ -237,9 +237,14 @@ class OfflineEmulatorTest {
     @Test fun signedCustodyDocumentProducesReadablePdf() {
         isolated()
         val signature = "0.1,0.2;0.3,0.4;0.8,0.7"
+        val brandBitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLUE) }
+        val brandBytes = ByteArrayOutputStream().also { brandBitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        brandBitmap.recycle()
+        val brand = android.util.Base64.encodeToString(brandBytes, android.util.Base64.NO_WRAP)
         val event = CustodyEvent("account_fixture", "event-1", CustodyEvent.ASSIGN,
             "asset-1", "LT-0007", "00007", "person-1", "Fixture Employee", "E-01",
-            "Good", "Charger included", signature, "IT Supervisor", signature, 1_800_000_000_000)
+            "Good", "Charger included", signature, "IT Supervisor", signature, 1_800_000_000_000,
+            brandingName = "Fixture Business", brandingLogoPngBase64 = brand)
         val output = ByteArrayOutputStream()
         CustodyDocument.write(event, output)
         val bytes = output.toByteArray()

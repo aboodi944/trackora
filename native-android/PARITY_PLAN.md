@@ -234,3 +234,20 @@ src/i18n/translations.ts, src/services. All references are source code only.
   tests, and an actual Compose navigation/reopen regression. Full gate pending
   before integration. Build 50 is active on existing Internal Testing; this
   candidate is not part of build 50.
+
+### Workspace company branding — candidate
+
+- Adds workspace-scoped company name and safely normalized logo settings for
+  new signed custody PDFs. Default branding remains Trackora until explicitly
+  customized; settings are stored only in the isolated 2.0 inventory database.
+- Each handover or return transaction copies the exact company name and logo
+  into every immutable custody event. Later edits therefore affect only future
+  documents, and mixed-brand batch documents are rejected.
+- Logo input is bounded before decode, normalized to PNG, size-limited and
+  rendered from the immutable event snapshot. Scope, revision and generation
+  checks fail closed. No cloud branding sync or legacy data access is claimed.
+- This first branding increment covers individual and consolidated custody
+  documents. Audit and other future document types, physical print review and
+  cloud organization propagation remain pending until separately implemented
+  and verified. Build 51 remains the active Internal release; this candidate is
+  not published.
