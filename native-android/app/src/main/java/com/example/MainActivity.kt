@@ -57,6 +57,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.PeopleScreen
 import com.example.ui.screens.CustodyScreen
+import com.example.ui.screens.LocationsScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.TrackoraDarkBg
@@ -68,6 +69,7 @@ const val ROUTE_SETTINGS = "settings"
 const val ROUTE_AUDITS = "audits"
 const val ROUTE_PEOPLE = "people"
 const val ROUTE_CUSTODY = "custody"
+const val ROUTE_LOCATIONS = "locations"
 const val ROUTE_ADD_ASSET = "add_edit_asset"
 const val ROUTE_EDIT_ASSET = "add_edit_asset?assetId={assetId}"
 const val ROUTE_ASSET_DETAIL = "asset_detail/{assetId}"
@@ -260,13 +262,17 @@ fun TrackoraApp(
             composable(ROUTE_SETTINGS) {
                 SettingsScreen(viewModel = viewModel, themeMode = themeMode, onThemeModeChange = onThemeModeChange,
                     onPeople = { navController.navigate(ROUTE_PEOPLE) { launchSingleTop = true } },
-                    onCustody = { navController.navigate(ROUTE_CUSTODY) { launchSingleTop = true } })
+                    onCustody = { navController.navigate(ROUTE_CUSTODY) { launchSingleTop = true } },
+                    onLocations = { navController.navigate(ROUTE_LOCATIONS) { launchSingleTop = true } })
             }
             composable(ROUTE_PEOPLE) {
                 PeopleScreen(viewModel, onBack = { navController.popBackStack() })
             }
             composable(ROUTE_CUSTODY) {
                 CustodyScreen(viewModel, onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_LOCATIONS) {
+                LocationsScreen(viewModel, onBack = { navController.popBackStack() })
             }
             composable(ROUTE_ADD_ASSET) {
                 AddEditAssetScreen(
