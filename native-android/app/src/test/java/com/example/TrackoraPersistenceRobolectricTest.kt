@@ -304,7 +304,7 @@ class TrackoraPersistenceRobolectricTest {
 
         // Open with both explicit migrations and NO destructive fallback
         val migratedRoomDb = Room.databaseBuilder(context, AppDatabase::class.java, migrationDbName)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
 

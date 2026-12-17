@@ -287,7 +287,7 @@ class LocalUpgradeTest {
     // A test-only, file-backed database. Each open gets a fresh migration generation.
     private suspend fun withDisk(name: String, block: suspend (AppDatabase, LocalUpgradeGeneration) -> Unit) {
         val disk = androidx.room.Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4).allowMainThreadQueries().build()
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5).allowMainThreadQueries().build()
         try {
             block(disk, LocalUpgradeGeneration())
         } finally {

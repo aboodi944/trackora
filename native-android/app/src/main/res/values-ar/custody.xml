@@ -32,4 +32,9 @@
     <string name="custody_already_assigned">هذا الأصل مسلّم بالفعل.</string>
     <string name="custody_stale">تغيّر سجل الحيازة. أعد التحميل وحاول مجددًا.</string>
     <string name="custody_workspace_changed">تغيّرت مساحة العمل. تم إيقاف إجراء الحيازة.</string>
+    <string name="custody_choose_assets">اختر المعدات (عنصرًا واحدًا أو أكثر)</string>
+    <string name="custody_selected_count">المحدد: %1$d من أصل %2$d كحد أقصى</string>
+    <string name="custody_batch_reference">مرجع المجموعة: %1$s</string>
+    <string name="custody_shared_signature_notice">ينطبق التوقيعان والحالة والملاحظات على جميع العناصر المحددة. استخدم سجلات منفصلة للحالات المختلفة.</string>
+    <string name="custody_remove_unavailable">إزالة العنصر غير المتاح: %1$s</string>
 </resources>

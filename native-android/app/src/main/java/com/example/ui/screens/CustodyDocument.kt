@@ -54,7 +54,7 @@ object CustodyDocument {
             event.custodianSignature, event.issuerName, event.issuerSignature,
             event.createdAt.toString(), event.assignmentEventId.orEmpty()
         )
-        fields.forEach { field ->
+        (fields + listOfNotNull(event.batchId)).forEach { field ->
             val bytes = field.toByteArray(StandardCharsets.UTF_8)
             val size = bytes.size
             digest.update(byteArrayOf(
@@ -84,6 +84,7 @@ object CustodyDocument {
                 text(if (event.kind == CustodyEvent.ASSIGN) "Equipment handover" else "Equipment return", 40f, 78f, 18f, true)
                 text("Document ${event.id}", 40f, 102f, 9f)
                 text("Record code ${recordCode(event)}", 40f, 118f, 9f)
+                event.batchId?.let { text("Batch reference $it", 40f, 134f, 9f) }
                 val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(event.createdAt))
                 val rows = buildList {
                     add("Date" to date)

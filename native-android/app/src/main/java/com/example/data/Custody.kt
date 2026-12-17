@@ -30,7 +30,8 @@ data class CustodyEvent(
     val issuerName: String,
     val issuerSignature: String,
     val createdAt: Long,
-    val assignmentEventId: String? = null
+    val assignmentEventId: String? = null,
+    val batchId: String? = null
 ) {
     companion object { const val ASSIGN = "ASSIGN"; const val RETURN = "RETURN" }
 }
@@ -87,6 +88,8 @@ interface CustodyDao {
     fun observeActive(workspace: String): Flow<List<ActiveCustody>>
     @Query("SELECT * FROM custody_events WHERE workspaceId = :workspace ORDER BY createdAt DESC, id DESC")
     fun observeEvents(workspace: String): Flow<List<CustodyEvent>>
+    @Query("SELECT COUNT(*) FROM custody_events WHERE workspaceId = :workspace AND assetId = :asset")
+    suspend fun eventCount(workspace: String, asset: String): Int
     @Query("SELECT * FROM custody_events WHERE workspaceId = :workspace AND id = :id LIMIT 1")
     suspend fun event(workspace: String, id: String): CustodyEvent?
     @Query("DELETE FROM active_custody WHERE workspaceId = :workspace AND assetId = :asset AND assignmentEventId = :event")
@@ -97,6 +100,7 @@ interface CustodyDao {
 
 sealed interface CustodyResult {
     data class Saved(val event: CustodyEvent) : CustodyResult
+    data class SavedBatch(val events: List<CustodyEvent>) : CustodyResult
     data object Invalid : CustodyResult
     data object PersonUnavailable : CustodyResult
     data object AssetUnavailable : CustodyResult
@@ -119,75 +123,131 @@ class CustodyRepository(
     suspend fun activeForPerson(scope: WorkspaceScope, personId: String) =
         db.custodyDao().activeForPerson(scope.id, personId)
 
+    // Scope and revisions come from the explicitly reviewed selection, never from refreshed UI rows.
+    data class HandoverSelection(val assetId: String, val expectedVersion: Long, val expectedCustodyRevision: Int? = null)
+    data class ReturnSelection(val assetId: String, val assignmentEventId: String, val expectedVersion: Long? = null)
+
+    companion object { const val MAX_BATCH = 25 }
+
+    private class Abort(val result: CustodyResult) : RuntimeException()
+
+    private fun saved(events: List<CustodyEvent>): CustodyResult =
+        if (events.size == 1) CustodyResult.Saved(events.single()) else CustodyResult.SavedBatch(events)
+
+    private suspend fun atomic(block: suspend () -> CustodyResult): CustodyResult =
+        try { db.withTransaction { block() } } catch (e: Abort) { e.result }
+
     suspend fun assign(
         scope: WorkspaceScope, assetId: String, expectedVersion: Long, personId: String,
         input: CustodyDraft, now: Long, isCurrent: () -> Boolean
+    ): CustodyResult = assignAssets(scope, listOf(HandoverSelection(assetId, expectedVersion)),
+        personId, null, input, now, isCurrent)
+
+    suspend fun assignAssets(
+        scope: WorkspaceScope, selections: List<HandoverSelection>, personId: String,
+        expectedPersonRevision: Long?, input: CustodyDraft, now: Long, isCurrent: () -> Boolean
     ): CustodyResult = CustodyWriteLock.lock {
         if (!isCurrent()) return@lock CustodyResult.WorkspaceChanged
-        val person = people.get(scope, personId, isCurrent)
-            ?.takeIf { !it.archived } ?: return@lock CustodyResult.PersonUnavailable
+        val selection = selections.toList()
         val d = input.cleaned()
-        if (!d.valid()) return@lock CustodyResult.Invalid
-        db.withTransaction {
-            if (!isCurrent()) return@withTransaction CustodyResult.WorkspaceChanged
-            val row = db.assetDao().deviceRow(scope.id, assetId)
-                ?: return@withTransaction CustodyResult.AssetUnavailable
-            val asset = row.visible()
-            if (asset.isArchived || asset.availability != AssetAvailability.AVAILABLE.storageKey)
-                return@withTransaction CustodyResult.AssetUnavailable
-            if (asset.version != expectedVersion) return@withTransaction CustodyResult.Stale
-            if (db.custodyDao().active(scope.id, assetId) != null)
-                return@withTransaction CustodyResult.AlreadyAssigned
-            if (!isCurrent()) return@withTransaction CustodyResult.WorkspaceChanged
-            val event = CustodyEvent(
-                workspaceId = scope.id, id = id(), kind = CustodyEvent.ASSIGN,
-                assetId = asset.id, assetTag = asset.assetTag, serialNumber = asset.serialNumber,
-                personId = person.id, personName = person.name, employeeId = person.employeeId,
-                condition = d.condition, notes = d.notes,
-                custodianSignature = d.custodianSignature, issuerName = d.issuerName,
-                issuerSignature = d.issuerSignature, createdAt = now
-            )
-            db.custodyDao().insertEvent(event)
-            db.custodyDao().insertActive(ActiveCustody(scope.id, asset.id, event.id, person.id, now))
-            CustodyResult.Saved(event)
+        if (!d.valid() || selection.size !in 1..MAX_BATCH ||
+            selection.map { it.assetId }.distinct().size != selection.size) return@lock CustodyResult.Invalid
+        val person = people.get(scope, personId, isCurrent)
+            ?: return@lock if (isCurrent()) CustodyResult.PersonUnavailable else CustodyResult.WorkspaceChanged
+        if (person.archived) return@lock CustodyResult.PersonUnavailable
+        if (expectedPersonRevision != null && person.revision != expectedPersonRevision)
+            return@lock CustodyResult.Stale
+        atomic {
+            if (!isCurrent()) return@atomic CustodyResult.WorkspaceChanged
+            val events = mutableListOf<CustodyEvent>()
+            val batchId = if (selection.size > 1) UUID.randomUUID().toString() else null
+            for (item in selection) {
+                val asset = db.assetDao().deviceRow(scope.id, item.assetId)?.visible()
+                    ?: return@atomic CustodyResult.AssetUnavailable
+                if (asset.isArchived || asset.availability != AssetAvailability.AVAILABLE.storageKey)
+                    return@atomic CustodyResult.AssetUnavailable
+                if (asset.version != item.expectedVersion ||
+                    (item.expectedCustodyRevision != null && db.custodyDao().eventCount(scope.id, asset.id) != item.expectedCustodyRevision))
+                    return@atomic CustodyResult.Stale
+                if (db.custodyDao().active(scope.id, asset.id) != null)
+                    return@atomic CustodyResult.AlreadyAssigned
+                events += CustodyEvent(
+                    workspaceId = scope.id, id = id(), kind = CustodyEvent.ASSIGN,
+                    assetId = asset.id, assetTag = asset.assetTag, serialNumber = asset.serialNumber,
+                    personId = person.id, personName = person.name, employeeId = person.employeeId,
+                    condition = d.condition, notes = d.notes,
+                    custodianSignature = d.custodianSignature, issuerName = d.issuerName,
+                    issuerSignature = d.issuerSignature, createdAt = now, batchId = batchId
+                )
+            }
+            if (!isCurrent()) return@atomic CustodyResult.WorkspaceChanged
+            for (event in events) {
+                db.custodyDao().insertEvent(event)
+                db.custodyDao().insertActive(ActiveCustody(scope.id, event.assetId, event.id, person.id, now))
+            }
+            // Throw inside Room to roll back all inserts if the workspace changed mid-write.
+            if (!isCurrent()) throw Abort(CustodyResult.WorkspaceChanged)
+            saved(events.toList())
         }
     }
 
     suspend fun returnAsset(
         scope: WorkspaceScope, assetId: String, assignmentEventId: String,
         input: CustodyDraft, now: Long, isCurrent: () -> Boolean
+    ): CustodyResult = returnAssets(scope, listOf(ReturnSelection(assetId, assignmentEventId)),
+        input, now, isCurrent)
+
+    suspend fun returnAssets(
+        scope: WorkspaceScope, selections: List<ReturnSelection>,
+        input: CustodyDraft, now: Long, isCurrent: () -> Boolean
     ): CustodyResult = CustodyWriteLock.lock {
+        val selection = selections.toList()
         val d = input.cleaned()
         if (!isCurrent()) return@lock CustodyResult.WorkspaceChanged
-        if (!d.valid()) return@lock CustodyResult.Invalid
-        db.withTransaction {
-            if (!isCurrent()) return@withTransaction CustodyResult.WorkspaceChanged
-            val active = db.custodyDao().active(scope.id, assetId)
-                ?: return@withTransaction CustodyResult.AssetUnavailable
-            if (active.assignmentEventId != assignmentEventId) return@withTransaction CustodyResult.Stale
-            val assignment = db.custodyDao().event(scope.id, assignmentEventId)
-                ?.takeIf { it.kind == CustodyEvent.ASSIGN && it.assetId == assetId }
-                ?: return@withTransaction CustodyResult.Stale
-            val asset = db.assetDao().deviceRow(scope.id, assetId)?.visible()
-                ?: return@withTransaction CustodyResult.AssetUnavailable
-            if (asset.isArchived) return@withTransaction CustodyResult.AssetUnavailable
-            if (!isCurrent()) return@withTransaction CustodyResult.WorkspaceChanged
-            val event = CustodyEvent(
-                workspaceId = scope.id, id = id(), kind = CustodyEvent.RETURN,
-                assetId = assignment.assetId, assetTag = asset.assetTag,
-                serialNumber = asset.serialNumber, personId = assignment.personId,
-                personName = assignment.personName, employeeId = assignment.employeeId,
-                condition = d.condition, notes = d.notes,
-                custodianSignature = d.custodianSignature, issuerName = d.issuerName,
-                issuerSignature = d.issuerSignature, createdAt = now,
-                assignmentEventId = assignment.id
-            )
-            if (db.custodyDao().finish(scope.id, assetId, assignment.id) != 1)
-                return@withTransaction CustodyResult.Stale
-            db.custodyDao().insertEvent(event)
-            CustodyResult.Saved(event)
+        if (!d.valid() || selection.size !in 1..MAX_BATCH ||
+            selection.map { it.assetId }.distinct().size != selection.size ||
+            selection.map { it.assignmentEventId }.distinct().size != selection.size) return@lock CustodyResult.Invalid
+        atomic {
+            if (!isCurrent()) return@atomic CustodyResult.WorkspaceChanged
+            val events = mutableListOf<CustodyEvent>()
+            val batchId = if (selection.size > 1) UUID.randomUUID().toString() else null
+            var personId: String? = null
+            for (item in selection) {
+                val active = db.custodyDao().active(scope.id, item.assetId)
+                    ?: return@atomic CustodyResult.AssetUnavailable
+                if (active.assignmentEventId != item.assignmentEventId) return@atomic CustodyResult.Stale
+                val assignment = db.custodyDao().event(scope.id, item.assignmentEventId)
+                    ?.takeIf { it.kind == CustodyEvent.ASSIGN && it.assetId == item.assetId && it.personId == active.personId }
+                    ?: return@atomic CustodyResult.Stale
+                if (personId != null && personId != assignment.personId) return@atomic CustodyResult.Invalid
+                personId = assignment.personId
+                val asset = db.assetDao().deviceRow(scope.id, item.assetId)?.visible()
+                    ?: return@atomic CustodyResult.AssetUnavailable
+                if (asset.isArchived) return@atomic CustodyResult.AssetUnavailable
+                if (item.expectedVersion != null && asset.version != item.expectedVersion)
+                    return@atomic CustodyResult.Stale
+                events += CustodyEvent(
+                    workspaceId = scope.id, id = id(), kind = CustodyEvent.RETURN,
+                    assetId = assignment.assetId, assetTag = asset.assetTag,
+                    serialNumber = asset.serialNumber, personId = assignment.personId,
+                    personName = assignment.personName, employeeId = assignment.employeeId,
+                    condition = d.condition, notes = d.notes,
+                    custodianSignature = d.custodianSignature, issuerName = d.issuerName,
+                    issuerSignature = d.issuerSignature, createdAt = now,
+                    assignmentEventId = assignment.id, batchId = batchId
+                )
+            }
+            if (!isCurrent()) return@atomic CustodyResult.WorkspaceChanged
+            for (event in events) {
+                if (db.custodyDao().finish(scope.id, event.assetId, requireNotNull(event.assignmentEventId)) != 1)
+                    throw Abort(CustodyResult.Stale)
+                db.custodyDao().insertEvent(event)
+            }
+            if (!isCurrent()) throw Abort(CustodyResult.WorkspaceChanged)
+            saved(events.toList())
         }
     }
+
 }
 
 object CustodyWriteLock {

@@ -31,5 +31,8 @@ class CustodyDocumentTest {
         assertNotEquals(code, CustodyDocument.recordCode(event.copy(notes = "Charger missing")))
         assertNotEquals(code, CustodyDocument.recordCode(event.copy(workspaceId = "workspace-b")))
         assertNotEquals(code, CustodyDocument.recordCode(event.copy(assignmentEventId = "handover-1")))
+        val batched = event.copy(batchId = "batch-1")
+        assertNotEquals(code, CustodyDocument.recordCode(batched))
+        assertNotEquals(CustodyDocument.recordCode(batched), CustodyDocument.recordCode(batched.copy(batchId = "batch-2")))
     }
 }

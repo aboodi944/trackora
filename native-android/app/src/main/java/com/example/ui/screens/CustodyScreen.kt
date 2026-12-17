@@ -3,6 +3,8 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -46,8 +48,11 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
     val repository = LocalCustodyRepository.current ?: remember(context, peopleRepo) {
         CustodyRepository(AppDatabase.getDatabase(context), peopleRepo)
     }
-    val active by repository.active(scope).collectAsStateWithLifecycle(initialValue = emptyList())
-    val history by repository.history(scope).collectAsStateWithLifecycle(initialValue = emptyList())
+    val activeRows by repository.active(scope).collectAsStateWithLifecycle(initialValue = emptyList())
+    val historyRows by repository.history(scope).collectAsStateWithLifecycle(initialValue = emptyList())
+    val active = activeRows.filter { it.workspaceId == scope.id }
+    val history = historyRows.filter { it.workspaceId == scope.id }
+    val custodyRevisions = history.groupingBy { it.assetId }.eachCount()
     val coroutine = rememberCoroutineScope()
     var people by remember(scope, generation) { mutableStateOf<List<PersonRow>?>(null) }
     var busy by remember(scope, generation) { mutableStateOf(true) }
@@ -64,7 +69,7 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
     }
     fun result(result: CustodyResult) {
         error = when (result) {
-            is CustodyResult.Saved -> null
+            is CustodyResult.Saved, is CustodyResult.SavedBatch -> null
             CustodyResult.Invalid -> R.string.custody_invalid
             CustodyResult.PersonUnavailable -> R.string.custody_person_unavailable
             CustodyResult.AssetUnavailable -> R.string.custody_asset_unavailable
@@ -75,7 +80,8 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
     }
     BackHandler(enabled = busy) { }
     val availableAssets = inventory.assets.filter {
-        it.workspaceId == scope.id && !it.isArchived && it.availability == AssetAvailability.AVAILABLE.storageKey
+        it.workspaceId == scope.id && !it.isArchived && it.availability == AssetAvailability.AVAILABLE.storageKey &&
+            active.none { a -> a.workspaceId == scope.id && a.assetId == it.id }
     }
     val activePeople = people.orEmpty().filter { !it.archived }
     Scaffold(topBar = { TopAppBar(
@@ -119,40 +125,48 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
         }
     }
     if (assignOpen && current()) CustodyFormDialog(
-        title = R.string.custody_new_handover, assets = availableAssets, people = activePeople,
-        fixed = null, busy = busy, onDismiss = { assignOpen = false; error = null }
-    ) { asset, person, draft ->
+        title = R.string.custody_new_handover, choices = availableAssets.map { CustodyChoice(it, revision = custodyRevisions[it.id] ?: 0) }, people = activePeople,
+        fixedPerson = null, initial = null, busy = busy, error = error, onDismiss = { assignOpen = false; error = null }
+    ) { choices, person, draft ->
         busy = true
         coroutine.launch {
             try {
-                val saved = repository.assign(scope, asset.id, asset.version, person.id, draft,
-                    System.currentTimeMillis(), ::current)
-                if (current()) { result(saved); if (saved is CustodyResult.Saved) assignOpen = false }
+                val saved = repository.assignAssets(scope, choices.map {
+                    CustodyRepository.HandoverSelection(it.asset.id, it.asset.version, it.revision)
+                }, person.id, person.revision, draft, System.currentTimeMillis(), ::current)
+                if (current()) { result(saved); if (saved is CustodyResult.Saved || saved is CustodyResult.SavedBatch) assignOpen = false }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { if (current()) error = R.string.custody_storage_error }
             finally { if (current()) busy = false }
         }
     }
     returnActive?.takeIf { current() }?.let { activeRow ->
-        val assignment = history.firstOrNull { it.id == activeRow.assignmentEventId }
+        val assignment = history.firstOrNull { it.id == activeRow.assignmentEventId && it.workspaceId == scope.id }
         val asset = inventory.assets.firstOrNull { it.id == activeRow.assetId && it.workspaceId == scope.id }
         val person = assignment?.let { a -> people.orEmpty().firstOrNull { it.id == a.personId } }
+        val choices = active.filter { it.workspaceId == scope.id && it.personId == activeRow.personId }.mapNotNull { row ->
+            inventory.assets.firstOrNull { it.id == row.assetId && it.workspaceId == scope.id && !it.isArchived }
+                ?.let { CustodyChoice(it, row.assignmentEventId) }
+        }
         if (asset != null && assignment != null && person != null) CustodyFormDialog(
-            title = R.string.custody_return, assets = listOf(asset), people = listOf(person),
-            fixed = asset to person, busy = busy, onDismiss = { returnActive = null; error = null }
-        ) { _, _, draft ->
+            title = R.string.custody_return, choices = choices, people = listOf(person),
+            fixedPerson = person, initial = CustodyChoice(asset, assignment.id), busy = busy, error = error,
+            onDismiss = { returnActive = null; error = null }
+        ) { selected, _, draft ->
             busy = true
             coroutine.launch {
                 try {
-                    val saved = repository.returnAsset(scope, asset.id, assignment.id, draft,
-                        System.currentTimeMillis(), ::current)
-                    if (current()) { result(saved); if (saved is CustodyResult.Saved) returnActive = null }
+                    val saved = repository.returnAssets(scope, selected.map {
+                        CustodyRepository.ReturnSelection(it.asset.id, requireNotNull(it.assignmentId), it.asset.version)
+                    }, draft, System.currentTimeMillis(), ::current)
+                    if (current()) { result(saved); if (saved is CustodyResult.Saved || saved is CustodyResult.SavedBatch) returnActive = null }
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { if (current()) error = R.string.custody_storage_error }
                 finally { if (current()) busy = false }
             }
         }
     }
+
 }
 
 @Composable private fun CustodyCard(event: CustodyEvent, onReturn: () -> Unit) {
@@ -180,6 +194,11 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("custody_code_${event.id}"))
+            event.batchId?.let {
+                Text(stringResource(R.string.custody_batch_reference, it),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.testTag("custody_batch_${event.id}"))
+            }
             if (event.kind == CustodyEvent.RETURN && event.assignmentEventId != null) {
                 Text(stringResource(R.string.custody_handover_reference, event.assignmentEventId),
                     style = MaterialTheme.typography.labelSmall,
@@ -191,44 +210,70 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
     }
 }
 
+private data class CustodyChoice(val asset: AssetEntity, val assignmentId: String? = null, val revision: Int = 0)
+
 @Composable private fun CustodyFormDialog(
-    title: Int, assets: List<AssetEntity>, people: List<PersonRow>, fixed: Pair<AssetEntity, PersonRow>?,
-    busy: Boolean, onDismiss: () -> Unit, onSave: (AssetEntity, PersonRow, CustodyDraft) -> Unit
+    title: Int, choices: List<CustodyChoice>, people: List<PersonRow>, fixedPerson: PersonRow?, initial: CustodyChoice?,
+    busy: Boolean, error: Int?, onDismiss: () -> Unit, onSave: (List<CustodyChoice>, PersonRow, CustodyDraft) -> Unit
 ) {
-    var asset by remember { mutableStateOf(fixed?.first ?: assets.firstOrNull()) }
-    var person by remember { mutableStateOf(fixed?.second ?: people.firstOrNull()) }
+    var selected by remember { mutableStateOf(listOfNotNull(initial)) }
+    var person by remember { mutableStateOf(fixedPerson) }
     var draft by remember { mutableStateOf(CustodyDraft()) }
+    fun clearSignatures() { draft = draft.copy(custodianSignature = "", issuerSignature = "") }
+    fun toggle(item: CustodyChoice) {
+        if (busy) return
+        if (selected.any { it.asset.id == item.asset.id }) selected = selected.filterNot { it.asset.id == item.asset.id }
+        else if (selected.size < CustodyRepository.MAX_BATCH) selected = selected + item
+        clearSignatures()
+    }
+    val stale = selected.any { old -> choices.none { it == old } } ||
+        (person != null && people.none { it == person })
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(title)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (fixed == null) {
-                Text(stringResource(R.string.custody_choose_asset), fontWeight = FontWeight.SemiBold)
-                assets.forEach { item -> Row(Modifier.fillMaxWidth().clickable { asset = item }.testTag("custody_asset_${item.id}"),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(asset?.id == item.id, { asset = item }); Text("${item.assetTag} — ${item.manufacturer} ${item.model}")
-                } }
-                Text(stringResource(R.string.custody_choose_person), fontWeight = FontWeight.SemiBold)
-                people.forEach { item -> Row(Modifier.fillMaxWidth().clickable { person = item }.testTag("custody_person_${item.id}"),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(person?.id == item.id, { person = item }); Text(item.name)
-                } }
-            } else {
-                Text("${asset?.assetTag} • ${person?.name}", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.custody_choose_assets), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.custody_selected_count, selected.size, CustodyRepository.MAX_BATCH))
+            choices.forEach { item ->
+                val checked = selected.any { it.asset.id == item.asset.id }
+                val enabled = !busy && (checked || selected.size < CustodyRepository.MAX_BATCH)
+                Row(Modifier.fillMaxWidth().toggleable(value = checked, enabled = enabled, role = Role.Checkbox) { toggle(item) }
+                    .testTag("custody_asset_${item.asset.id}"), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked, null, enabled = enabled)
+                    Text("${item.asset.assetTag} — ${item.asset.manufacturer} ${item.asset.model}")
+                }
             }
-            OutlinedTextField(draft.condition, { if (it.length <= 160) draft = draft.copy(condition = it) },
-                label = { Text(stringResource(R.string.custody_condition)) }, modifier = Modifier.fillMaxWidth().testTag("custody_condition"))
-            OutlinedTextField(draft.notes, { if (it.length <= 1000) draft = draft.copy(notes = it) },
-                label = { Text(stringResource(R.string.custody_notes)) }, modifier = Modifier.fillMaxWidth().testTag("custody_notes"), minLines = 2)
+            // A disappeared selection must be explicitly removed rather than silently replaced.
+            selected.filter { old -> choices.none { it.asset.id == old.asset.id } }.forEach { item ->
+                TextButton(onClick = { toggle(item) }, enabled = !busy) {
+                    Text(stringResource(R.string.custody_remove_unavailable, item.asset.assetTag))
+                }
+            }
+            if (fixedPerson == null) {
+                Text(stringResource(R.string.custody_choose_person), fontWeight = FontWeight.SemiBold)
+                people.forEach { item -> Row(Modifier.fillMaxWidth().clickable(enabled = !busy) {
+                    person = item; clearSignatures()
+                }.testTag("custody_person_${item.id}"), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(person?.id == item.id, null, enabled = !busy); Text(item.name)
+                } }
+            } else Text(fixedPerson.name, fontWeight = FontWeight.SemiBold)
+            if (selected.size > 1) Text(stringResource(R.string.custody_shared_signature_notice),
+                style = MaterialTheme.typography.bodySmall)
+            if (stale) Text(stringResource(R.string.custody_stale), color = MaterialTheme.colorScheme.error)
+            error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            OutlinedTextField(draft.condition, { if (it.length <= 160) draft = draft.copy(condition = it, custodianSignature = "", issuerSignature = "") },
+                enabled = !busy, label = { Text(stringResource(R.string.custody_condition)) }, modifier = Modifier.fillMaxWidth().testTag("custody_condition"))
+            OutlinedTextField(draft.notes, { if (it.length <= 1000) draft = draft.copy(notes = it, custodianSignature = "", issuerSignature = "") },
+                enabled = !busy, label = { Text(stringResource(R.string.custody_notes)) }, modifier = Modifier.fillMaxWidth().testTag("custody_notes"), minLines = 2)
             Text(stringResource(R.string.custody_custodian_signature), fontWeight = FontWeight.SemiBold)
             SignaturePad(draft.custodianSignature, { draft = draft.copy(custodianSignature = it) }, "custody_signature_person", !busy)
-            OutlinedTextField(draft.issuerName, { if (it.length <= 120) draft = draft.copy(issuerName = it) },
-                label = { Text(stringResource(R.string.custody_issuer_name)) }, modifier = Modifier.fillMaxWidth().testTag("custody_issuer"))
+            OutlinedTextField(draft.issuerName, { if (it.length <= 120) draft = draft.copy(issuerName = it, issuerSignature = "") },
+                enabled = !busy, label = { Text(stringResource(R.string.custody_issuer_name)) }, modifier = Modifier.fillMaxWidth().testTag("custody_issuer"))
             Text(stringResource(R.string.custody_issuer_signature), fontWeight = FontWeight.SemiBold)
             SignaturePad(draft.issuerSignature, { draft = draft.copy(issuerSignature = it) }, "custody_signature_issuer", !busy)
         } },
-        confirmButton = { Button(onClick = { if (asset != null && person != null) onSave(asset!!, person!!, draft) },
-            enabled = !busy && asset != null && person != null && draft.valid(), modifier = Modifier.testTag("custody_save")) {
+        confirmButton = { Button(onClick = { person?.let { onSave(selected.toList(), it, draft) } },
+            enabled = !busy && !stale && selected.isNotEmpty() && person != null && draft.valid(), modifier = Modifier.testTag("custody_save")) {
             Text(stringResource(R.string.custody_confirm))
         } },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) } }

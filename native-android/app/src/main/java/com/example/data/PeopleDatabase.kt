@@ -92,7 +92,7 @@ class PeopleRepository(
 
     suspend fun save(
         scope: WorkspaceScope, expected: PersonRow?, input: PersonDraft, now: Long, isCurrent: () -> Boolean
-    ): PeopleResult = db.withTransaction {
+    ): PeopleResult = CustodyWriteLock.lock { db.withTransaction {
         if (!isCurrent() || (expected != null && expected.workspaceId != scope.id)) return@withTransaction PeopleResult.Unavailable
         val d = input.cleaned()
         if (!d.isValid()) return@withTransaction PeopleResult.Invalid
@@ -107,7 +107,7 @@ class PeopleRepository(
             employee, email, old?.createdAt ?: now, now, (old?.revision ?: 0) + 1, false)
         if (old == null) dao.insert(row) else check(dao.update(row) == 1)
         PeopleResult.Saved
-    }
+    } }
 
     suspend fun setArchived(
         scope: WorkspaceScope, expected: PersonRow, archived: Boolean, now: Long, isCurrent: () -> Boolean

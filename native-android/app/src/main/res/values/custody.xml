@@ -32,4 +32,9 @@
     <string name="custody_already_assigned">This asset is already assigned.</string>
     <string name="custody_stale">The custody record changed. Reload and try again.</string>
     <string name="custody_workspace_changed">The workspace changed. Custody action stopped.</string>
+    <string name="custody_choose_assets">Select equipment (one or more)</string>
+    <string name="custody_selected_count">Selected: %1$d of %2$d maximum</string>
+    <string name="custody_batch_reference">Batch reference: %1$s</string>
+    <string name="custody_shared_signature_notice">Both signatures and the condition/notes apply to every selected item. Use separate records for different conditions.</string>
+    <string name="custody_remove_unavailable">Remove unavailable item: %1$s</string>
 </resources>
