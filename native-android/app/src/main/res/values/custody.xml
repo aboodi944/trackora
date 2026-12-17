@@ -20,6 +20,8 @@
     <string name="custody_clear_signature">Clear signature</string>
     <string name="custody_confirm">Save signed record</string>
     <string name="custody_handover">Equipment handover</string>
+    <string name="custody_record_code">Record code: %1$s</string>
+    <string name="custody_handover_reference">Handover reference: %1$s</string>
     <string name="custody_save_pdf">Save PDF</string>
     <string name="custody_pdf_saved">Custody PDF saved.</string>
     <string name="custody_pdf_failed">Could not save the custody PDF.</string>
