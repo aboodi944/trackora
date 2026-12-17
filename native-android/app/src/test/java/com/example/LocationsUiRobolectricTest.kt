@@ -116,10 +116,9 @@ class LocationsUiRobolectricTest {
             }
             click("location_assets_${location.id}")
             ui.onNodeWithTag("location_asset_roster").assertExists()
-            ui.onNodeWithTag("location_asset_${asset.id}")
-                .assertExists()
-                .assertTextContains("0007")
-                .assertTextContains("0000123")
+            ui.onNodeWithTag("location_asset_${asset.id}").assertExists()
+            ui.onNodeWithTag("location_asset_tag_${asset.id}").assertTextEquals("0007")
+            ui.onNodeWithTag("location_asset_serial_${asset.id}").assertTextEquals("0000123")
             click("location_assets_close")
         } finally {
             store.clear()
@@ -153,6 +152,11 @@ class LocationsUiRobolectricTest {
             }
             click("nav_settings")
             click("open_locations")
+            val defaultLocation = runBlocking {
+                locations.locations(WorkspaceScope.DEFAULT).first().single()
+            }
+            ui.onNodeWithTag("locations_screen")
+                .performScrollToNode(hasTestTag("location_row_${defaultLocation.id}"))
             ui.onNodeWithText("Default-only site").assertExists()
             ui.onNodeWithTag("locations_search").performTextInput("missing")
             ui.onNodeWithText("Default-only site").assertDoesNotExist()
