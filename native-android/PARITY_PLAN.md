@@ -173,5 +173,15 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - This increment is source-verified but not published. Workspace maintenance removed the trusted
   Android build toolchain; the legitimate original signing archive was recovered privately, but no
   replacement or unverified builder will be used. Build 48 remains the active Internal release.
+
+
+## Increment 8: custody document verification references
+- Custody history and generated handover/return PDFs now show the same deterministic, non-secret
+  record code derived from every immutable event field. Printed documents can be matched to the
+  exact workspace-scoped local history row without implying cloud verification.
+- Return history and PDFs show the original handover event reference, making the assignment/return
+  chain explicit. Changing event content, workspace scope or assignment linkage changes the code.
+- Source compilation, unit/UI regression totals and physical PDF review must be recorded before
+  this increment is merged or released. Cloud custody sync remains unavailable and is not claimed.
   Closed Testing also remains blocked on genuine reviewer access and accurate completion of Sign
   in details, Target audience and Data safety declarations.
