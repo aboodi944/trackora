@@ -176,6 +176,16 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                 fontWeight = FontWeight.SemiBold)
             Text("${event.assetTag} • ${event.personName}")
             Text(event.condition, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.custody_record_code, CustodyDocument.recordCode(event)),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("custody_code_${event.id}"))
+            if (event.kind == CustodyEvent.RETURN && event.assignmentEventId != null) {
+                Text(stringResource(R.string.custody_handover_reference, event.assignmentEventId),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("custody_reference_${event.id}"))
+            }
             CustodyPdfButton(event)
         }
     }
