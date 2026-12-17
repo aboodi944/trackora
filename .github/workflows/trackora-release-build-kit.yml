@@ -1,7 +1,7 @@
 name: Trackora isolated offline release build kit
 on:
   push:
-    branches: [native-2.0]
+    branches: [native-2.0-toolchain-20261217]
     paths:
       - '.github/workflows/trackora-release-build-kit.yml'
   workflow_dispatch:
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   package:
-    if: github.ref == 'refs/heads/native-2.0'
+    if: github.ref == 'refs/heads/native-2.0-toolchain-20261217'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -111,15 +111,15 @@ jobs:
           mkdir -p release-kit-transfer
           cat > "$RUNNER_TEMP/transport-public.pem" <<'PUBKEY'
           -----BEGIN PUBLIC KEY-----
-          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAwtojb+D0S6dCkm5qIbS6
-          Iw38tI62lytd2EUBRhG30cHACkwSEcEPoGJPCTs3fTr7ykzXg0obVz/hDd+M0k/J
-          yzKXRtyuI9Hame+ogpkyHv81hlv4saicoK3nQsJhKwkQzb+QbZH6p9fRNLZ0KeXB
-          xsXJSv14tV3TCs15hjsIVwSF51j/Ayb97xVF4IwF7s1nzB8L7sKh1hTslRBAFmF0
-          duux3jML3FbqVFoPEQPOgg/1gprkcvLkDsOd178JAcP4h+Krm89Jmvl+GSqnovPx
-          yisWfKDjxH6K47IQy7zmZuBEUWzTA3kIeItzejYO9G8F1iGZdf9K9PZixBl2sMIi
-          NT2tP65d5RA9SkdGSYuWR1IRluONIMQS4+gAIPOT2D+MBo1ZA4GcqE8CxzZLx2Ew
-          o5Ern5M/aJ9mvTp4bnfx2Dz6BG2IkT6P0Bhsr0qSbpZoZ9iYDaE4Hkzpw5Qxbo/J
-          OVfDU3to66JxTnN3XoD9pxC8UnONsr/VHWSU7MZClYvHAgMBAAE=
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA8xYTq+lsUzaCWwCPQaUN
+          7Q0Qa04kmpE+mq3aCsDDSq7gGBp0SgPXuBIm2g8iqB4LU0fTO7dGBLOy+YKZdVIL
+          cgBEJxPxY4A4vymC1RJPY1X3J+17+Tju8EUuKfPVmMqRx2dtGIfEQsZfhzpWY8Mf
+          XMpAC6Dp19Vk7zGgVYGRwOWXsbKbSlCecTEjN1ZSnMZSNJR9+EVPL3HEWeXzKjQX
+          cksfs3n4f7O3zNUqtKnSdaA/tXOqRd/k/RaC1+RyOlt8mzVYB1dZXCPN+ozgMzPK
+          Zf5yXzJqyzvriYP3og2YoDiv0HKDPrW3UfbJ8av+pKx207iR7DMGcKpW8MoE1oO4
+          q4CLx+QCLJ3FRz2TVyMkSVmdrY4ZX6n5wwzQscnxO80JjiZ+qU4rIPV2MqG2fn7U
+          fQ/xlpYfJZhyBtPBDdeb7QYz1CFdligEkJMLbbB0zIrWXw4MMff5d8DExutoy/gh
+          eqTRD923uyDE89etkOyf3VLrWBpPdOrT3vE1xslJmu8xAgMBAAE=
           -----END PUBLIC KEY-----
           PUBKEY
           openssl rand -hex 32 > "$RUNNER_TEMP/transport-aes-key"
