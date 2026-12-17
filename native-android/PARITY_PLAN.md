@@ -181,7 +181,12 @@ src/i18n/translations.ts, src/services. All references are source code only.
   exact workspace-scoped local history row without implying cloud verification.
 - Return history and PDFs show the original handover event reference, making the assignment/return
   chain explicit. Changing event content, workspace scope or assignment linkage changes the code.
-- Source compilation, unit/UI regression totals and physical PDF review must be recorded before
-  this increment is merged or released. Cloud custody sync remains unavailable and is not claimed.
+- Canonical app commit `3a0c97f` passed GitHub run `49976806619`: 291/291 tests,
+  including all 12 scanner cases, with zero failures/errors/skips; release compilation, merged
+  manifest verification and lint passed. API 35 run `49975092577` passed all five isolated runtime
+  checks, including generation and reopening of the custody PDF. A pre-existing saved-view dialog
+  wait was stabilized without changing its assertions.
+- This increment is verified but not released. Physical-device custody layout/printing and cloud
+  custody sync remain unavailable and are not claimed.
   Closed Testing also remains blocked on genuine reviewer access and accurate completion of Sign
   in details, Target audience and Data safety declarations.
