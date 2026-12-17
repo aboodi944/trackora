@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,8 +41,12 @@ import com.example.data.ViewSaveResult
 import com.example.ui.AssetViewModel
 import com.example.ui.WorkspaceInventoryState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+// Production uses real IO; Compose tests can control coroutine scheduling while retaining the real store.
+internal val LocalSavedViewsIoDispatcher = staticCompositionLocalOf<CoroutineDispatcher> { Dispatchers.IO }
 
 @Composable
 internal fun SavedViewsDialog(
@@ -51,6 +56,7 @@ internal fun SavedViewsDialog(
 ) {
     val context = LocalContext.current
     val store = remember(context) { SavedAssetViewStore(context) }
+    val ioDispatcher = LocalSavedViewsIoDispatcher.current
     val scope = rememberCoroutineScope()
     var views by remember(state.scope, state.generation) { mutableStateOf<List<SavedAssetView>>(emptyList()) }
     var name by remember(state.scope, state.generation) { mutableStateOf("") }
@@ -62,7 +68,7 @@ internal fun SavedViewsDialog(
     }
 
     suspend fun reload() {
-        val result = withContext(Dispatchers.IO) { runCatching { store.load(state.scope) } }
+        val result = withContext(ioDispatcher) { runCatching { store.load(state.scope) } }
         if (!isCurrent()) return
         result.onSuccess { views = it }.onFailure { error = R.string.saved_views_storage_error }
     }
@@ -103,7 +109,7 @@ internal fun SavedViewsDialog(
                                 busy = true
                                 error = null
                                 scope.launch {
-                                    val removed = withContext(Dispatchers.IO) { store.remove(state.scope, saved.name) }
+                                    val removed = withContext(ioDispatcher) { store.remove(state.scope, saved.name) }
                                     if (!isCurrent()) return@launch
                                     if (removed) reload() else error = R.string.saved_views_storage_error
                                     busy = false
@@ -138,7 +144,7 @@ internal fun SavedViewsDialog(
                         busy = true
                         error = null
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) { store.save(state.scope, saved) }
+                            val result = withContext(ioDispatcher) { store.save(state.scope, saved) }
                             if (!isCurrent()) return@launch
                             when (result) {
                                 ViewSaveResult.SAVED -> {

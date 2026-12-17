@@ -11,8 +11,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.*
 import com.example.ui.AssetViewModel
 import com.example.ui.screens.LocalAssetScanner
+import com.example.ui.screens.LocalSavedViewsIoDispatcher
 import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -47,7 +49,8 @@ class ScanToFindRobolectricTest {
             val factory = AssetViewModel.provideFactory(repo, gateway)
             val model = ViewModelProvider(store, factory)[AssetViewModel::class.java]
             ui.setContent {
-                CompositionLocalProvider(LocalAssetScanner provides scanner) {
+                CompositionLocalProvider(LocalAssetScanner provides scanner,
+                    LocalSavedViewsIoDispatcher provides Dispatchers.Unconfined) {
                     MyApplicationTheme(darkTheme = false) {
                         TrackoraApp(model)
                     }
@@ -132,6 +135,7 @@ class ScanToFindRobolectricTest {
             model.setAvailabilityFilter(AssetAvailability.MAINTENANCE)
             ui.waitForIdle()
             click("saved_views_button")
+            ui.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
             ui.waitUntil(timeoutMillis = 10_000) {
                 ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
@@ -146,6 +150,7 @@ class ScanToFindRobolectricTest {
             model.setAvailabilityFilter(AssetAvailability.ASSIGNED)
             ui.waitForIdle()
             click("saved_views_button")
+            ui.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
             ui.waitUntil(timeoutMillis = 5_000) {
                 ui.onAllNodes(hasTestTag("saved_view_apply_$uniqueName") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }

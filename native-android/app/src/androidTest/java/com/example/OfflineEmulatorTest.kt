@@ -199,6 +199,41 @@ class OfflineEmulatorTest {
         assertEquals("000719", serial.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
     }
 
+    @Test fun savedViewLoadsAndRestoresOnRealAndroid() {
+        isolated()
+        waitForTag("home_overview_card")
+        node("nav_assets").performClick()
+        waitForTag("asset_item_EMU-701")
+        val search = node("search_asset_input")
+        search.performTextReplacement("EMU-701")
+        waitForTag("asset_item_EMU-701")
+        val name = "Emulator-" + java.util.UUID.randomUUID().toString().take(8)
+        fun openViews() {
+            node("saved_views_button").performScrollTo().performClick()
+            waitForTag("saved_views_dialog")
+            ui.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
+        }
+        openViews()
+        ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        node("saved_view_name").performScrollTo().performTextReplacement(name)
+        node("saved_view_save").performScrollTo().performClick()
+        ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_apply_$name") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        ui.onNodeWithText(ui.activity.getString(R.string.saved_views_close)).performClick()
+        search.performTextReplacement("not-present-fixture")
+        ui.waitUntil(20000) { ui.onAllNodesWithTag("asset_item_EMU-701").fetchSemanticsNodes().isEmpty() }
+        openViews()
+        ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_apply_$name") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        node("saved_view_apply_$name").performScrollTo().performClick()
+        waitForTag("asset_item_EMU-701")
+        assertEquals("EMU-701", search.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        // Remove only this synthetic view from the disposable 2.0 workspace.
+        openViews()
+        ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_remove_$name") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        node("saved_view_remove_$name").performScrollTo().performClick()
+        ui.waitUntil(20000) { ui.onAllNodesWithTag("saved_view_apply_$name").fetchSemanticsNodes().isEmpty() }
+        ui.onNodeWithText(ui.activity.getString(R.string.saved_views_close)).performClick()
+    }
+
     @Test fun signedCustodyDocumentProducesReadablePdf() {
         isolated()
         val signature = "0.1,0.2;0.3,0.4;0.8,0.7"
