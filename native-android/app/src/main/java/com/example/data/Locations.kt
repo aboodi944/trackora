@@ -264,11 +264,11 @@ class LocationTransferRepository(
                     ?: return@withTransaction TransferResult.AssetUnavailable
                 val raw = row.raw
                 val visible = row.visible()
+                if (db.assetDao().localCustody(scope.id, assetId) != null)
+                    return@withTransaction TransferResult.CustodyLocked
                 if (raw.isArchived || visible.isArchived ||
                     visible.availability != AssetAvailability.AVAILABLE.storageKey)
                     return@withTransaction TransferResult.AssetUnavailable
-                if (db.assetDao().localCustody(scope.id, assetId) != null)
-                    return@withTransaction TransferResult.CustodyLocked
                 if (raw.version != expectedAssetVersion || visible.version != expectedAssetVersion)
                     return@withTransaction TransferResult.Stale
                 if (raw.location.trim() == destination.name) return@withTransaction TransferResult.AlreadyThere
