@@ -88,9 +88,10 @@ class CustodyUiRobolectricTest {
             assertEquals(AssetAvailability.AVAILABLE.storageKey,
                 runBlocking { inventory.assetDao().deviceRow(owner.id, model.inventoryState.value.assets.single().id)!!.visible().availability })
             ui.onNodeWithTag("custody_pdf_${events.first().id}").performScrollTo().assertIsDisplayed()
-            ui.onNodeWithTag("custody_code_${events.first().id}").performScrollTo().assertTextContains("T2C-")
+            ui.onNodeWithTag("custody_code_${events.first().id}").performScrollTo()
+                .assertTextContains("T2C-", substring = true)
             ui.onNodeWithTag("custody_reference_${events.first().id}").performScrollTo()
-                .assertTextContains(events.last().id)
+                .assertTextContains(events.last().id, substring = true)
         } finally { store.clear(); directory.close(); inventory.close() }
     }
 }
