@@ -1,7 +1,7 @@
 name: Trackora offline emulator
 on:
   push:
-    branches: [native-2.0, native-2.0-parity]
+    branches: [native-2.0, native-2.0-parity, native-2.0-clipboard-runtime-20261217]
     paths:
       - '.github/workflows/trackora-offline-emulator.yml'
       - 'native-android/app/src/androidTest/**'
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   android:
-    if: github.ref == 'refs/heads/native-2.0' || github.ref == 'refs/heads/native-2.0-parity'
+    if: github.ref == 'refs/heads/native-2.0' || github.ref == 'refs/heads/native-2.0-parity' || github.ref == 'refs/heads/native-2.0-clipboard-runtime-20261217'
     runs-on: ubuntu-24.04
     timeout-minutes: 24
     steps:
