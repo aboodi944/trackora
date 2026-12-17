@@ -127,40 +127,65 @@ class ScanToFindRobolectricTest {
         val uniqueName = "Repairs-" + java.util.UUID.randomUUID().toString().take(8)
         withScannerTest({ null },
             AssetDraft(assetTag = "REPAIR-01", manufacturer = "HP", model = "Pro", availability = AssetAvailability.MAINTENANCE)) { _, model ->
-            model.setSearchQuery("REPAIR")
-            model.setCategoryFilter(AssetCategory.LAPTOP)
-            model.setAvailabilityFilter(AssetAvailability.MAINTENANCE)
-            ui.waitForIdle()
-            click("saved_views_button")
-            ui.waitUntil(timeoutMillis = 10_000) {
-                ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
-            }
-            ui.onNodeWithTag("saved_view_name").performTextInput(uniqueName)
-            ui.onNodeWithTag("saved_view_save").performScrollTo().performClick()
-            ui.waitUntil(timeoutMillis = 10_000) {
-                ui.onAllNodes(hasTestTag("saved_view_apply_$uniqueName") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
-            }
-            ui.onNodeWithText("Close").performClick()
-            model.setSearchQuery("stale")
-            model.setCategoryFilter(AssetCategory.SERVER)
-            model.setAvailabilityFilter(AssetAvailability.ASSIGNED)
-            ui.waitForIdle()
-            click("saved_views_button")
-            ui.waitUntil(timeoutMillis = 5_000) {
-                ui.onAllNodes(hasTestTag("saved_view_apply_$uniqueName") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
-            }
-            ui.onNodeWithTag("saved_view_apply_$uniqueName").performScrollTo().performClick()
-            ui.waitUntil(timeoutMillis = 5_000) {
-                model.inventoryState.value.computeFilteredAssets().map { it.assetTag } == listOf("REPAIR-01")
-            }
-            val current = model.inventoryState.value
-            assertEquals("REPAIR", current.searchQuery)
-            assertEquals(AssetCategory.LAPTOP, current.selectedCategory)
-            assertEquals(AssetAvailability.MAINTENANCE, current.selectedAvailability)
-            assertFalse(model.applySavedView(current.scope, current.generation - 1,
-                SavedAssetView("Stale", "bad", null, null, false)))
             val context = ApplicationProvider.getApplicationContext<Context>()
-            assertTrue(SavedAssetViewStore(context).remove(current.scope, uniqueName))
+            val savedStore = SavedAssetViewStore(context)
+            val workspace = model.inventoryState.value.scope
+            val expected = SavedAssetView(uniqueName, "REPAIR", AssetCategory.LAPTOP, AssetAvailability.MAINTENANCE, false)
+            fun waitForEnabled(tag: String, stage: String, timeout: Long) {
+                try {
+                    ui.waitUntil(timeoutMillis = timeout) {
+                        ui.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().size == 1
+                    }
+                } catch (failure: ComposeTimeoutException) {
+                    val persisted = runCatching { savedStore.load(workspace).any { it.name == uniqueName } }.getOrNull()
+                    val dialog = ui.onAllNodes(hasTestTag("saved_views_dialog")).fetchSemanticsNodes().isNotEmpty()
+                    val error = ui.onAllNodes(hasTestTag("saved_view_error")).fetchSemanticsNodes().isNotEmpty()
+                    throw AssertionError("$stage: dialog=$dialog persisted=$persisted error=$error", failure)
+                }
+            }
+            try {
+                model.setSearchQuery("REPAIR")
+                model.setCategoryFilter(AssetCategory.LAPTOP)
+                model.setAvailabilityFilter(AssetAvailability.MAINTENANCE)
+                ui.waitForIdle()
+                click("saved_views_button")
+                waitForEnabled("saved_view_name", "Open saved views", 10_000)
+                ui.onNodeWithTag("saved_view_name").assertIsEnabled().performTextInput(uniqueName)
+                ui.onNodeWithTag("saved_view_name").assertTextContains(uniqueName)
+                waitForEnabled("saved_view_save", "Save button enabled after entering name", 5_000)
+                // Execute the actual button's accessibility click action, as for the other
+                // simulated Compose interactions, rather than a dialog coordinate tap that
+                // can be intercepted during Robolectric text-field focus/layout changes.
+                ui.onNodeWithTag("saved_view_save").assertIsEnabled().performScrollTo()
+                    .performSemanticsAction(SemanticsActions.OnClick)
+                waitForEnabled("saved_view_apply_$uniqueName", "Saved view appears after save", 10_000)
+                assertEquals(expected, savedStore.load(workspace).single { it.name == uniqueName })
+                ui.onNodeWithText("Close").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+                ui.waitForIdle()
+                model.setSearchQuery("stale")
+                model.setCategoryFilter(AssetCategory.SERVER)
+                model.setAvailabilityFilter(AssetAvailability.ASSIGNED)
+                ui.waitForIdle()
+                click("saved_views_button")
+                waitForEnabled("saved_view_apply_$uniqueName", "Reopened dialog restores saved view", 5_000)
+                ui.onNodeWithTag("saved_view_apply_$uniqueName").assertIsEnabled().performScrollTo()
+                    .performSemanticsAction(SemanticsActions.OnClick)
+                ui.waitUntil(timeoutMillis = 5_000) {
+                    model.inventoryState.value.computeFilteredAssets().map { it.assetTag } == listOf("REPAIR-01")
+                }
+                val current = model.inventoryState.value
+                assertEquals("REPAIR", current.searchQuery)
+                assertEquals(AssetCategory.LAPTOP, current.selectedCategory)
+                assertEquals(AssetAvailability.MAINTENANCE, current.selectedAvailability)
+                assertFalse(model.applySavedView(current.scope, current.generation - 1,
+                    SavedAssetView("Stale", "bad", null, null, false)))
+                assertTrue(savedStore.remove(current.scope, uniqueName))
+            } finally {
+                // Clean up only this synthetic fixture even when an assertion fails.
+                if (runCatching { savedStore.load(workspace).any { it.name == uniqueName } }.getOrDefault(false)) {
+                    savedStore.remove(workspace, uniqueName)
+                }
+            }
         }
     }
 
