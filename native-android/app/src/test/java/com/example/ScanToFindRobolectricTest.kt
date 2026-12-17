@@ -131,7 +131,7 @@ class ScanToFindRobolectricTest {
             model.setCategoryFilter(AssetCategory.LAPTOP)
             model.setAvailabilityFilter(AssetAvailability.MAINTENANCE)
             ui.waitForIdle()
-            ui.onNodeWithTag("saved_views_button").performScrollTo().performClick()
+            click("saved_views_button")
             ui.waitUntil(timeoutMillis = 5_000) {
                 ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
@@ -145,7 +145,7 @@ class ScanToFindRobolectricTest {
             model.setCategoryFilter(AssetCategory.SERVER)
             model.setAvailabilityFilter(AssetAvailability.ASSIGNED)
             ui.waitForIdle()
-            ui.onNodeWithTag("saved_views_button").performScrollTo().performClick()
+            click("saved_views_button")
             ui.waitUntil(timeoutMillis = 5_000) {
                 ui.onAllNodes(hasTestTag("saved_view_apply_$uniqueName") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
