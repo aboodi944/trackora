@@ -81,7 +81,11 @@ class OrganizationAccessRepositoryTest {
             snapshot(revision = 2, members = listOf(viewer)),
             snapshot(revision = 2, members = listOf(owner, owner)),
             snapshot(revision = 2, members = listOf(owner.copy(revision = 0))),
-            snapshot(revision = 2, issuedAt = 20_000, validUntil = 21_000),
+            snapshot(
+                revision = 2,
+                issuedAt = 2_000 + OrganizationAccessRepository.CLOCK_SKEW_MS + 1,
+                validUntil = 2_000 + OrganizationAccessRepository.CLOCK_SKEW_MS + 2_000
+            ),
             snapshot(revision = 2, issuedAt = 1_000, validUntil = 1_000 + OrganizationAccessRepository.MAX_VALIDITY_MS + 1)
         )
         for (candidate in invalid) {
