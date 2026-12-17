@@ -138,7 +138,7 @@ class LocationTransferRepositoryTest {
         ))
         db.custodyDao().insertActive(ActiveCustody(scope.id, original.id, "assignment", "person", 20))
         val pending = db.assetDao().pendingByVersion(scope.id)
-        assertEquals(TransferResult.AssetUnavailable, repository.transfer(
+        assertEquals(TransferResult.CustodyLocked, repository.transfer(
             scope, original.id, original.version, destination.id, destination.revision,
             "Operator", "", isCurrent = { true }))
         assertEquals(original, db.assetDao().getAssetById(scope.id, original.id))
