@@ -167,6 +167,11 @@ src/i18n/translations.ts, src/services. All references are source code only.
   mismatch and missing retention dispositions. No customer or legacy data is accessed by tests.
 - Added a source-based Firebase/Auth/Firestore/Google-code-scanner data-safety review. Play answers
   remain pending real signed-candidate, live rules, sign-in and reviewer-account verification.
-- Android UI/intent tests and the full native release gate must pass before this increment can be
-  versioned or published. Closed Testing remains blocked on genuine reviewer access and accurate
-  completion of Sign in details, Target audience and Data safety declarations.
+- Canonical commit 9bc2391 passed GitHub run 49958818618: 290/290 tests with zero
+  failures/errors/skips, all 12 scanner cases, plus release compilation, merged-manifest
+  verification and lint. Six independent deletion-guard cases also pass.
+- This increment is source-verified but not published. Workspace maintenance removed the trusted
+  Android build toolchain; the legitimate original signing archive was recovered privately, but no
+  replacement or unverified builder will be used. Build 48 remains the active Internal release.
+  Closed Testing also remains blocked on genuine reviewer access and accurate completion of Sign
+  in details, Target audience and Data safety declarations.
