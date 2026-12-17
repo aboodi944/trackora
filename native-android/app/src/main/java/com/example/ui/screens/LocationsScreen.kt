@@ -300,16 +300,7 @@ fun LocationsScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(event.assetTag, fontWeight = FontWeight.SemiBold)
-                            if (event.serialNumber.isNotBlank()) Text(event.serialNumber)
-                            Text(stringResource(
-                                R.string.locations_transfer_path,
-                                event.fromLocationName.ifBlank { stringResource(R.string.locations_unassigned) },
-                                event.toLocationName
-                            ))
-                            Text(stringResource(R.string.locations_transfer_by, event.performedBy),
-                                style = MaterialTheme.typography.bodySmall)
-                            if (event.notes.isNotBlank()) Text(event.notes, style = MaterialTheme.typography.bodySmall)
+                            TransferRecordContent(event)
                         }
                     }
                 }

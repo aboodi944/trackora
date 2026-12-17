@@ -250,6 +250,14 @@
     <string name="locations_confirm_transfer">Confirm asset transfer</string>
     <string name="locations_confirm_transfer_message">Move %1$s to %2$s, recorded by %3$s? The asset and pending sync record are updated atomically.</string>
     <string name="locations_transfer">Transfer</string>
+    <string name="locations_asset_history_title">Asset transfer history</string>
+    <string name="locations_asset_history_local">Only records logged on this device are shown. The local reference does not verify a cloud record.</string>
+    <string name="locations_history_loading">Loading local transfer history…</string>
+    <string name="locations_asset_history_empty">No transfers have been recorded on this device for this asset.</string>
+    <string name="locations_transfer_recorded_at">Recorded: %1$s</string>
+    <string name="locations_transfer_reference">Local reference: %1$s</string>
+    <string name="locations_transfer_versions">Asset versions: %1$d → %2$d</string>
+    <string name="locations_history_close">Close</string>
     <string name="locations_history">Immutable transfer history</string>
     <string name="locations_history_empty">No transfers recorded in this workspace.</string>
     <string name="locations_transfer_path">%1$s → %2$s</string>

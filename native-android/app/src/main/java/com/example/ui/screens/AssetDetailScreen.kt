@@ -148,6 +148,7 @@ fun AssetDetailScreen(
                     .padding(padding)
                     .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
+                    .testTag("asset_detail_scroll")
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -282,6 +283,7 @@ fun AssetDetailScreen(
                     }
 
                     LabelButton(currentAsset)
+                    AssetTransferHistoryButton(viewModel, currentAsset)
                     OutlinedButton(
                         onClick = { showArchiveDialog = true },
                         shape = RoundedCornerShape(10.dp),

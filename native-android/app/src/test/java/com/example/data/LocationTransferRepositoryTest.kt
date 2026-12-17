@@ -162,6 +162,22 @@ class LocationTransferRepositoryTest {
         assertEquals(pending, db.assetDao().pendingByVersion(scope.id))
     }
 
+    @Test fun historyUsesBothAssetAndWorkspaceEvenWhenIdsAreReused() = runBlocking {
+        val first = location(scope, "Site A")
+        val second = location(other, "Site B")
+        val fixture = asset()
+        val foreign = fixture.copy(workspaceId = other.id, location = "Foreign store")
+        db.assetDao().insertAsset(foreign)
+        val local = repository.transfer(scope, fixture.id, fixture.version, first.id,
+            first.revision, "Local operator", "") { true } as TransferResult.Saved
+        val remote = repository.transfer(other, foreign.id, foreign.version, second.id,
+            second.revision, "Foreign operator", "") { true } as TransferResult.Saved
+        assertEquals(listOf(local.event), repository.transferHistory(scope, fixture.id) { true })
+        assertEquals(listOf(remote.event), repository.transferHistory(other, fixture.id) { true })
+        assertTrue(repository.transferHistory(scope, "unrelated-asset") { true }!!.isEmpty())
+        assertNotEquals(local.event.recordCode(), remote.event.recordCode())
+    }
+
     @Test fun invalidInputAndReadGuardFailClosed() = runBlocking {
         val destination = location()
         val original = asset()

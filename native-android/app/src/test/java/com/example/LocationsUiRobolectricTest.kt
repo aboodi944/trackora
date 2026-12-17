@@ -120,6 +120,27 @@ class LocationsUiRobolectricTest {
             ui.onNodeWithTag("location_asset_tag_${asset.id}").assertTextEquals("0007")
             ui.onNodeWithTag("location_asset_serial_${asset.id}").assertTextEquals("0000123")
             click("location_assets_close")
+
+            // Read the same immutable local event from the asset's details.
+            ui.onNodeWithContentDescription("Back").performClick()
+            click("nav_assets")
+            click("asset_item_0007")
+            ui.waitUntil(10_000) {
+                ui.onAllNodes(hasTestTag("asset_transfer_history_button")).fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithTag("asset_transfer_history_button").performScrollTo()
+            click("asset_transfer_history_button")
+            ui.waitUntil(10_000) {
+                ui.onAllNodes(hasTestTag("asset_transfer_event_${event.id}"))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithTag("asset_transfer_event_${event.id}").assertExists()
+            ui.onNodeWithTag("transfer_reference_${event.id}")
+                .assertTextEquals("Local reference: ${event.recordCode()}")
+            ui.onNodeWithText("Unassigned → North Clinic").assertExists()
+            ui.onNodeWithText("Recorded by Fixture Operator").assertExists()
+            click("asset_transfer_history_close")
+            ui.onNodeWithTag("asset_transfer_history_dialog").assertDoesNotExist()
         } finally {
             store.clear()
             db.close()

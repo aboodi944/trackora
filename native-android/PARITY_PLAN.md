@@ -219,3 +219,18 @@ src/i18n/translations.ts, src/services. All references are source code only.
 ### Play update reminder — source candidate (verification pending)
 - User reported absent Play Store notifications. Check actual eligible newer version through Google's Play In-App Updates 2.1.0 API when the production Activity is resumed. Prompt is optional and EN/AR, with local 24h same-version snooze and immediate eligibility for a new build. No forced installs, background service, APK downloading, notification permission or account data collection by Trackora. Debug/preview packages skip the Play lookup. Manual More → Check for updates opens the fixed official Play listing, shows installed build and handles launch failures. Google Play eligibility and signed-device testing are required; no claim of system-tray push delivery or successful Play device update yet.
 - SDK data safety review before signing/rollout: Google documents Play In-App Updates handling device metadata, application version and installed modules/asset packs to determine availability/size, encrypted and fixed-retention with no third-party transfer. Reconcile public privacy policy and Data safety disclosure before distributing the increment; see https://developer.android.com/guide/playcore/in-app-updates and https://developer.android.com/guide/playcore/in-app-updates/test .
+
+### Asset-specific local transfer history — candidate
+
+- Adds a read-only asset detail history action for existing immutable 2.0 location
+  transfers. Queries by both asset ID and captured workspace/generation, with
+  stale-session and unexpected-row rejection. Empty/error states are explicit;
+  no legacy access, cloud-history claim, writes or schema change.
+- The Locations and Asset Details history cards show the same deterministic
+  local T2T reference (length-delimited SHA-256 of all immutable row fields),
+  recorded time and asset version transition. The reference is not a signature
+  or a claim of remote verification.
+- Added exact-scope/reused-ID repository coverage, reference field/boundary
+  tests, and an actual Compose navigation/reopen regression. Full gate pending
+  before integration. Build 50 is active on existing Internal Testing; this
+  candidate is not part of build 50.

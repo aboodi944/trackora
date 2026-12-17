@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
 
@@ -61,6 +63,24 @@ data class AssetTransferEvent(
     val targetAssetVersion: Long,
     val createdAt: Long
 )
+
+/**
+ * A reproducible, non-secret reference to an exact immutable local transfer row.
+ * This is not a signature or a verification of a cloud record.
+ */
+fun AssetTransferEvent.recordCode(): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    listOf(
+        "trackora-transfer-v1", workspaceId, id, assetId, assetTag, serialNumber,
+        fromLocationName, toLocationId, toLocationName, toLocationCode, performedBy,
+        notes, baseAssetVersion.toString(), targetAssetVersion.toString(), createdAt.toString()
+    ).forEach { field ->
+        val bytes = field.toByteArray(Charsets.UTF_8)
+        digest.update(ByteBuffer.allocate(4).putInt(bytes.size).array())
+        digest.update(bytes)
+    }
+    return "T2T-" + digest.digest().take(12).joinToString("") { "%02X".format(it) }
+}
 
 data class LocationDraft(val name: String, val code: String = "", val notes: String = "") {
     fun cleaned() = copy(name = name.trim(), code = code.trim(), notes = notes.trim())

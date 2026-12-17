@@ -250,6 +250,14 @@
     <string name="locations_confirm_transfer">تأكيد نقل الأصل</string>
     <string name="locations_confirm_transfer_message">نقل %1$s إلى %2$s وتسجيله بواسطة %3$s؟ سيتم تحديث الأصل وسجل المزامنة المعلق ضمن معاملة واحدة.</string>
     <string name="locations_transfer">نقل</string>
+    <string name="locations_asset_history_title">سجل نقل الأصل</string>
+    <string name="locations_asset_history_local">يتم عرض السجلات المسجلة على هذا الجهاز فقط. المرجع المحلي لا يثبت صحة سجل سحابي.</string>
+    <string name="locations_history_loading">جارٍ تحميل سجل النقل المحلي…</string>
+    <string name="locations_asset_history_empty">لم تُسجل عمليات نقل لهذا الأصل على هذا الجهاز.</string>
+    <string name="locations_transfer_recorded_at">تاريخ التسجيل: %1$s</string>
+    <string name="locations_transfer_reference">المرجع المحلي: %1$s</string>
+    <string name="locations_transfer_versions">إصدارات الأصل: %1$d ← %2$d</string>
+    <string name="locations_history_close">إغلاق</string>
     <string name="locations_history">سجل النقل الثابت</string>
     <string name="locations_history_empty">لم تُسجل عمليات نقل في مساحة العمل هذه.</string>
     <string name="locations_transfer_path">%1$s ← %2$s</string>
