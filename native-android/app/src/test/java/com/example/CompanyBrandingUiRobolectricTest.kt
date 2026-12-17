@@ -36,7 +36,7 @@ class CompanyBrandingUiRobolectricTest {
         try {
             ui.setContent {
                 CompositionLocalProvider(LocalCompanyBrandingRepository provides repository) {
-                    MaterialTheme { CompanyBrandingCard(scope) { true } }
+                    MaterialTheme { CompanyBrandingCard(scope, { true }, allowLogoPicker = false) }
                 }
             }
             ui.onNodeWithTag("company_branding_card").assertIsDisplayed()

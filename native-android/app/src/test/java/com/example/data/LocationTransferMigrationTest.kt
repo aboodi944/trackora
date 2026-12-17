@@ -19,7 +19,7 @@ class LocationTransferMigrationTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "locations-${System.nanoTime()}.db"
         fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_5_6)
+            .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         try {
@@ -47,6 +47,9 @@ class LocationTransferMigrationTest {
             SQLiteDatabase.openDatabase(
                 context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE
             ).use { sqlite ->
+                sqlite.execSQL("DROP TABLE company_branding")
+                sqlite.execSQL("ALTER TABLE custody_events DROP COLUMN brandingLogoPngBase64")
+                sqlite.execSQL("ALTER TABLE custody_events DROP COLUMN brandingName")
                 sqlite.execSQL("DROP TABLE asset_transfer_events")
                 sqlite.execSQL("DROP TABLE locations")
                 sqlite.version = 5

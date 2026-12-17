@@ -53,7 +53,11 @@ import kotlinx.coroutines.withContext
 internal val LocalCompanyBrandingRepository = staticCompositionLocalOf<CompanyBrandingRepository?> { null }
 
 @Composable
-internal fun CompanyBrandingCard(scope: WorkspaceScope, isCurrent: () -> Boolean) {
+internal fun CompanyBrandingCard(
+    scope: WorkspaceScope,
+    isCurrent: () -> Boolean,
+    allowLogoPicker: Boolean = true
+) {
     val context = LocalContext.current
     val injected = LocalCompanyBrandingRepository.current
     val repository = remember(context, injected) {
@@ -87,7 +91,7 @@ internal fun CompanyBrandingCard(scope: WorkspaceScope, isCurrent: () -> Boolean
         }
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val picker = if (allowLogoPicker) rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && !busy) coroutine.launch {
             busy = true; error = null
             try {
@@ -99,7 +103,7 @@ internal fun CompanyBrandingCard(scope: WorkspaceScope, isCurrent: () -> Boolean
             catch (_: Exception) { error = R.string.branding_logo_invalid }
             finally { busy = false }
         }
-    }
+    } else null
 
     Card(
         modifier = Modifier.fillMaxWidth().testTag("company_branding_card"),
@@ -129,7 +133,7 @@ internal fun CompanyBrandingCard(scope: WorkspaceScope, isCurrent: () -> Boolean
                         Modifier.size(72.dp).testTag("branding_logo_preview"))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !busy,
+                    OutlinedButton(onClick = { picker?.launch("image/*") }, enabled = !busy && picker != null,
                         modifier = Modifier.testTag("branding_choose_logo")) {
                         Text(stringResource(if (logo == null) R.string.branding_choose_logo else R.string.branding_replace_logo))
                     }
