@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_available_title">Trackora update available</string>
+    <string name="update_available_message">Build %1$d is available for your device on Google Play. Save any unfinished work before updating.</string>
+    <string name="update_open_play">Open Google Play</string>
+    <string name="update_later">Later</string>
+    <string name="update_open_failed">Could not open Google Play. Please try again or open the Play Store manually.</string>
+    <string name="update_section">App updates</string>
+    <string name="update_installed_version">Installed version: %1$s (build %2$d)</string>
+    <string name="update_check_action">Check for updates on Google Play</string>
+</resources>
