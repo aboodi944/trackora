@@ -20,6 +20,8 @@
     <string name="custody_clear_signature">مسح التوقيع</string>
     <string name="custody_confirm">حفظ السجل الموقّع</string>
     <string name="custody_handover">تسليم معدات</string>
+    <string name="custody_record_code">رمز السجل: %1$s</string>
+    <string name="custody_handover_reference">مرجع التسليم: %1$s</string>
     <string name="custody_save_pdf">حفظ PDF</string>
     <string name="custody_pdf_saved">تم حفظ ملف PDF للحيازة.</string>
     <string name="custody_pdf_failed">تعذر حفظ ملف PDF للحيازة.</string>
