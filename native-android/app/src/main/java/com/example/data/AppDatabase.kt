@@ -131,7 +131,7 @@ abstract class AppDatabase : RoomDatabase() {
                     createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL,
                     PRIMARY KEY(workspaceId, id))""")
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_locations_workspaceId_normalizedName ON locations(workspaceId, normalizedName)")
-                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_locations_workspaceId_normalizedCode ON locations(workspaceId, normalizedCode)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_locations_workspaceId_normalizedCode ON locations(workspaceId, normalizedCode)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_locations_workspaceId_archived_name ON locations(workspaceId, archived, name)")
                 db.execSQL("""CREATE TABLE IF NOT EXISTS asset_transfer_events (
                     workspaceId TEXT NOT NULL, id TEXT NOT NULL, assetId TEXT NOT NULL,
