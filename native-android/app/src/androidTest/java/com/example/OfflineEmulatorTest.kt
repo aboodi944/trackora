@@ -197,5 +197,32 @@ class OfflineEmulatorTest {
             val pdf = PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY))
             try { assertEquals(1, pdf.pageCount) } finally { pdf.close() }
         } finally { file.delete() }
+
+        val first = event.copy(batchId = "test-batch")
+        val second = first.copy(id = "event-2", assetId = "asset-2", assetTag = "LT-0008", serialNumber = "00008")
+        val batch = com.example.ui.screens.BatchCustodyDocument.prepare(first.workspaceId, "test-batch", listOf(second, first))
+        val batchFile = java.io.File.createTempFile("custody-batch", ".pdf", ui.activity.cacheDir)
+        try {
+            batchFile.outputStream().use { com.example.ui.screens.BatchCustodyDocument.write(batch, it) }
+            val pdf = PdfRenderer(ParcelFileDescriptor.open(batchFile, ParcelFileDescriptor.MODE_READ_ONLY))
+            try {
+                assertEquals(2, pdf.pageCount)
+                for (i in 0 until pdf.pageCount) {
+                    pdf.openPage(i).use { page ->
+                        val bitmap = Bitmap.createBitmap(595, 842, Bitmap.Config.ARGB_8888)
+                        try {
+                            bitmap.eraseColor(android.graphics.Color.WHITE)
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            var visibleInk = 0
+                            for (y in 30 until bitmap.height - 20 step 3) for (x in 35 until bitmap.width - 35 step 3) {
+                                val pixel = bitmap.getPixel(x, y)
+                                if (android.graphics.Color.red(pixel) < 150 && android.graphics.Color.green(pixel) < 150) visibleInk++
+                            }
+                            assertTrue("Blank batch PDF page", visibleInk > 50)
+                        } finally { bitmap.recycle() }
+                    }
+                }
+            } finally { pdf.close() }
+        } finally { batchFile.delete() }
     }
 }

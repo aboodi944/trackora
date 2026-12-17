@@ -88,6 +88,8 @@ interface CustodyDao {
     fun observeActive(workspace: String): Flow<List<ActiveCustody>>
     @Query("SELECT * FROM custody_events WHERE workspaceId = :workspace ORDER BY createdAt DESC, id DESC")
     fun observeEvents(workspace: String): Flow<List<CustodyEvent>>
+    @Query("SELECT * FROM custody_events WHERE workspaceId = :workspace AND batchId = :batch ORDER BY assetId, id")
+    suspend fun batch(workspace: String, batch: String): List<CustodyEvent>
     @Query("SELECT COUNT(*) FROM custody_events WHERE workspaceId = :workspace AND assetId = :asset")
     suspend fun eventCount(workspace: String, asset: String): Int
     @Query("SELECT * FROM custody_events WHERE workspaceId = :workspace AND id = :id LIMIT 1")
@@ -120,6 +122,13 @@ class CustodyRepository(
 ) {
     fun active(scope: WorkspaceScope): Flow<List<ActiveCustody>> = db.custodyDao().observeActive(scope.id)
     fun history(scope: WorkspaceScope): Flow<List<CustodyEvent>> = db.custodyDao().observeEvents(scope.id)
+    suspend fun loadBatch(scope: WorkspaceScope, batchId: String, isCurrent: () -> Boolean): List<CustodyEvent>? {
+        if (batchId.isBlank() || !isCurrent()) return null
+        return db.withTransaction {
+            if (!isCurrent()) return@withTransaction null
+            db.custodyDao().batch(scope.id, batchId).takeIf { isCurrent() }
+        }
+    }
     suspend fun activeForPerson(scope: WorkspaceScope, personId: String) =
         db.custodyDao().activeForPerson(scope.id, personId)
 

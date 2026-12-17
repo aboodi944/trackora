@@ -117,6 +117,9 @@ class CustodyRepositoryTest {
         val batch = assigned.events.first().batchId
         assertNotNull(batch)
         assertTrue(assigned.events.all { it.batchId == batch && it.custodianSignature == signature })
+        assertEquals(assigned.events.toSet(), custody.loadBatch(scope, requireNotNull(batch)) { true }!!.toSet())
+        assertTrue(custody.loadBatch(other, batch) { true }!!.isEmpty())
+        assertNull(custody.loadBatch(scope, batch) { false })
         assertEquals(2, custody.active(scope).first().size)
         val repo = AssetRepository(inventory.assetDao())
         assertTrue(repo.observeAssets(scope.id).first().all { it.availability == AssetAvailability.ASSIGNED.storageKey })

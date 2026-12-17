@@ -23,6 +23,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.CustodyEvent
+import com.example.data.CustodyRepository
+import com.example.data.WorkspaceScope
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.*
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
@@ -185,4 +188,65 @@ internal fun CustodyPdfButton(event: CustodyEvent) {
     }
     TextButton(onClick = { launcher.launch("Trackora-${event.kind.lowercase()}-${event.assetTag}.pdf") },
         modifier = Modifier.testTag("custody_pdf_${event.id}")) { Text(stringResource(R.string.custody_save_pdf)) }
+}
+
+
+@Composable
+internal fun CustodyBatchPdfButton(repository: CustodyRepository, workspace: WorkspaceScope,
+    batchId: String, count: Int, isCurrent: () -> Boolean) {
+    val context = LocalContext.current
+    val coroutine = rememberCoroutineScope()
+    var pending by remember { mutableStateOf<BatchCustodyDocument.Batch?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val locale = context.resources.configuration.locales[0]
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val selected = pending
+        pending = null
+        if (uri == null) {
+            busy = false
+        } else if (selected == null || !isCurrent()) {
+            busy = false
+            Toast.makeText(context, context.getString(R.string.custody_batch_unavailable), Toast.LENGTH_LONG).show()
+        } else coroutine.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    ByteArrayOutputStream().use { output -> BatchCustodyDocument.write(selected, output, locale); output.toByteArray() }
+                }
+                if (!isCurrent()) {
+                    Toast.makeText(context, context.getString(R.string.custody_batch_unavailable), Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                withContext(Dispatchers.IO) {
+                    check(isCurrent())
+                    requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+                }
+                Toast.makeText(context, context.getString(R.string.custody_pdf_saved), Toast.LENGTH_LONG).show()
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { Toast.makeText(context, context.getString(R.string.custody_pdf_failed), Toast.LENGTH_LONG).show() }
+            finally { busy = false }
+        }
+    }
+    TextButton(onClick = {
+        if (busy || !isCurrent()) return@TextButton
+        busy = true
+        coroutine.launch {
+            try {
+                val rows = repository.loadBatch(workspace, batchId, isCurrent)
+                if (!isCurrent() || rows == null || rows.size != count) {
+                    Toast.makeText(context, context.getString(R.string.custody_batch_unavailable), Toast.LENGTH_LONG).show()
+                    busy = false
+                    return@launch
+                }
+                val prepared = BatchCustodyDocument.prepare(workspace.id, batchId, rows)
+                pending = prepared
+                launcher.launch("Trackora-batch-${prepared.code}.pdf")
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                pending = null; busy = false
+                Toast.makeText(context, context.getString(R.string.custody_pdf_failed), Toast.LENGTH_LONG).show()
+            }
+        }
+    }, enabled = !busy, modifier = Modifier.testTag("custody_batch_pdf_$batchId")) {
+        Text(stringResource(R.string.custody_save_batch_pdf, count))
+    }
 }

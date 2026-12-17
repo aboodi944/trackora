@@ -37,4 +37,6 @@
     <string name="custody_batch_reference">Batch reference: %1$s</string>
     <string name="custody_shared_signature_notice">Both signatures and the condition/notes apply to every selected item. Use separate records for different conditions.</string>
     <string name="custody_remove_unavailable">Remove unavailable item: %1$s</string>
+    <string name="custody_save_batch_pdf">Save batch PDF (%1$d items)</string>
+    <string name="custody_batch_unavailable">Batch unavailable or workspace changed. No document was written.</string>
 </resources>

@@ -175,6 +175,9 @@ class CustodyUiRobolectricTest {
                 .assertTextContains(returns.first().batchId!!, substring = true)
             ui.onNodeWithTag("custody_reference_${returns.first().id}").performScrollTo()
                 .assertTextContains(returns.first().assignmentEventId!!, substring = true)
+            val batchPdfTag = "custody_batch_pdf_${returns.first().batchId}"
+            ui.onNodeWithTag("custody_screen").performScrollToNode(hasTestTag(batchPdfTag))
+            ui.onNodeWithTag(batchPdfTag).assertIsDisplayed().assertTextContains("Save batch PDF (2 items)")
         } finally { store.clear(); directory.close(); inventory.close() }
     }
 }

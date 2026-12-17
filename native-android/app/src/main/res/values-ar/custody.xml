@@ -37,4 +37,6 @@
     <string name="custody_batch_reference">مرجع المجموعة: %1$s</string>
     <string name="custody_shared_signature_notice">ينطبق التوقيعان والحالة والملاحظات على جميع العناصر المحددة. استخدم سجلات منفصلة للحالات المختلفة.</string>
     <string name="custody_remove_unavailable">إزالة العنصر غير المتاح: %1$s</string>
+    <string name="custody_save_batch_pdf">حفظ PDF للمجموعة (%1$d عناصر)</string>
+    <string name="custody_batch_unavailable">المجموعة غير متاحة أو تغيّرت مساحة العمل. لم تتم كتابة المستند.</string>
 </resources>

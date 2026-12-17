@@ -53,6 +53,7 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
     val active = activeRows.filter { it.workspaceId == scope.id }
     val history = historyRows.filter { it.workspaceId == scope.id }
     val custodyRevisions = history.groupingBy { it.assetId }.eachCount()
+    val batches = history.filter { it.batchId != null }.groupBy { it.batchId!! }
     val coroutine = rememberCoroutineScope()
     var people by remember(scope, generation) { mutableStateOf<List<PersonRow>?>(null) }
     var busy by remember(scope, generation) { mutableStateOf(true) }
@@ -121,7 +122,16 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
             item { Text(stringResource(R.string.custody_history), style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold) }
             if (history.isEmpty()) item { Text(stringResource(R.string.custody_history_empty)) }
-            items(history, key = { it.id }) { event -> CustodyHistoryCard(event) }
+            items(history, key = { it.id }) { event ->
+                CustodyHistoryCard(event) {
+                    val batch = event.batchId?.let(batches::get)
+                    if (batch != null && batch.size >= 2 && batch.first().id == event.id) {
+                        key(scope.id, generation, event.batchId) {
+                            CustodyBatchPdfButton(repository, scope, requireNotNull(event.batchId), batch.size, ::current)
+                        }
+                    }
+                }
+            }
         }
     }
     if (assignOpen && current()) CustodyFormDialog(
@@ -183,7 +193,7 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
     }
 }
 
-@Composable private fun CustodyHistoryCard(event: CustodyEvent) {
+@Composable private fun CustodyHistoryCard(event: CustodyEvent, batchAction: @Composable () -> Unit = {}) {
     Card(Modifier.fillMaxWidth().testTag("custody_event_${event.id}"), shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(if (event.kind == CustodyEvent.ASSIGN) R.string.custody_handover else R.string.custody_return),
@@ -206,6 +216,7 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                     modifier = Modifier.testTag("custody_reference_${event.id}"))
             }
             CustodyPdfButton(event)
+            batchAction()
         }
     }
 }
