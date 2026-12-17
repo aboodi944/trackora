@@ -56,6 +56,8 @@ import com.example.ui.components.descRes
 import com.example.ui.components.nameRes
 import com.example.ui.theme.TrackoraMonoFontFamily
 import com.example.ui.theme.ThemeMode
+import com.example.ui.update.AppUpdatesCard
+import com.example.ui.update.PlayUpdates
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -220,6 +222,11 @@ fun SettingsScreen(
                 }
 
                 PrivacyAndAccountCard { page -> TrackoraPublicLinks.open(context, page) }
+                if (PlayUpdates.enabled) {
+                    AppUpdatesCard(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE) {
+                        PlayUpdates.openListing(context)
+                    }
+                }
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
