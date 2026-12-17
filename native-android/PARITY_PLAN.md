@@ -129,7 +129,7 @@ src/i18n/translations.ts, src/services. All references are source code only.
   confirmed it available to existing internal testers with no device loss.
 
 
-## Increment 6: signed custody and return (in progress)
+## Increment 6: signed custody and return
 - Adds immutable scope-isolated ASSIGN and RETURN events with asset and person
   snapshots, condition, notes, issuer identity and two real drawn signatures.
   One active-custody lock per workspace/asset prevents conflicting handovers.
@@ -145,5 +145,11 @@ src/i18n/translations.ts, src/services. All references are source code only.
   remain open.
 - Added repository concurrency/scope/stale-input/outbox regression tests,
   migration checks, Compose handover/return coverage and PDF/signature tests.
-  Local release compile/manifest/lint passes; full GitHub verification is
-  required before this increment may be released.
+  Canonical commit 4c349af passed GitHub run 49946895582: 287/287 tests,
+  including 12 scanner cases, with zero failures/errors/skips; release compile,
+  manifest and lint passed. API 35 run 49946033105 passed 5/5 isolated runtime
+  checks, including generation and Android reopening of the custody PDF.
+- Published build 48 (2.0.0-alpha05) to existing Internal testing only; Play
+  confirmed it active and available to existing testers. No supported devices
+  were dropped. Physical-device custody layout/printing and cloud custody sync
+  remain open and are not claimed by this release.
