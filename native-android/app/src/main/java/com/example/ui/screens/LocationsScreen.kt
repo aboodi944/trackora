@@ -60,6 +60,8 @@ fun LocationsScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
     var busy by remember(scope, generation) { mutableStateOf(false) }
     var error by remember(scope, generation) { mutableStateOf<Int?>(null) }
     var showArchived by remember(scope, generation) { mutableStateOf(false) }
+    var query by remember(scope, generation) { mutableStateOf("") }
+    var assetListLocation by remember(scope, generation) { mutableStateOf<LocationEntity?>(null) }
     var editing by remember(scope, generation) { mutableStateOf<LocationEntity?>(null) }
     var locationForm by remember(scope, generation) { mutableStateOf(false) }
     var locationName by remember(scope, generation) { mutableStateOf("") }
@@ -115,7 +117,13 @@ fun LocationsScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
             it.availability == AssetAvailability.AVAILABLE.storageKey
     }.sortedBy { it.assetTag.lowercase() }
     val activeLocations = locations.filter { !it.archived }
-    val visibleLocations = locations.filter { it.archived == showArchived }
+    val visibleLocations = locations.filter { location ->
+        location.archived == showArchived && query.trim().let { value ->
+            value.isBlank() || location.name.contains(value, ignoreCase = true) ||
+                location.code.contains(value, ignoreCase = true) ||
+                location.notes.contains(value, ignoreCase = true)
+        }
+    }
 
     BackHandler(enabled = busy) { }
     Scaffold(
@@ -150,6 +158,14 @@ fun LocationsScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                     stringResource(R.string.locations_local_only),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    query,
+                    { query = it.take(160) },
+                    label = { Text(stringResource(R.string.locations_search)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("locations_search")
                 )
                 Spacer(Modifier.height(10.dp))
                 Button(
@@ -190,12 +206,22 @@ fun LocationsScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
             if (visibleLocations.isEmpty()) {
                 item {
                     Text(
-                        stringResource(if (showArchived) R.string.locations_empty_archived else R.string.locations_empty),
+                        stringResource(
+                            if (query.isNotBlank()) R.string.locations_empty_search
+                            else if (showArchived) R.string.locations_empty_archived
+                            else R.string.locations_empty
+                        ),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
             items(visibleLocations, key = { it.id }) { location ->
+                val assetsHere = inventory.assets.filter {
+                    it.workspaceId == scope.id && !it.isArchived && it.location.trim() == location.name
+                }
+                val availableHere = assetsHere.count {
+                    it.availability == AssetAvailability.AVAILABLE.storageKey
+                }
                 Card(
                     modifier = Modifier.fillMaxWidth().testTag("location_row_${location.id}"),
                     shape = RoundedCornerShape(16.dp),
@@ -217,7 +243,25 @@ fun LocationsScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                         if (location.notes.isNotBlank()) {
                             Text(location.notes, style = MaterialTheme.typography.bodySmall)
                         }
+                        Text(
+                            stringResource(R.string.locations_asset_counts, assetsHere.size, availableHere),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.testTag("location_counts_${location.id}")
+                        )
+                        Text(
+                            stringResource(
+                                R.string.locations_transfer_count,
+                                transfers.count { it.toLocationId == location.id }
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(
+                                onClick = { assetListLocation = location },
+                                enabled = !busy && assetsHere.isNotEmpty(),
+                                modifier = Modifier.testTag("location_assets_${location.id}")
+                            ) { Text(stringResource(R.string.locations_view_assets)) }
                             if (!location.archived) {
                                 TextButton(
                                     onClick = { openLocation(location) },
@@ -485,6 +529,50 @@ fun LocationsScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                 TextButton(onClick = { transferConfirm = null }, enabled = !busy) {
                     Text(stringResource(R.string.cancel))
                 }
+            }
+        )
+    }
+    assetListLocation?.takeIf { current() }?.let { location ->
+        val roster = inventory.assets.filter {
+            it.workspaceId == scope.id && !it.isArchived && it.location.trim() == location.name
+        }.sortedBy { it.assetTag.lowercase() }
+        AlertDialog(
+            onDismissRequest = { assetListLocation = null },
+            title = { Text(stringResource(R.string.locations_assets_title, location.name)) },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).testTag("location_asset_roster"),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    roster.forEach { asset ->
+                        Card(
+                            Modifier.fillMaxWidth().testTag("location_asset_${asset.id}"),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(asset.assetTag, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    asset.serialNumber.ifBlank { asset.model },
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(
+                                    stringResource(
+                                        if (asset.availability == AssetAvailability.AVAILABLE.storageKey)
+                                            R.string.status_available else R.string.locations_asset_not_available
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { assetListLocation = null },
+                    modifier = Modifier.testTag("location_assets_close")
+                ) { Text(stringResource(R.string.saved_views_close)) }
             }
         )
     }
