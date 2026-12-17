@@ -169,11 +169,30 @@ class OfflineEmulatorTest {
         } finally {
             screen.recycle()
         }
-        serial.performSemanticsAction(SemanticsActions.CopyText) { it() }
+        serial.performSemanticsAction(SemanticsActions.CopyText) {
+            assertTrue("Copy action was rejected", it())
+        }
+        // On a real Android device the clipboard notification is asynchronous.
+        // Observe the actual clipboard written by the long-press selection, never seed it.
+        val clipboard = ui.activity.getSystemService(android.content.ClipboardManager::class.java)
+        ui.waitUntil(8000) {
+            ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == "000719" }
+        }
         val location = node("input_location")
         location.performScrollTo().performClick()
+        location.assertIsFocused()
         location.performTextClearance()
-        location.performSemanticsAction(SemanticsActions.PasteText) { it() }
+        ui.waitUntil(8000) {
+            val state = location.fetchSemanticsNode().config
+            state[SemanticsProperties.EditableText].text.isEmpty() &&
+                state[SemanticsProperties.Focused] &&
+                state.contains(SemanticsActions.PasteText)
+        }
+        assertEquals("Copied serial was lost before paste", "000719",
+            ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() })
+        location.performSemanticsAction(SemanticsActions.PasteText) {
+            assertTrue("Paste action was rejected", it())
+        }
         ui.waitUntil(8000) {
             location.fetchSemanticsNode().config[SemanticsProperties.EditableText].text == "000719"
         }
