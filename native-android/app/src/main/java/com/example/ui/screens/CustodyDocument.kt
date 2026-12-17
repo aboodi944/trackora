@@ -25,6 +25,8 @@ import com.example.R
 import com.example.data.CustodyEvent
 import kotlinx.coroutines.*
 import java.io.OutputStream
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -36,6 +38,33 @@ object CustodyDocument {
             val p = pair.split(',')
             if (p.size == 2) p[0].toFloatOrNull()?.let { x -> p[1].toFloatOrNull()?.let { y -> x to y } } else null
         }
+    }
+
+    /**
+     * Stable, non-secret document reference derived from every immutable event field.
+     * It lets a printed PDF be matched to the exact local history row without exposing
+     * a workspace credential or claiming remote verification.
+     */
+    fun recordCode(event: CustodyEvent): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val fields = listOf(
+            "trackora-custody-v1", event.workspaceId, event.id, event.kind,
+            event.assetId, event.assetTag, event.serialNumber, event.personId,
+            event.personName, event.employeeId, event.condition, event.notes,
+            event.custodianSignature, event.issuerName, event.issuerSignature,
+            event.createdAt.toString(), event.assignmentEventId.orEmpty()
+        )
+        fields.forEach { field ->
+            val bytes = field.toByteArray(StandardCharsets.UTF_8)
+            val size = bytes.size
+            digest.update(byteArrayOf(
+                (size ushr 24).toByte(), (size ushr 16).toByte(),
+                (size ushr 8).toByte(), size.toByte()
+            ))
+            digest.update(bytes)
+        }
+        val shortDigest = digest.digest().take(12).joinToString("") { "%02X".format(it) }
+        return "T2C-$shortDigest"
     }
 
     fun write(event: CustodyEvent, output: OutputStream, locale: Locale = Locale.ENGLISH) {
@@ -54,16 +83,23 @@ object CustodyDocument {
                 text("Trackora", 40f, 48f, 22f, true)
                 text(if (event.kind == CustodyEvent.ASSIGN) "Equipment handover" else "Equipment return", 40f, 78f, 18f, true)
                 text("Document ${event.id}", 40f, 102f, 9f)
+                text("Record code ${recordCode(event)}", 40f, 118f, 9f)
                 val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(event.createdAt))
-                val rows = listOf(
-                    "Date" to date, "Asset tag" to event.assetTag,
+                val rows = buildList {
+                    add("Date" to date)
+                    if (event.kind == CustodyEvent.RETURN && event.assignmentEventId != null) {
+                        add("Handover record" to event.assignmentEventId)
+                    }
+                    addAll(listOf(
+                    "Asset tag" to event.assetTag,
                     "Serial number" to event.serialNumber.ifBlank { "—" },
                     "Person" to event.personName,
                     "Employee ID" to event.employeeId.ifBlank { "—" },
                     "Condition" to event.condition, "Notes" to event.notes.ifBlank { "—" },
                     "Issued / received by" to event.issuerName
-                )
-                var y = 140f
+                    ))
+                }
+                var y = 150f
                 rows.forEach { (label, value) ->
                     muted.textSize = 10f; canvas.drawText(label, 40f, y, muted)
                     text(value, 190f, y, 11f); y += 30f
