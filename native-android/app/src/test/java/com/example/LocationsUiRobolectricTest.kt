@@ -116,9 +116,10 @@ class LocationsUiRobolectricTest {
             }
             click("location_assets_${location.id}")
             ui.onNodeWithTag("location_asset_roster").assertExists()
-            ui.onNodeWithTag("location_asset_${asset.id}").assertExists()
-            ui.onNodeWithText("0007").assertExists()
-            ui.onNodeWithText("0000123").assertExists()
+            ui.onNodeWithTag("location_asset_${asset.id}")
+                .assertExists()
+                .assertTextContains("0007")
+                .assertTextContains("0000123")
             click("location_assets_close")
         } finally {
             store.clear()
