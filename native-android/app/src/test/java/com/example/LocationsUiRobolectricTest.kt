@@ -103,9 +103,8 @@ class LocationsUiRobolectricTest {
             assertEquals(2, runBlocking {
                 assetRepository.getPendingMutations(WorkspaceScope.DEFAULT.id).size
             })
-            ui.waitUntil(10_000) {
-                ui.onAllNodes(hasText("Unassigned → North Clinic")).fetchSemanticsNodes().isNotEmpty()
-            }
+            ui.onNodeWithTag("locations_screen").performScrollToNode(hasTestTag("transfer_row_${event.id}"))
+            ui.onNodeWithTag("transfer_row_${event.id}").assertExists()
             ui.onNodeWithText("Unassigned → North Clinic").assertExists()
             ui.onNodeWithText("Recorded by Fixture Operator").assertExists()
             ui.onNodeWithText("Approved move").assertExists()
