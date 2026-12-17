@@ -19,7 +19,7 @@ import java.util.UUID
     primaryKeys = ["workspaceId", "id"],
     indices = [
         Index(name = "index_locations_workspaceId_normalizedName", value = ["workspaceId", "normalizedName"], unique = true),
-        Index(name = "index_locations_workspaceId_normalizedCode", value = ["workspaceId", "normalizedCode"], unique = true),
+        Index(name = "index_locations_workspaceId_normalizedCode", value = ["workspaceId", "normalizedCode"]),
         Index(name = "index_locations_workspaceId_archived_name", value = ["workspaceId", "archived", "name"])
     ]
 )
