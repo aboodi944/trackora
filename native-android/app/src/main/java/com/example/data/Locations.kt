@@ -191,6 +191,8 @@ class LocationTransferRepository(
                     val current = dao.location(scope.id, existingId) ?: return@withTransaction LocationResult.NotFound
                     if (expectedRevision == null || current.revision != expectedRevision || current.archived)
                         return@withTransaction LocationResult.Stale
+                    if (current.name != clean.name && dao.activeAssetsAt(scope.id, current.name) > 0)
+                        return@withTransaction LocationResult.InUse
                     val updatedAt = maxOf(now, current.createdAt, current.updatedAt)
                     if (dao.updateLocation(scope.id, existingId, expectedRevision, clean.name,
                             normalizedName, clean.code, normalizedCode, clean.notes, updatedAt) != 1)
@@ -258,13 +260,17 @@ class LocationTransferRepository(
                     ?: return@withTransaction TransferResult.DestinationUnavailable
                 if (destination.archived) return@withTransaction TransferResult.DestinationUnavailable
                 if (destination.revision != expectedLocationRevision) return@withTransaction TransferResult.Stale
-                val raw = db.assetDao().getAssetById(scope.id, assetId)
+                val row = db.assetDao().deviceRow(scope.id, assetId)
                     ?: return@withTransaction TransferResult.AssetUnavailable
-                if (raw.isArchived || raw.availability != AssetAvailability.AVAILABLE.storageKey)
+                val raw = row.raw
+                val visible = row.visible()
+                if (raw.isArchived || visible.isArchived ||
+                    visible.availability != AssetAvailability.AVAILABLE.storageKey)
                     return@withTransaction TransferResult.AssetUnavailable
                 if (db.assetDao().localCustody(scope.id, assetId) != null)
                     return@withTransaction TransferResult.CustodyLocked
-                if (raw.version != expectedAssetVersion) return@withTransaction TransferResult.Stale
+                if (raw.version != expectedAssetVersion || visible.version != expectedAssetVersion)
+                    return@withTransaction TransferResult.Stale
                 if (raw.location.trim() == destination.name) return@withTransaction TransferResult.AlreadyThere
                 val now = maxOf(0L, clock(), raw.createdAt, raw.updatedAt)
                 val candidate = raw.copy(location = destination.name, version = raw.version + 1, updatedAt = now)
