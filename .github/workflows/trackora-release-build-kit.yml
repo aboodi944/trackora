@@ -71,7 +71,9 @@ jobs:
           mkdir -p "$KIT/gradle-home/caches" "$KIT/sdk/platforms" "$KIT/sdk/build-tools" "$KIT/source"
           GRADLE_DIR="$(dirname "$(dirname "$(readlink -f "$(command -v gradle)")")")"
           cp -a "$GRADLE_DIR" "$KIT/gradle"
-          cp -a "$JAVA_HOME" "$KIT/jdk"
+          # setup-java exposes JAVA_HOME as a runner-local symlink. Dereference it so the
+          # portable kit contains javac instead of a broken absolute link.
+          cp -aL "$JAVA_HOME" "$KIT/jdk"
           cp -a "$GRADLE_USER_HOME/caches/modules-2" "$KIT/gradle-home/caches/"
           find "$KIT/gradle-home" -type f \( -name '*.lock' -o -name gc.properties \) -delete
           cp -a "$ANDROID_HOME/platforms/android-36.1" "$KIT/sdk/platforms/"
