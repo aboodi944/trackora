@@ -132,6 +132,12 @@
     <string name="settings_cloud_status_value">Off</string>
     <string name="settings_pending_queue">Unsynced changes</string>
     <string name="settings_workspaces_section">Workspaces</string>
+    <string name="privacy_account_section">Privacy and account controls</string>
+    <string name="privacy_account_description">Review how Trackora handles data or request deletion of Trackora 2.0 account-associated data.</string>
+    <string name="privacy_policy_action">Privacy policy</string>
+    <string name="account_deletion_action">Request account or data deletion</string>
+    <string name="account_deletion_notice">Submitting a request does not delete data automatically. We verify the account and data scope before deleting eligible Trackora 2.0 data.</string>
+    <string name="privacy_link_error">No browser could open this page. Try again after checking your device browser.</string>
 
     <!-- Auth & Account Workspaces -->
     <string name="sign_in_google">Sign in with Google</string>

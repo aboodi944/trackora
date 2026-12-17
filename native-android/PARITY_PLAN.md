@@ -153,3 +153,20 @@ src/i18n/translations.ts, src/services. All references are source code only.
   confirmed it active and available to existing testers. No supported devices
   were dropped. Physical-device custody layout/printing and cloud custody sync
   remain open and are not claimed by this release.
+
+
+## Increment 7: privacy and verified deletion entry points
+- Added a signed-out-accessible More card with fixed HTTPS links to Trackora's public privacy and
+  account/data-deletion pages. Links contain no UID, email or other account data; browser launch
+  failures produce visible feedback in English and Arabic.
+- The app explicitly says a submitted deletion request is not automatic and that account and 2.0
+  data scope are verified first. It does not claim the current local People, custody or audit data
+  is cloud-synced.
+- Added a deliberately non-executable operator guard and runbook. It rejects UID mismatch,
+  non-2.0 namespaces, missing case approval, incomplete freeze/revocation, workspace ownership
+  mismatch and missing retention dispositions. No customer or legacy data is accessed by tests.
+- Added a source-based Firebase/Auth/Firestore/Google-code-scanner data-safety review. Play answers
+  remain pending real signed-candidate, live rules, sign-in and reviewer-account verification.
+- Android UI/intent tests and the full native release gate must pass before this increment can be
+  versioned or published. Closed Testing remains blocked on genuine reviewer access and accurate
+  completion of Sign in details, Target audience and Data safety declarations.

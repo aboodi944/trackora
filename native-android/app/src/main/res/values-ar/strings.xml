@@ -132,6 +132,12 @@
     <string name="settings_cloud_status_value">متوقفة</string>
     <string name="settings_pending_queue">التغييرات غير المتزامنة</string>
     <string name="settings_workspaces_section">مساحات العمل</string>
+    <string name="privacy_account_section">الخصوصية والتحكم بالحساب</string>
+    <string name="privacy_account_description">راجع كيفية تعامل تراكورا مع البيانات أو اطلب حذف البيانات المرتبطة بحساب تراكورا ٢.٠.</string>
+    <string name="privacy_policy_action">سياسة الخصوصية</string>
+    <string name="account_deletion_action">طلب حذف الحساب أو البيانات</string>
+    <string name="account_deletion_notice">إرسال الطلب لا يحذف البيانات تلقائياً. نتحقق من الحساب ونطاق البيانات قبل حذف بيانات تراكورا ٢.٠ المؤهلة.</string>
+    <string name="privacy_link_error">تعذر فتح الصفحة في متصفح. تحقق من متصفح الجهاز وحاول مجدداً.</string>
 
     <!-- Auth & Account Workspaces -->
     <string name="sign_in_google">تسجيل الدخول بواسطة جوجل</string>

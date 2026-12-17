@@ -219,6 +219,8 @@ fun SettingsScreen(
                     }
                 }
 
+                PrivacyAndAccountCard { page -> TrackoraPublicLinks.open(context, page) }
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -387,6 +389,67 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PrivacyAndAccountCard(
+    openPage: (TrackoraPublicPage) -> Boolean
+) {
+    var linkError by remember { mutableStateOf(false) }
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag("privacy_account_card"),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.privacy_account_section),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.semantics { heading() }
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text(
+                text = stringResource(R.string.privacy_account_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedButton(
+                onClick = {
+                    linkError = !openPage(TrackoraPublicPage.PRIVACY_POLICY)
+                },
+                modifier = Modifier.fillMaxWidth().testTag("open_privacy_policy")
+            ) {
+                Text(stringResource(R.string.privacy_policy_action))
+            }
+            OutlinedButton(
+                onClick = {
+                    linkError = !openPage(TrackoraPublicPage.ACCOUNT_DELETION)
+                },
+                modifier = Modifier.fillMaxWidth().testTag("open_account_deletion")
+            ) {
+                Text(stringResource(R.string.account_deletion_action))
+            }
+            Text(
+                text = stringResource(R.string.account_deletion_notice),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (linkError) {
+                Text(
+                    text = stringResource(R.string.privacy_link_error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("privacy_link_error")
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                )
             }
         }
     }
