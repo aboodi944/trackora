@@ -66,7 +66,8 @@ fun SettingsScreen(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeModeChange: (ThemeMode) -> Unit = {},
     onPeople: (() -> Unit)? = null,
-    onCustody: (() -> Unit)? = null
+    onCustody: (() -> Unit)? = null,
+    onLocations: (() -> Unit)? = null
 ) {
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val authState by viewModel.authState.collectAsStateWithLifecycle()
@@ -132,6 +133,11 @@ fun SettingsScreen(
                 if (onCustody != null) {
                     OutlinedButton(onClick = onCustody, modifier = Modifier.fillMaxWidth().testTag("open_custody")) {
                         Text(stringResource(R.string.custody_title))
+                    }
+                }
+                if (onLocations != null) {
+                    OutlinedButton(onClick = onLocations, modifier = Modifier.fillMaxWidth().testTag("open_locations")) {
+                        Text(stringResource(R.string.locations_title))
                     }
                 }
                 Card(
