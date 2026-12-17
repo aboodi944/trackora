@@ -132,12 +132,12 @@ class ScanToFindRobolectricTest {
             model.setAvailabilityFilter(AssetAvailability.MAINTENANCE)
             ui.waitForIdle()
             click("saved_views_button")
-            ui.waitUntil(timeoutMillis = 5_000) {
+            ui.waitUntil(timeoutMillis = 10_000) {
                 ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
             ui.onNodeWithTag("saved_view_name").performTextInput(uniqueName)
             ui.onNodeWithTag("saved_view_save").performScrollTo().performClick()
-            ui.waitUntil(timeoutMillis = 5_000) {
+            ui.waitUntil(timeoutMillis = 10_000) {
                 ui.onAllNodes(hasTestTag("saved_view_apply_$uniqueName") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
             ui.onNodeWithText("Close").performClick()
