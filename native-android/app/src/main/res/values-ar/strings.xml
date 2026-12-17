@@ -267,4 +267,11 @@
     <string name="locations_error_destination_unavailable">لم تعد هذه الوجهة نشطة.</string>
     <string name="locations_error_custody">أعد الأصل من خلال الحيازة قبل نقل موقعه.</string>
     <string name="locations_error_already_there">الأصل موجود بالفعل في الموقع المحدد.</string>
+    <string name="locations_search">البحث في المواقع</string>
+    <string name="locations_empty_search">لا توجد مواقع تطابق البحث.</string>
+    <string name="locations_asset_counts">%1$d أصل · %2$d متاح</string>
+    <string name="locations_transfer_count">عمليات النقل المستلمة: %1$d</string>
+    <string name="locations_view_assets">عرض الأصول</string>
+    <string name="locations_assets_title">الأصول في %1$s</string>
+    <string name="locations_asset_not_available">غير متاح حالياً</string>
 </resources>
