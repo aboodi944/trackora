@@ -48,6 +48,7 @@ class AssetRepository(
         if (validationErrors.isNotEmpty()) {
             return AssetWriteResult.ValidationFailed(validationErrors)
         }
+        if (draft.availability == AssetAvailability.ASSIGNED) return AssetWriteResult.CustodyRequired
 
         val rawNow = clock()
         val now = maxOf(0L, rawNow)
@@ -109,6 +110,14 @@ class AssetRepository(
         if (visible.isArchived || visible.version != expectedVersion) {
             return AssetWriteResult.StaleVersion(visible.version)
         }
+        val custody = assetDao.localCustody(workspaceId, assetId)
+        if (custody == null && draft.availability == AssetAvailability.ASSIGNED) {
+            return AssetWriteResult.CustodyRequired
+        }
+        if (custody != null && draft.availability != AssetAvailability.ASSIGNED) {
+            return AssetWriteResult.CustodyLocked
+        }
+        val storedAvailability = if (custody != null) existingBefore.availability else draft.availability.storageKey
 
         val rawNow = clock()
         val priorMax = maxOf(existingBefore.createdAt, existingBefore.updatedAt, existingBefore.archivedAt ?: 0L)
@@ -130,7 +139,7 @@ class AssetRepository(
             serialNumber = preservedSerial,
             location = trimmedLocation,
             category = draft.category.storageKey,
-            availability = draft.availability.storageKey,
+            availability = storedAvailability,
             version = targetVersion,
             updatedAt = now
         )
@@ -160,12 +169,15 @@ class AssetRepository(
                 serialNumber = preservedSerial,
                 location = trimmedLocation,
                 category = draft.category.storageKey,
-                availability = draft.availability.storageKey,
+                availability = storedAvailability,
                 updatedAt = now,
                 mutation = mutation
             )
         ) {
-            AssetDao.WRITE_OK -> AssetWriteResult.Success(candidate.copy(version = expectedVersion + 1L))
+            AssetDao.WRITE_OK -> AssetWriteResult.Success(candidate.copy(
+                version = expectedVersion + 1L,
+                availability = if (custody != null) AssetAvailability.ASSIGNED.storageKey else candidate.availability
+            ))
             AssetDao.WRITE_DUPLICATE_TAG -> AssetWriteResult.DuplicateTag
             AssetDao.WRITE_STALE_VERSION -> {
                 val latest = getAssetById(workspaceId, assetId)
@@ -189,6 +201,7 @@ class AssetRepository(
         expectedVersion: Long,
         archive: Boolean
     ): AssetWriteResult {
+        if (assetDao.localCustody(workspaceId, assetId) != null) return AssetWriteResult.CustodyLocked
         val existingBefore = assetDao.getAssetById(workspaceId, assetId)
             ?: return AssetWriteResult.NotFound
         if (existingBefore.version != expectedVersion) {

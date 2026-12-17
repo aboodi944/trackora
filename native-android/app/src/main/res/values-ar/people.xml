@@ -26,4 +26,5 @@
     <string name="people_duplicate">هذا الرقم الوظيفي أو البريد موجود بالفعل، بما في ذلك السجلات المؤرشفة.</string>
     <string name="people_stale">تم تغيير السجل. افتحه مجدداً وحاول مرة أخرى.</string>
     <string name="people_storage_error">تعذّر الوصول إلى دليل الموظفين. حاول مرة أخرى.</string>
+    <string name="people_in_custody">ما زالت لدى هذا الشخص معدات مسلّمة. أعدها قبل أرشفة الشخص.</string>
 </resources>

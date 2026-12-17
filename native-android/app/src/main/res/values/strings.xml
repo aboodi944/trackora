@@ -115,6 +115,8 @@
     <string name="error_model_required">Model is required.</string>
     <string name="error_stale_version">This asset was updated elsewhere (now v%1$d). Reload latest data before saving.</string>
     <string name="error_asset_not_found">Asset record could not be found in this workspace.</string>
+    <string name="error_custody_required">Use Custody to assign this asset to a person.</string>
+    <string name="error_custody_locked">Return this asset through Custody before changing its assignment or archive state.</string>
     <string name="reload_latest">Reload Latest</string>
 
     <!-- Settings / Architecture -->

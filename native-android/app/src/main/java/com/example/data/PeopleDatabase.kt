@@ -71,14 +71,23 @@ sealed interface PeopleResult {
     data object Duplicate : PeopleResult
     data object Stale : PeopleResult
     data object Unavailable : PeopleResult
+    data object InCustody : PeopleResult
 }
 
 /** Local-only directory; no asset mutation or implicit identity merging. */
-class PeopleRepository(private val db: PeopleDatabase) {
+class PeopleRepository(
+    private val db: PeopleDatabase,
+    private val activeCustody: suspend (WorkspaceScope, String) -> Int = { _, _ -> 0 }
+) {
     private val dao = db.dao()
     suspend fun load(scope: WorkspaceScope, isCurrent: () -> Boolean): List<PersonRow>? = db.withTransaction {
         if (!isCurrent()) return@withTransaction null
         dao.list(scope.id).takeIf { isCurrent() }
+    }
+
+    suspend fun get(scope: WorkspaceScope, id: String, isCurrent: () -> Boolean): PersonRow? = db.withTransaction {
+        if (!isCurrent()) return@withTransaction null
+        dao.get(scope.id, id)?.takeIf { isCurrent() }
     }
 
     suspend fun save(
@@ -102,12 +111,13 @@ class PeopleRepository(private val db: PeopleDatabase) {
 
     suspend fun setArchived(
         scope: WorkspaceScope, expected: PersonRow, archived: Boolean, now: Long, isCurrent: () -> Boolean
-    ): PeopleResult = db.withTransaction {
+    ): PeopleResult = CustodyWriteLock.lock { db.withTransaction {
         if (!isCurrent() || expected.workspaceId != scope.id) return@withTransaction PeopleResult.Unavailable
         val old = dao.get(scope.id, expected.id)
         if (old == null || old.revision != expected.revision || old.archived == archived) return@withTransaction PeopleResult.Stale
+        if (archived && activeCustody(scope, old.id) > 0) return@withTransaction PeopleResult.InCustody
         if (!isCurrent()) return@withTransaction PeopleResult.Unavailable
         check(dao.update(old.copy(archived = archived, updatedAt = now, revision = old.revision + 1)) == 1)
         PeopleResult.Saved
-    }
+    } }
 }

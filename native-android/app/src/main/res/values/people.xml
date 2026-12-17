@@ -26,4 +26,5 @@
     <string name="people_duplicate">This employee ID or email already exists, including archived records.</string>
     <string name="people_stale">This record changed. Reopen it and try again.</string>
     <string name="people_storage_error">Unable to access the employee directory. Try again.</string>
+    <string name="people_in_custody">This person still has assigned equipment. Return it before archiving the person.</string>
 </resources>

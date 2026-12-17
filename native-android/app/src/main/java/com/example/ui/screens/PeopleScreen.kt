@@ -39,7 +39,11 @@ fun PeopleScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
     val generation = state.generation
     val context = LocalContext.current
     val injected = LocalPeopleRepository.current
-    val repository = remember(context, injected) { injected ?: PeopleRepository(PeopleDatabase.get(context)) }
+    val repository = remember(context, injected) {
+        injected ?: PeopleRepository(PeopleDatabase.get(context)) { currentScope, personId ->
+            AppDatabase.getDatabase(context).custodyDao().activeForPerson(currentScope.id, personId)
+        }
+    }
     val coroutine = rememberCoroutineScope()
     var records by remember(scope, generation) { mutableStateOf<List<PersonRow>?>(null) }
     var busy by remember(scope, generation) { mutableStateOf(true) }
@@ -72,6 +76,7 @@ fun PeopleScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
         PeopleResult.Duplicate -> R.string.people_duplicate
         PeopleResult.Stale -> R.string.people_stale
         PeopleResult.Unavailable -> R.string.people_storage_error
+        PeopleResult.InCustody -> R.string.people_in_custody
     }
     fun open(row: PersonRow?) {
         if (busy || !current()) return

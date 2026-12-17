@@ -94,6 +94,8 @@ sealed interface AssetWriteResult {
     data class StaleVersion(val currentVersion: Long) : AssetWriteResult
     data object NotFound : AssetWriteResult
     data object WorkspaceSessionMismatch : AssetWriteResult
+    data object CustodyRequired : AssetWriteResult
+    data object CustodyLocked : AssetWriteResult
 }
 
 object AssetValidator {

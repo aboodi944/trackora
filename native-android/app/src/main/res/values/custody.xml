@@ -1,0 +1,33 @@
+<resources>
+    <string name="custody_title">Custody</string>
+    <string name="custody_back">Back</string>
+    <string name="custody_local_notice">Signed custody and return records are stored on this device for the current workspace. Cloud custody sync is not enabled yet.</string>
+    <string name="custody_new_handover">New signed handover</string>
+    <string name="custody_return">Signed return</string>
+    <string name="custody_active">Currently assigned</string>
+    <string name="custody_active_empty">No equipment is currently assigned.</string>
+    <string name="custody_history">Immutable history</string>
+    <string name="custody_history_empty">No custody documents yet.</string>
+    <string name="custody_need_person">Add an active person before creating a handover.</string>
+    <string name="custody_need_asset">No currently available asset can be handed over.</string>
+    <string name="custody_choose_asset">Select an available asset</string>
+    <string name="custody_choose_person">Select a person</string>
+    <string name="custody_condition">Equipment condition *</string>
+    <string name="custody_notes">Included items and notes</string>
+    <string name="custody_custodian_signature">Custodian signature *</string>
+    <string name="custody_issuer_name">Issued or received by *</string>
+    <string name="custody_issuer_signature">Issuer / receiver signature *</string>
+    <string name="custody_clear_signature">Clear signature</string>
+    <string name="custody_confirm">Save signed record</string>
+    <string name="custody_handover">Equipment handover</string>
+    <string name="custody_save_pdf">Save PDF</string>
+    <string name="custody_pdf_saved">Custody PDF saved.</string>
+    <string name="custody_pdf_failed">Could not save the custody PDF.</string>
+    <string name="custody_storage_error">Could not complete the custody action. Try again.</string>
+    <string name="custody_invalid">Complete the condition, both signatures and issuer name.</string>
+    <string name="custody_person_unavailable">The selected person is no longer available.</string>
+    <string name="custody_asset_unavailable">The selected asset is no longer available.</string>
+    <string name="custody_already_assigned">This asset is already assigned.</string>
+    <string name="custody_stale">The custody record changed. Reload and try again.</string>
+    <string name="custody_workspace_changed">The workspace changed. Custody action stopped.</string>
+</resources>

@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -27,7 +28,7 @@ class WorkspaceMigrationTest {
     @After fun clean() { context.deleteDatabase(name) }
 
     private fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name)
-        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
         .allowMainThreadQueries().build()
 
     private inline fun withDatabase(block: (AppDatabase) -> Unit) {
@@ -88,6 +89,8 @@ class WorkspaceMigrationTest {
             assertEquals(archived, dao.getAssetById(owner, "shared"))
             assertEquals(incoming, dao.getAssetById(other, "shared"))
             assertEquals(listOf(queued), dao.pendingByVersion(owner))
+            assertTrue(db.custodyDao().observeEvents(owner).first().isEmpty())
+            assertTrue(db.custodyDao().observeActive(owner).first().isEmpty())
             assertTrue(dao.pendingByVersion(other).isEmpty())
             assertEquals(0, dao.deleteConfirmed("q1", other, "shared", "ARCHIVE", 3, 4, queued.payloadJson, 25))
             assertEquals(listOf(queued), dao.pendingByVersion(owner))

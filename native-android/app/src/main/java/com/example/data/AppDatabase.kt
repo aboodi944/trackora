@@ -8,12 +8,13 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [AssetEntity::class, SyncMutationEntity::class],
-    version = 3,
+    entities = [AssetEntity::class, SyncMutationEntity::class, CustodyEvent::class, ActiveCustody::class],
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun assetDao(): AssetDao
+    abstract fun custodyDao(): CustodyDao
 
     companion object {
         const val DATABASE_NAME = "trackora_2_inventory.db"
@@ -87,6 +88,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS custody_events (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL,
+                    assetId TEXT NOT NULL, assetTag TEXT NOT NULL, serialNumber TEXT NOT NULL,
+                    personId TEXT NOT NULL, personName TEXT NOT NULL, employeeId TEXT NOT NULL,
+                    condition TEXT NOT NULL, notes TEXT NOT NULL, custodianSignature TEXT NOT NULL,
+                    issuerName TEXT NOT NULL, issuerSignature TEXT NOT NULL, createdAt INTEGER NOT NULL,
+                    assignmentEventId TEXT, PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_custody_events_workspaceId_assetId_createdAt ON custody_events(workspaceId, assetId, createdAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_custody_events_workspaceId_personId_createdAt ON custody_events(workspaceId, personId, createdAt)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_custody_events_workspaceId_assignmentEventId ON custody_events(workspaceId, assignmentEventId)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS active_custody (
+                    workspaceId TEXT NOT NULL, assetId TEXT NOT NULL, assignmentEventId TEXT NOT NULL,
+                    personId TEXT NOT NULL, assignedAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId, assetId))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_active_custody_workspaceId_personId ON active_custody(workspaceId, personId)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -94,7 +115,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     // Intentionally NO fallbackToDestructiveMigration: schema upgrades must use explicit migrations.
                     .build()
                 INSTANCE = instance
@@ -107,7 +128,7 @@ abstract class AppDatabase : RoomDatabase() {
                 context.applicationContext,
                 AppDatabase::class.java
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .allowMainThreadQueries()
                 .build()
         }

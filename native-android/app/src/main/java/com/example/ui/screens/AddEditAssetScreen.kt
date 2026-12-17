@@ -128,6 +128,7 @@ fun AddEditAssetScreen(
     var duplicateTagError by remember { mutableStateOf(false) }
     var staleVersionConflict by remember { mutableStateOf<Long?>(null) }
     var notFoundError by remember { mutableStateOf(false) }
+    var custodyError by remember { mutableStateOf<Int?>(null) }
 
     var categoryExpanded by remember { mutableStateOf(false) }
     var availabilityExpanded by remember { mutableStateOf(false) }
@@ -255,6 +256,7 @@ fun AddEditAssetScreen(
             duplicateTagError = false
             staleVersionConflict = null
             notFoundError = false
+            custodyError = null
             viewModel.saveAsset(
                 assetId = assetId,
                 expectedVersion = expectedVersion,
@@ -269,6 +271,8 @@ fun AddEditAssetScreen(
                     is AssetWriteResult.StaleVersion -> staleVersionConflict = result.currentVersion
                     AssetWriteResult.NotFound -> notFoundError = true
                     AssetWriteResult.WorkspaceSessionMismatch -> notFoundError = true
+                    AssetWriteResult.CustodyRequired -> custodyError = R.string.error_custody_required
+                    AssetWriteResult.CustodyLocked -> custodyError = R.string.error_custody_locked
                 }
             }
         }
@@ -328,7 +332,7 @@ fun AddEditAssetScreen(
                         .widthIn(max = 600.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    AnimatedVisibility(visible = staleVersionConflict != null || notFoundError) {
+                    AnimatedVisibility(visible = staleVersionConflict != null || notFoundError || custodyError != null) {
                         Surface(
                             color = MaterialTheme.colorScheme.errorContainer,
                             shape = RoundedCornerShape(12.dp),
@@ -341,10 +345,11 @@ fun AddEditAssetScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = if (staleVersionConflict != null) {
-                                        stringResource(R.string.error_stale_version, staleVersionConflict ?: 0L)
-                                    } else {
-                                        stringResource(R.string.error_asset_not_found)
+                                    text = when {
+                                        staleVersionConflict != null -> stringResource(
+                                            R.string.error_stale_version, staleVersionConflict ?: 0L)
+                                        custodyError != null -> stringResource(custodyError!!)
+                                        else -> stringResource(R.string.error_asset_not_found)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer
@@ -551,13 +556,14 @@ fun AddEditAssetScreen(
 
                     ExposedDropdownMenuBox(
                         expanded = availabilityExpanded,
-                        onExpandedChange = { availabilityExpanded = it },
+                        onExpandedChange = { if (draft.availability != AssetAvailability.ASSIGNED) availabilityExpanded = it },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         OutlinedTextField(
                             value = stringResource(draft.availability.labelRes()),
                             onValueChange = {},
                             readOnly = true,
+                            enabled = draft.availability != AssetAvailability.ASSIGNED,
                             label = { Text(stringResource(R.string.availability)) },
                             trailingIcon = {
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = availabilityExpanded)
@@ -572,7 +578,7 @@ fun AddEditAssetScreen(
                             expanded = availabilityExpanded,
                             onDismissRequest = { availabilityExpanded = false }
                         ) {
-                            AssetAvailability.entries.forEach { availabilityOption ->
+                            AssetAvailability.entries.filter { it != AssetAvailability.ASSIGNED }.forEach { availabilityOption ->
                                 DropdownMenuItem(
                                     text = { Text(stringResource(availabilityOption.labelRes())) },
                                     onClick = {

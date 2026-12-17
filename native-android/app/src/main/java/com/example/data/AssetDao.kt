@@ -11,12 +11,14 @@ import kotlinx.coroutines.flow.Flow
 data class DeviceAsset(
     @androidx.room.Embedded val raw: AssetEntity,
     val localSteps: Long,
-    val hiddenAt: Long?
+    val hiddenAt: Long?,
+    val localAvailability: String? = null
 ) {
-    fun visible(): AssetEntity = if (localSteps == 0L) raw else raw.copy(
+    fun visible(): AssetEntity = raw.copy(
         version = raw.version + localSteps,
         isArchived = raw.isArchived || hiddenAt != null,
-        archivedAt = raw.archivedAt ?: hiddenAt
+        archivedAt = raw.archivedAt ?: hiddenAt,
+        availability = localAvailability ?: raw.availability
     )
 }
 
@@ -31,7 +33,9 @@ private const val EVENTS = " FROM pending_mutations m WHERE m.workspaceId = a.wo
     "AND m.entityId = a.id AND m.entityType = 'DEVICE_ARCHIVE' AND m.status = 'LOCAL' "
 private const val DEVICE_ASSETS = "SELECT a.*, (SELECT COUNT(*)" + EVENTS + ") AS localSteps, " +
     "(SELECT CASE WHEN m.operation = 'ARCHIVE' THEN m.createdAt END" + EVENTS +
-    "ORDER BY m.targetVersion DESC LIMIT 1) AS hiddenAt FROM assets a WHERE a.workspaceId = :workspaceId"
+    "ORDER BY m.targetVersion DESC LIMIT 1) AS hiddenAt, " +
+    "(SELECT 'ASSIGNED' FROM active_custody c WHERE c.workspaceId = a.workspaceId AND c.assetId = a.id LIMIT 1) " +
+    "AS localAvailability FROM assets a WHERE a.workspaceId = :workspaceId"
 
 @Dao
 interface AssetDao {
@@ -66,6 +70,7 @@ interface AssetDao {
     ): AssetWriteResult {
         val row = deviceRow(workspaceId, id) ?: return AssetWriteResult.NotFound
         val item = row.visible()
+        if (localCustody(workspaceId, id) != null) return AssetWriteResult.CustodyLocked
         if (row.raw.isArchived || item.version != version || item.isArchived == archive) {
             return AssetWriteResult.StaleVersion(item.version)
         }
@@ -102,6 +107,9 @@ interface AssetDao {
             "LIMIT 1"
     )
     suspend fun getAssetByNormalizedTag(workspaceId: String, normalizedTag: String): AssetEntity?
+
+    @Query("SELECT * FROM active_custody WHERE workspaceId = :workspaceId AND assetId = :id LIMIT 1")
+    suspend fun localCustody(workspaceId: String, id: String): ActiveCustody?
 
     @Query(
         "SELECT COUNT(*) FROM pending_mutations " +

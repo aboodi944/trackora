@@ -1,0 +1,33 @@
+<resources>
+    <string name="custody_title">الحيازة</string>
+    <string name="custody_back">رجوع</string>
+    <string name="custody_local_notice">تُحفظ سجلات التسليم والإرجاع الموقّعة على هذا الجهاز لمساحة العمل الحالية. مزامنة الحيازة السحابية غير مفعّلة بعد.</string>
+    <string name="custody_new_handover">تسليم موقّع جديد</string>
+    <string name="custody_return">إرجاع موقّع</string>
+    <string name="custody_active">المعدات المسلّمة حاليًا</string>
+    <string name="custody_active_empty">لا توجد معدات مسلّمة حاليًا.</string>
+    <string name="custody_history">السجل غير القابل للتعديل</string>
+    <string name="custody_history_empty">لا توجد مستندات حيازة بعد.</string>
+    <string name="custody_need_person">أضف شخصًا نشطًا قبل إنشاء عملية تسليم.</string>
+    <string name="custody_need_asset">لا يوجد أصل متاح حاليًا للتسليم.</string>
+    <string name="custody_choose_asset">اختر أصلًا متاحًا</string>
+    <string name="custody_choose_person">اختر شخصًا</string>
+    <string name="custody_condition">حالة الجهاز *</string>
+    <string name="custody_notes">الملحقات والملاحظات</string>
+    <string name="custody_custodian_signature">توقيع المستلم *</string>
+    <string name="custody_issuer_name">تم التسليم أو الاستلام بواسطة *</string>
+    <string name="custody_issuer_signature">توقيع مسؤول التسليم / الاستلام *</string>
+    <string name="custody_clear_signature">مسح التوقيع</string>
+    <string name="custody_confirm">حفظ السجل الموقّع</string>
+    <string name="custody_handover">تسليم معدات</string>
+    <string name="custody_save_pdf">حفظ PDF</string>
+    <string name="custody_pdf_saved">تم حفظ ملف PDF للحيازة.</string>
+    <string name="custody_pdf_failed">تعذر حفظ ملف PDF للحيازة.</string>
+    <string name="custody_storage_error">تعذر إكمال إجراء الحيازة. حاول مرة أخرى.</string>
+    <string name="custody_invalid">أكمل حالة الجهاز والتوقيعين واسم مسؤول التسليم.</string>
+    <string name="custody_person_unavailable">الشخص المحدد لم يعد متاحًا.</string>
+    <string name="custody_asset_unavailable">الأصل المحدد لم يعد متاحًا.</string>
+    <string name="custody_already_assigned">هذا الأصل مسلّم بالفعل.</string>
+    <string name="custody_stale">تغيّر سجل الحيازة. أعد التحميل وحاول مجددًا.</string>
+    <string name="custody_workspace_changed">تغيّرت مساحة العمل. تم إيقاف إجراء الحيازة.</string>
+</resources>

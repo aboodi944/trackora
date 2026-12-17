@@ -34,9 +34,10 @@ Never migrate or even inspect old inventory, accounts, licenses or backups.
 5. Original More, import/export/backup, onboarding, all translations, accessibility, device and UI parity. Only show features which actually work.
 6. Confirm each original workflow as implemented, verified, and visually matched; remaining rows must not be called complete. Maintain a release checklist, unique version code, release build, signer/package verification, actual device tests when available. Existing Internal testing only; never overwrite production.
 
-Preserve original main, current published 44, and private release signing/config.
-Keep a staging branch until tested and synced with AI Studio; don't force-push,
-replace newer Studio changes, or release unverified builds. Compare actual
+Preserve original main, every verified Internal release, and private release signing/config.
+Develop the native app directly in Kotlin/Compose and keep each increment on the
+isolated staging branch until its full gates pass; do not use or synchronize AI
+Studio, force-push, or release unverified builds. Compare actual
 screens side-by-side on a phone and tablet in light/dark and Arabic RTL.
 Original native app comparison sources: src/components, src/types, src/index.css,
 src/i18n/translations.ts, src/services. All references are source code only.
@@ -102,3 +103,47 @@ src/i18n/translations.ts, src/services. All references are source code only.
   original isolation assertions unchanged. Full staging CI verification pending.
 - Published build 45 (2.0.0-alpha02) on Internal testing, based on verified
   pre-audit commit 524f0085 (263/263); production remains unchanged.
+
+
+## Increment 4 final verification and release
+- Replaced separately combined inventory and mutation flows with one atomic,
+  workspace-scoped Room snapshot. The original isolation assertions and two new
+  regression cases passed without weakening scope or generation guards.
+- GitHub run 49921373181 passed 275/275 tests with zero failures, errors or
+  skips, plus release compilation, manifest processing and lint.
+- Published build 46 (2.0.0-alpha03) to existing Internal testing only. Audit
+  history remains device-local and does not claim cloud synchronization.
+
+
+## Increment 5: scoped People directory
+- Restored a real More > People directory with bilingual name, employee ID,
+  work email, department and notes; search, edit, archive and restore are
+  functional. A separate 2.0-only Room store uses workspace-scoped keys,
+  duplicate ID/email checks and stale-revision protection.
+- The directory intentionally does not mutate inventory assignment. It is local
+  only until an authenticated 2.0 collaboration protocol is implemented.
+- Canonical commit 4b966d4 passed GitHub run 49933977384: 281/281 tests,
+  including 12 scanner and 6 People tests, with zero failures/errors/skips;
+  release compile, manifest and lint passed.
+- Published build 47 (2.0.0-alpha04) to existing Internal testing only. Play
+  confirmed it available to existing internal testers with no device loss.
+
+
+## Increment 6: signed custody and return (in progress)
+- Adds immutable scope-isolated ASSIGN and RETURN events with asset and person
+  snapshots, condition, notes, issuer identity and two real drawn signatures.
+  One active-custody lock per workspace/asset prevents conflicting handovers.
+- Custody and the local availability projection share the inventory Room
+  transaction: assignment becomes visibly Assigned, return restores the prior
+  stored availability, and failures roll back without partial state. Manual
+  Assigned selection, asset archive/status changes and person archive are
+  blocked while custody is active. Existing cloud inventory mutations are not
+  fabricated or changed by local custody operations.
+- Adds a real More > Custody workflow, signed return, immutable history and A4
+  PDF generation. The UI explicitly identifies custody as device-local; cloud
+  custody sync, multi-item handover and physical-device document validation
+  remain open.
+- Added repository concurrency/scope/stale-input/outbox regression tests,
+  migration checks, Compose handover/return coverage and PDF/signature tests.
+  Local release compile/manifest/lint passes; full GitHub verification is
+  required before this increment may be released.

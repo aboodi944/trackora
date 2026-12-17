@@ -115,6 +115,8 @@
     <string name="error_model_required">الطراز مطلوب.</string>
     <string name="error_stale_version">تم تعديل هذا الأصل من مكان آخر (الإصدار الحالي %1$d). أعد تحميل أحدث نسخة قبل الحفظ.</string>
     <string name="error_asset_not_found">تعذر العثور على سجل الأصل في مساحة العمل هذه.</string>
+    <string name="error_custody_required">استخدم الحيازة لتسليم هذا الأصل إلى شخص.</string>
+    <string name="error_custody_locked">أعد الأصل من خلال الحيازة قبل تغيير حالة التسليم أو الأرشفة.</string>
     <string name="reload_latest">إعادة تحميل الأحدث</string>
 
     <!-- Settings / Architecture -->
