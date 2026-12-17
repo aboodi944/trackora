@@ -108,6 +108,18 @@ class LocationsUiRobolectricTest {
             ui.onNodeWithText("Unassigned → North Clinic").assertExists()
             ui.onNodeWithText("Recorded by Fixture Operator").assertExists()
             ui.onNodeWithText("Approved move").assertExists()
+
+            ui.onNodeWithTag("locations_screen").performScrollToNode(hasTestTag("location_row_${location.id}"))
+            ui.waitUntil(10_000) {
+                ui.onAllNodes(hasTestTag("location_counts_${location.id}") and hasText("1 assets · 1 available"))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            click("location_assets_${location.id}")
+            ui.onNodeWithTag("location_asset_roster").assertExists()
+            ui.onNodeWithTag("location_asset_${asset.id}").assertExists()
+            ui.onNodeWithTag("location_asset_tag_${asset.id}").assertTextEquals("0007")
+            ui.onNodeWithTag("location_asset_serial_${asset.id}").assertTextEquals("0000123")
+            click("location_assets_close")
         } finally {
             store.clear()
             db.close()
@@ -140,6 +152,16 @@ class LocationsUiRobolectricTest {
             }
             click("nav_settings")
             click("open_locations")
+            val defaultLocation = runBlocking {
+                locations.locations(WorkspaceScope.DEFAULT).first().single()
+            }
+            ui.onNodeWithTag("locations_screen")
+                .performScrollToNode(hasTestTag("location_row_${defaultLocation.id}"))
+            ui.onNodeWithText("Default-only site").assertExists()
+            ui.onNodeWithTag("locations_search").performTextInput("missing")
+            ui.onNodeWithText("Default-only site").assertDoesNotExist()
+            ui.onNodeWithText("No locations match this search.").assertExists()
+            ui.onNodeWithTag("locations_search").performTextClearance()
             ui.onNodeWithText("Default-only site").assertExists()
 
             model.setWorkspace(WorkspaceScope.GUEST)
