@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class CompanyBrandingMigrationTest {
-    @Test fun versionSixCustodyRowsKeepDefaultBrandAndSettingsStartEmpty() = runBlocking {
+    @Test fun versionSixCustodyRowsKeepDefaultBrandAndSettingsStartEmpty() = runBlocking<Unit> {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "branding-${System.nanoTime()}.db"
         fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name)
@@ -22,12 +22,13 @@ class CompanyBrandingMigrationTest {
             .allowMainThreadQueries().build()
         val signature = "0.1,0.1;0.4,0.5"
         try {
-            open().use { current ->
+            val current = open()
+            try {
                 current.custodyDao().insertEvent(CustodyEvent(
                     "scope-a", "event-1", CustodyEvent.ASSIGN, "asset-1", "0007", "00007",
                     "person-1", "Fixture", "E-1", "Good", "", signature, "Issuer", signature, 10
                 ))
-            }
+            } finally { current.close() }
             SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null,
                 SQLiteDatabase.OPEN_READWRITE).use { sqlite ->
                 sqlite.execSQL("DROP TABLE company_branding")
@@ -49,12 +50,13 @@ class CompanyBrandingMigrationTest {
                 sqlite.execSQL("CREATE UNIQUE INDEX index_custody_events_workspaceId_assignmentEventId ON custody_events(workspaceId,assignmentEventId)")
                 sqlite.version = 6
             }
-            open().use { migrated ->
+            val migrated = open()
+            try {
                 val event = migrated.custodyDao().event("scope-a", "event-1")!!
                 assertEquals(CompanyBranding.DEFAULT_NAME, event.brandingName)
                 assertNull(event.brandingLogoPngBase64)
                 assertNull(migrated.brandingDao().current("scope-a"))
-            }
+            } finally { migrated.close() }
         } finally { context.deleteDatabase(name) }
     }
 }
