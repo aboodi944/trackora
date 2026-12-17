@@ -550,10 +550,15 @@ fun LocationsScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(asset.assetTag, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    asset.assetTag,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.testTag("location_asset_tag_${asset.id}")
+                                )
                                 Text(
                                     asset.serialNumber.ifBlank { asset.model },
-                                    style = MaterialTheme.typography.bodySmall
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.testTag("location_asset_serial_${asset.id}")
                                 )
                                 Text(
                                     stringResource(
