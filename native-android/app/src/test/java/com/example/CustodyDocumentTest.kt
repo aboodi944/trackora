@@ -5,8 +5,13 @@ import com.example.data.SignatureEncoding
 import com.example.ui.screens.CustodyDocument
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class CustodyDocumentTest {
     @Test fun signedEventProducesPdfAndRejectsTypedSignature() {
         val signature = "0.1,0.2;0.3,0.4;0.8,0.7"

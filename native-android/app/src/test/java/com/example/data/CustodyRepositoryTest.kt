@@ -87,10 +87,12 @@ class CustodyRepositoryTest {
 
     @Test fun activeCustodyBlocksPersonArchiveAndAssetManualAssignmentOrArchive() = runBlocking {
         val person = person(); val asset = asset()
+        val repo = AssetRepository(inventory.assetDao(), clock = { 22 })
+        assertEquals(AssetWriteResult.CustodyRequired, repo.createAsset(scope.id,
+            AssetDraft("LT-MANUAL", "Framework", "16", availability = AssetAvailability.ASSIGNED)))
         assertTrue(custody.assign(scope, asset.id, asset.version, person.id, draft, 20) { true } is CustodyResult.Saved)
         val currentPerson = people.get(scope, person.id) { true }!!
         assertEquals(PeopleResult.InCustody, people.setArchived(scope, currentPerson, true, 21) { true })
-        val repo = AssetRepository(inventory.assetDao(), clock = { 22 })
         assertEquals(AssetWriteResult.CustodyLocked, repo.setDeviceArchived(scope, asset.id, asset.version, true))
         val visible = repo.getAssetById(scope.id, asset.id)!!
         assertEquals(AssetWriteResult.CustodyLocked, repo.updateAsset(scope.id, asset.id, visible.version,

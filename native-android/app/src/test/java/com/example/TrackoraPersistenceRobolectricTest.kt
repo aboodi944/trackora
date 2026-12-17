@@ -62,7 +62,7 @@ class TrackoraPersistenceRobolectricTest {
                 serialNumber = " 00042190 ",
                 location = " Floor 3 ",
                 category = AssetCategory.LAPTOP,
-                availability = AssetAvailability.ASSIGNED
+                availability = AssetAvailability.AVAILABLE
             )
         )
 

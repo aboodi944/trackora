@@ -53,11 +53,12 @@ class CustodyUiRobolectricTest {
                 ) { MyApplicationTheme { TrackoraApp(model) } }
             }
             ui.waitUntil(10_000) { model.inventoryState.value.scope == owner && model.inventoryState.value.assets.size == 1 }
-            fun click(tag: String) {
+            fun click(tag: String, scroll: Boolean = false) {
                 ui.waitUntil(10_000) { ui.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-                ui.onNodeWithTag(tag).performScrollTo().performClick()
+                val node = ui.onNodeWithTag(tag)
+                if (scroll) node.performScrollTo().performClick() else node.performClick()
             }
-            click("nav_settings"); click("open_custody"); click("custody_new")
+            click("nav_settings"); click("open_custody", scroll = true); click("custody_new", scroll = true)
             ui.onNodeWithTag("custody_condition").performTextInput("Good")
             ui.onNodeWithTag("custody_issuer").performScrollTo().performTextInput("IT Supervisor")
             ui.onNodeWithTag("custody_signature_person").performScrollTo().performTouchInput {
@@ -69,7 +70,7 @@ class CustodyUiRobolectricTest {
             click("custody_save")
             ui.waitUntil(10_000) { runBlocking { custody.active(owner).first().size == 1 } }
             assertEquals(AssetAvailability.ASSIGNED.storageKey, model.inventoryState.value.assets.single().availability)
-            click("custody_return_${model.inventoryState.value.assets.single().id}")
+            click("custody_return_${model.inventoryState.value.assets.single().id}", scroll = true)
             ui.onNodeWithTag("custody_condition").performTextInput("Returned good")
             ui.onNodeWithTag("custody_issuer").performScrollTo().performTextInput("IT Supervisor")
             ui.onNodeWithTag("custody_signature_person").performScrollTo().performTouchInput {
