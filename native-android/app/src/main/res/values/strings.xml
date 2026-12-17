@@ -267,4 +267,11 @@
     <string name="locations_error_destination_unavailable">This destination is no longer active.</string>
     <string name="locations_error_custody">Return this asset through Custody before transferring its location.</string>
     <string name="locations_error_already_there">This asset is already at the selected location.</string>
+    <string name="locations_search">Search locations</string>
+    <string name="locations_empty_search">No locations match this search.</string>
+    <string name="locations_asset_counts">%1$d assets · %2$d available</string>
+    <string name="locations_transfer_count">Transfers received: %1$d</string>
+    <string name="locations_view_assets">View assets</string>
+    <string name="locations_assets_title">Assets at %1$s</string>
+    <string name="locations_asset_not_available">Not currently available</string>
 </resources>
