@@ -215,9 +215,32 @@ class OfflineEmulatorTest {
         }
         openViews()
         ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().size == 1 }
-        node("saved_view_name").performScrollTo().performTextReplacement(name)
-        node("saved_view_save").performScrollTo().performClick()
-        ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_apply_$name") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        val nameField = node("saved_view_name")
+        nameField.performScrollTo().assertIsDisplayed().performTextReplacement(name)
+        // Wait for the actual text and enabled Save action, not just the dialog's initial load.
+        ui.waitUntil(20000) {
+            nameField.fetchSemanticsNode().config[SemanticsProperties.EditableText].text == name &&
+                ui.onAllNodes(hasTestTag("saved_view_save") and isEnabled()).fetchSemanticsNodes().size == 1
+        }
+        val save = node("saved_view_save")
+        save.performScrollTo().assertIsDisplayed().assertIsEnabled()
+        assertEquals(name, nameField.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        save.performSemanticsAction(SemanticsActions.OnClick) { action ->
+            assertTrue("Saved Views Save action must be handled", action())
+        }
+        try {
+            ui.waitUntil(20000) {
+                if (ui.onAllNodesWithTag("saved_view_error").fetchSemanticsNodes().isNotEmpty()) {
+                    throw AssertionError("Saved Views returned an error after the enabled Save action")
+                }
+                ui.onAllNodes(hasTestTag("saved_view_apply_$name") and isEnabled()).fetchSemanticsNodes().size == 1
+            }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            val inputEnabled = ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().size
+            val saveEnabled = ui.onAllNodes(hasTestTag("saved_view_save") and isEnabled()).fetchSemanticsNodes().size
+            val savedPresent = ui.onAllNodesWithTag("saved_view_apply_$name").fetchSemanticsNodes().size
+            throw AssertionError("Saved Views Save timed out: inputEnabled=$inputEnabled saveEnabled=$saveEnabled savedPresent=$savedPresent", failure)
+        }
         ui.onNodeWithText(ui.activity.getString(R.string.saved_views_close)).performClick()
         search.performTextReplacement("not-present-fixture")
         ui.waitUntil(20000) { ui.onAllNodesWithTag("asset_item_EMU-701").fetchSemanticsNodes().isEmpty() }
