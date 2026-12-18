@@ -228,7 +228,9 @@ class TrackoraUiRobolectricTest {
         }
 
         // Detail screen preserves leading zeros in serial
-        composeRule.onNodeWithTag("detail_serial_value").assertTextContains("0008421")
+        composeRule.onNodeWithTag("detail_identity_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail_asset_tag_value").assertTextEquals("IT-0500")
+        composeRule.onNodeWithTag("detail_serial_value").assertTextEquals("0008421")
 
         // Trigger Archive confirmation dialog and confirm
         composeRule.onNodeWithTag("archive_asset_button").performScrollTo().performClick()
@@ -287,7 +289,14 @@ class TrackoraUiRobolectricTest {
             composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("detail_serial_value"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("detail_serial_value").assertTextContains("000008421")
+        composeRule.onNodeWithTag("detail_identity_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail_asset_tag_value").assertTextEquals("0000142")
+        composeRule.onNodeWithTag("detail_serial_value").assertTextEquals("000008421")
+        composeRule.onNodeWithTag("detail_location_value").assertTextEquals(location)
+        composeRule.onNodeWithTag("detail_status_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("edit_asset_button").assertHeightIsAtLeast(48.dp).assertIsDisplayed()
+        composeRule.onNodeWithTag("print_label_button").performScrollTo().assertHeightIsAtLeast(48.dp).assertIsDisplayed()
+        composeRule.onNodeWithTag("asset_transfer_history_button").performScrollTo().assertIsDisplayed()
         composeRule.runOnIdle { assertTrue(viewModel.inventoryState.value.scope == scope) }
     }
 
