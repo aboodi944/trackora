@@ -9,7 +9,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -49,6 +52,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.ui.AssetViewModel
+import com.example.ui.components.PrimaryNavigationLayout
+import com.example.ui.components.TrackoraNavigationRail
+import com.example.ui.components.primaryNavigationLayout
 import com.example.ui.screens.AddEditAssetScreen
 import com.example.ui.screens.AssetDetailScreen
 import com.example.ui.screens.AssetListScreen
@@ -112,17 +118,19 @@ fun TrackoraApp(
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route
 
-        val showBottomBar = currentRoute == ROUTE_HOME ||
+        val showPrimaryNavigation = currentRoute == ROUTE_HOME ||
             currentRoute == ROUTE_ASSETS ||
             currentRoute == ROUTE_AUDITS ||
             currentRoute == ROUTE_SETTINGS
 
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val navigationLayout = primaryNavigationLayout(maxWidth.value)
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (showBottomBar) {
+            if (showPrimaryNavigation && navigationLayout == PrimaryNavigationLayout.BOTTOM_BAR) {
                 NavigationBar(
                     containerColor = if (MaterialTheme.colorScheme.background == TrackoraDarkBg) Color(0xFF171A21) else Color.White,
                     modifier = Modifier.testTag("bottom_navigation")
@@ -216,6 +224,20 @@ fun TrackoraApp(
             }
         }
     ) { innerPadding ->
+        Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        if (showPrimaryNavigation && navigationLayout != PrimaryNavigationLayout.BOTTOM_BAR) {
+            TrackoraNavigationRail(
+                layout = navigationLayout,
+                currentRoute = currentRoute,
+                onSelect = { route ->
+                    navController.navigate(route) {
+                        popUpTo(ROUTE_HOME) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            )
+        }
         NavHost(
             navController = navController,
             startDestination = ROUTE_HOME,
@@ -223,7 +245,7 @@ fun TrackoraApp(
             exitTransition = { fadeOut(animationSpec = tween(150)) },
             popEnterTransition = { fadeIn(animationSpec = tween(180)) },
             popExitTransition = { fadeOut(animationSpec = tween(150)) },
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.weight(1f).fillMaxHeight()
         ) {
             composable(ROUTE_HOME) {
                 HomeScreen(
@@ -310,6 +332,8 @@ fun TrackoraApp(
                 )
             }
         }
+    }
+    }
     }
 }
 }
