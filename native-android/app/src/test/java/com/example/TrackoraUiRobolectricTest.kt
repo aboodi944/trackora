@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.runtime.mutableStateOf
 import com.example.ui.theme.ThemeMode
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -217,6 +218,10 @@ class TrackoraUiRobolectricTest {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("asset_item_IT-0500")).fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNodeWithTag("asset_card_tag", useUnmergedTree = true)
+            .assertIsDisplayed().assertTextEquals("IT-0500")
+        composeRule.onNodeWithTag("asset_card_serial", useUnmergedTree = true)
+            .assertIsDisplayed().assertTextEquals("0008421")
         composeRule.onNodeWithTag("asset_item_IT-0500").assertIsDisplayed().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("detail_serial_value")).fetchSemanticsNodes().isNotEmpty()
@@ -240,6 +245,50 @@ class TrackoraUiRobolectricTest {
             composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("asset_item_IT-0500")).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("asset_item_IT-0500").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
+    fun longArabicAssetCardPreservesExactIdentifiersAndOpensRecord() {
+        val scope = viewModel.inventoryState.value.scope
+        val location = "المكتب الرئيسي، الطابق الثاني، قسم تقنية المعلومات"
+        val result = kotlinx.coroutines.runBlocking {
+            AssetRepository(db.assetDao()).createAsset(
+                scope.id,
+                com.example.data.AssetDraft(
+                    assetTag = "0000142",
+                    manufacturer = "شركة تجهيزات تقنية المعلومات",
+                    model = "محطة عمل محمولة للاستخدام في القسم",
+                    serialNumber = "000008421",
+                    location = location
+                )
+            )
+        }
+        assertTrue(result is com.example.data.AssetWriteResult.Success)
+        composeRule.setContent {
+            MyApplicationTheme(darkTheme = true) { TrackoraApp(viewModel = viewModel) }
+        }
+        composeRule.waitUntil(10_000) {
+            viewModel.inventoryState.value.assets.any { it.assetTag == "0000142" }
+        }
+        composeRule.onNodeWithTag("nav_assets").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("asset_item_0000142"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("asset_card_tag", useUnmergedTree = true)
+            .assertIsDisplayed().assertTextEquals("0000142")
+        composeRule.onNodeWithTag("asset_card_serial", useUnmergedTree = true)
+            .assertIsDisplayed().assertTextEquals("000008421")
+        composeRule.onNodeWithTag("asset_card_location", useUnmergedTree = true)
+            .assertIsDisplayed().assertTextEquals(location)
+        composeRule.onNodeWithTag("asset_card_status", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("asset_item_0000142").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("detail_serial_value"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("detail_serial_value").assertTextContains("000008421")
+        composeRule.runOnIdle { assertTrue(viewModel.inventoryState.value.scope == scope) }
     }
 
     @Test
