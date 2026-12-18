@@ -126,6 +126,44 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("offline_status_card").assertIsDisplayed()
     }
 
+    @Test @Config(qualifiers = "en-w800dp-h900dp")
+    fun tabletUsesOriginalCompactRailAndKeepsWorkingDestinations() {
+        composeRule.setContent {
+            MyApplicationTheme { TrackoraApp(viewModel = viewModel) }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("primary_navigation_compact").assertIsDisplayed()
+        composeRule.onNodeWithTag("bottom_navigation").assertDoesNotExist()
+        composeRule.onNodeWithTag("nav_home").assertIsSelected()
+
+        composeRule.onNodeWithTag("nav_assets").performClick().assertIsSelected()
+        composeRule.onNodeWithTag("nav_audits").performClick().assertIsSelected()
+        composeRule.onNodeWithTag("audit_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_settings").performClick().assertIsSelected()
+        composeRule.onNodeWithTag("nav_home").performClick().assertIsSelected()
+        composeRule.onNodeWithTag("home_empty_card").assertIsDisplayed()
+
+        // A detail/form destination must have the full screen, as on phones.
+        composeRule.onNodeWithTag("home_add_asset_button").performClick()
+        composeRule.onNodeWithTag("primary_navigation_compact").assertDoesNotExist()
+        composeRule.onNodeWithTag("input_asset_tag").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w1024dp-h900dp")
+    fun wideArabicDarkLayoutUsesExpandedRailAndRealNavigation() {
+        composeRule.setContent {
+            MyApplicationTheme(darkTheme = true) { TrackoraApp(viewModel = viewModel) }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("primary_navigation_expanded").assertIsDisplayed()
+        composeRule.onNodeWithTag("bottom_navigation").assertDoesNotExist()
+        composeRule.onNodeWithTag("nav_home").assertIsSelected()
+        composeRule.onNodeWithTag("nav_audits").performClick().assertIsSelected()
+        composeRule.onNodeWithTag("audit_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_home").performClick().assertIsSelected()
+        composeRule.onNodeWithTag("home_empty_card").assertIsDisplayed()
+    }
+
     @Test
     fun `add asset, view details with leading zero serial, and archive via confirmation dialog`() {
         composeRule.setContent {
