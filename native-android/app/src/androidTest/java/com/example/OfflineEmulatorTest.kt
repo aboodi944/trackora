@@ -214,7 +214,17 @@ class OfflineEmulatorTest {
             ui.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
         }
         openViews()
-        ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        try {
+            ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            val dialogCount = ui.onAllNodesWithTag("saved_views_dialog", useUnmergedTree = true).fetchSemanticsNodes().size
+            val inputCount = ui.onAllNodesWithTag("saved_view_name", useUnmergedTree = true).fetchSemanticsNodes().size
+            val enabledCount = ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled(), useUnmergedTree = true).fetchSemanticsNodes().size
+            val loadingText = ui.activity.getString(R.string.saved_views_loading)
+            val loadingCount = ui.onAllNodesWithText(loadingText, useUnmergedTree = true).fetchSemanticsNodes().size
+            val storageErrorCount = ui.onAllNodesWithTag("saved_view_error", useUnmergedTree = true).fetchSemanticsNodes().size
+            throw AssertionError("Saved Views initial load timed out: dialog=$dialogCount input=$inputCount enabled=$enabledCount loading=$loadingCount error=$storageErrorCount", failure)
+        }
         val nameField = node("saved_view_name")
         nameField.performScrollTo().assertIsDisplayed().performTextReplacement(name)
         // Wait for the actual text and enabled Save action, not just the dialog's initial load.
