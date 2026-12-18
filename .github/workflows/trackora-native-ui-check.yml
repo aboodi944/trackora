@@ -1,7 +1,7 @@
 name: Trackora native UI verification
 on:
   push:
-    branches: [native-2.0, native-2.0-parity]
+    branches: [native-2.0, native-2.0-parity, native-2.0-original-details-verify-20261219]
     paths:
       - '.github/workflows/trackora-native-ui-check.yml'
       - 'native-android/app/src/main/**'
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.ref == 'refs/heads/native-2.0' || github.ref == 'refs/heads/native-2.0-parity'
+    if: github.ref == 'refs/heads/native-2.0' || github.ref == 'refs/heads/native-2.0-parity' || github.ref == 'refs/heads/native-2.0-original-details-verify-20261219'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
