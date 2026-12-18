@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelProvider
 import android.content.res.Configuration
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.runtime.mutableStateOf
 import com.example.ui.theme.ThemeMode
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
 import com.example.data.AssetRepository
@@ -125,6 +127,29 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("home_add_asset_button").assertIsDisplayed()
         composeRule.onNodeWithTag("offline_status_card").assertIsDisplayed()
     }
+
+    private fun checkOriginalHeader(darkTheme: Boolean) {
+        val scope = viewModel.inventoryState.value.scope
+        composeRule.setContent {
+            MyApplicationTheme(darkTheme = darkTheme) {
+                TrackoraApp(viewModel = viewModel)
+            }
+        }
+        composeRule.onNodeWithTag("home_brand_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("workspace_switcher_button")
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        composeRule.onNodeWithTag("workspace_option_${scope.id}").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("home_empty_card").assertIsDisplayed()
+        composeRule.runOnIdle { assertTrue(viewModel.inventoryState.value.scope == scope) }
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h800dp")
+    fun originalHeaderKeepsWorkspaceActionOnCompactPhone() = checkOriginalHeader(false)
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
+    fun originalHeaderKeepsWorkspaceActionInArabicDark() = checkOriginalHeader(true)
 
     @Test @Config(qualifiers = "en-w800dp-h900dp")
     fun tabletUsesOriginalCompactRailAndKeepsWorkingDestinations() {
