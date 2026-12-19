@@ -280,3 +280,12 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - Schema v9 adds `software_licenses` only. License keys are deliberately not stored until a
   protected design exists; seat assignment to people, renewal notifications and cloud sync remain
   pending. Legacy 1.x license records are never read.
+
+## Build 56 (2.0.0-alpha13): reservations
+
+- More → Reservations: book an available device for an employee or department with inclusive pickup/return dates.
+- Overlapping bookings for the same device are flagged in the form and rejected by the repository.
+- Devices must be in stock with no custody, archive or open repair. A booking never changes the asset.
+- Reschedule and cancel use exact revisions. "Mark handed over" requires the device to be in signed custody inside the booking window.
+- Upcoming/History tabs, search, and a pickup-window-open count. Stored locally (Room v10, `asset_reservations`); cloud sync not enabled.
+- Next: loans (return-by dates, extensions, signed return) integrated with custody.

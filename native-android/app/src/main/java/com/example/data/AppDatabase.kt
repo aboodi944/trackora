@@ -11,9 +11,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         AssetEntity::class, SyncMutationEntity::class, CustodyEvent::class, ActiveCustody::class,
         LocationEntity::class, AssetTransferEvent::class, CompanyBranding::class,
-        RepairTicket::class, RepairEvent::class, SoftwareLicense::class
+        RepairTicket::class, RepairEvent::class, SoftwareLicense::class, AssetReservation::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -23,6 +23,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun brandingDao(): CompanyBrandingDao
     abstract fun repairDao(): RepairDao
     abstract fun licenseDao(): LicenseDao
+    abstract fun reservationDao(): ReservationDao
 
     companion object {
         const val DATABASE_NAME = "trackora_2_inventory.db"
@@ -199,6 +200,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Equipment reservations are 2.0-only local records and never change asset rows.
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS asset_reservations (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, assetId TEXT NOT NULL,
+                    assetTag TEXT NOT NULL, serialNumber TEXT NOT NULL, kind TEXT NOT NULL,
+                    recipient TEXT NOT NULL, pickupDate TEXT NOT NULL, dueDate TEXT NOT NULL,
+                    state TEXT NOT NULL, revision INTEGER NOT NULL, createdAt INTEGER NOT NULL,
+                    updatedAt INTEGER NOT NULL, PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_asset_reservations_workspaceId_assetId_pickupDate ON asset_reservations(workspaceId, assetId, pickupDate)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_asset_reservations_workspaceId_state_pickupDate ON asset_reservations(workspaceId, state, pickupDate)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -206,7 +221,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                     // Intentionally NO fallbackToDestructiveMigration: schema upgrades must use explicit migrations.
                     .build()
                 INSTANCE = instance
@@ -219,7 +234,7 @@ abstract class AppDatabase : RoomDatabase() {
                 context.applicationContext,
                 AppDatabase::class.java
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .allowMainThreadQueries()
                 .build()
         }

@@ -19,7 +19,7 @@ class LicenseMigrationTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "licenses-${System.nanoTime()}.db"
         fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_8_9)
+            .addMigrations(AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10)
             .allowMainThreadQueries().build()
         try {
             val current = open()

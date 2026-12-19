@@ -69,7 +69,8 @@ fun SettingsScreen(
     onCustody: (() -> Unit)? = null,
     onLocations: (() -> Unit)? = null,
     onRepairs: (() -> Unit)? = null,
-    onLicenses: (() -> Unit)? = null
+    onLicenses: (() -> Unit)? = null,
+    onReservations: (() -> Unit)? = null
 ) {
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val authState by viewModel.authState.collectAsStateWithLifecycle()
@@ -150,6 +151,11 @@ fun SettingsScreen(
                 if (onLicenses != null) {
                     OutlinedButton(onClick = onLicenses, modifier = Modifier.fillMaxWidth().testTag("open_licenses")) {
                         Text(stringResource(R.string.licenses_title))
+                    }
+                }
+                if (onReservations != null) {
+                    OutlinedButton(onClick = onReservations, modifier = Modifier.fillMaxWidth().testTag("open_reservations")) {
+                        Text(stringResource(R.string.reservations_title))
                     }
                 }
                 CompanyBrandingCard(currentWorkspace, isCurrent = {
