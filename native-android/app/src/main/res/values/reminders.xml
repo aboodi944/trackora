@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminders_title">Reminders</string>
+    <string name="reminders_back">Back</string>
+    <string name="reminders_summary">Needs action · %1$d · Coming up · %2$d</string>
+    <string name="reminders_all">All</string>
+    <string name="reminders_kind_pickup">Pickups</string>
+    <string name="reminders_kind_loan">Loans</string>
+    <string name="reminders_kind_license">Renewals</string>
+    <string name="reminders_kind_stock">Stock</string>
+    <string name="reminders_pickup_today">Pickup window open since %1$s</string>
+    <string name="reminders_pickup_in">Pickup in %1$d days · %2$s</string>
+    <string name="reminders_loan_overdue">Return overdue by %1$d days · %2$s</string>
+    <string name="reminders_loan_due">Return due in %1$d days · %2$s</string>
+    <string name="reminders_license_expired">Renewal passed %1$d days ago · %2$s</string>
+    <string name="reminders_license_due">Renews in %1$d days · %2$s</string>
+    <string name="reminders_stock_out">Out of stock</string>
+    <string name="reminders_stock_low">%1$d below minimum</string>
+    <string name="reminders_open">Open</string>
+    <string name="reminders_empty">Nothing needs attention right now.</string>
+    <string name="reminders_local_notice">Built from records stored on this device.</string>
+</resources>

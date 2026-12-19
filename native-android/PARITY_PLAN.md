@@ -297,3 +297,9 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - Overdue and due-within-3-days counts. Overdue devices are listed first.
 - Devices go out and come back only through Custody with signatures; a loan never changes the asset or custody lock.
 - Returned tab compares the signed RETURN event with the due date (on time / N days late). Stored locally (Room v11, `custody_loans`).
+
+## Build 58 (2.0.0-alpha15): consumables and reminders
+
+- More → Consumables: items per location with minimum stock, stock in/out (never below zero), change minimum, low-stock filter and immutable movement history (Room v12: `consumables`, `stock_movements`).
+- More → Reminders: one read-only list of pickups within 7 days, overdue/due-soon loans, license renewals and low stock, sorted by urgency, each opening its screen.
+- Warranty reminders need asset purchase/warranty fields, which come with the asset financials increment.

@@ -68,6 +68,9 @@ import com.example.ui.screens.RepairsScreen
 import com.example.ui.screens.LicensesScreen
 import com.example.ui.screens.ReservationsScreen
 import com.example.ui.screens.LoansScreen
+import com.example.ui.screens.ConsumablesScreen
+import com.example.ui.screens.RemindersScreen
+import com.example.data.ReminderKind
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.TrackoraDarkBg
@@ -84,6 +87,8 @@ const val ROUTE_REPAIRS = "repairs"
 const val ROUTE_LICENSES = "licenses"
 const val ROUTE_RESERVATIONS = "reservations"
 const val ROUTE_LOANS = "loans"
+const val ROUTE_CONSUMABLES = "consumables"
+const val ROUTE_REMINDERS = "reminders"
 const val ROUTE_ADD_ASSET = "add_edit_asset"
 const val ROUTE_EDIT_ASSET = "add_edit_asset?assetId={assetId}"
 const val ROUTE_ASSET_DETAIL = "asset_detail/{assetId}"
@@ -297,7 +302,9 @@ fun TrackoraApp(
                     onRepairs = { navController.navigate(ROUTE_REPAIRS) { launchSingleTop = true } },
                     onLicenses = { navController.navigate(ROUTE_LICENSES) { launchSingleTop = true } },
                     onReservations = { navController.navigate(ROUTE_RESERVATIONS) { launchSingleTop = true } },
-                    onLoans = { navController.navigate(ROUTE_LOANS) { launchSingleTop = true } })
+                    onLoans = { navController.navigate(ROUTE_LOANS) { launchSingleTop = true } },
+                    onConsumables = { navController.navigate(ROUTE_CONSUMABLES) { launchSingleTop = true } },
+                    onReminders = { navController.navigate(ROUTE_REMINDERS) { launchSingleTop = true } })
             }
             composable(ROUTE_PEOPLE) {
                 PeopleScreen(viewModel, onBack = { navController.popBackStack() })
@@ -307,6 +314,20 @@ fun TrackoraApp(
             }
             composable(ROUTE_LOCATIONS) {
                 LocationsScreen(viewModel, onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_CONSUMABLES) {
+                ConsumablesScreen(viewModel, onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_REMINDERS) {
+                RemindersScreen(viewModel, onBack = { navController.popBackStack() }, onOpen = { kind ->
+                    val route = when (kind) {
+                        ReminderKind.PICKUP -> ROUTE_RESERVATIONS
+                        ReminderKind.LOAN -> ROUTE_LOANS
+                        ReminderKind.LICENSE -> ROUTE_LICENSES
+                        ReminderKind.STOCK -> ROUTE_CONSUMABLES
+                    }
+                    navController.navigate(route) { launchSingleTop = true }
+                })
             }
             composable(ROUTE_LOANS) {
                 LoansScreen(viewModel, onBack = { navController.popBackStack() })

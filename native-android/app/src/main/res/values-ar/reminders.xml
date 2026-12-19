@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminders_title">التذكيرات</string>
+    <string name="reminders_back">رجوع</string>
+    <string name="reminders_summary">تحتاج إجراء · %1$d · قادمة · %2$d</string>
+    <string name="reminders_all">الكل</string>
+    <string name="reminders_kind_pickup">الاستلام</string>
+    <string name="reminders_kind_loan">الإعارات</string>
+    <string name="reminders_kind_license">التجديدات</string>
+    <string name="reminders_kind_stock">المخزون</string>
+    <string name="reminders_pickup_today">فترة الاستلام مفتوحة منذ %1$s</string>
+    <string name="reminders_pickup_in">الاستلام بعد %1$d أيام · %2$s</string>
+    <string name="reminders_loan_overdue">الإرجاع متأخر %1$d أيام · %2$s</string>
+    <string name="reminders_loan_due">الإرجاع مستحق بعد %1$d أيام · %2$s</string>
+    <string name="reminders_license_expired">انقضى موعد التجديد منذ %1$d أيام · %2$s</string>
+    <string name="reminders_license_due">التجديد بعد %1$d أيام · %2$s</string>
+    <string name="reminders_stock_out">نفد المخزون</string>
+    <string name="reminders_stock_low">أقل من الحد الأدنى بـ %1$d</string>
+    <string name="reminders_open">فتح</string>
+    <string name="reminders_empty">لا شيء يحتاج إلى متابعة الآن.</string>
+    <string name="reminders_local_notice">مبنية من السجلات المحفوظة على هذا الجهاز.</string>
+</resources>

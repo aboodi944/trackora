@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stock_title">المواد الاستهلاكية</string>
+    <string name="stock_back">رجوع</string>
+    <string name="stock_needs_attention">يحتاج إلى متابعة · %1$d مخزون منخفض</string>
+    <string name="stock_local_notice">يُحفظ المخزون وسجل حركته على هذا الجهاز لمساحة العمل هذه.</string>
+    <string name="stock_add">إضافة مادة استهلاكية</string>
+    <string name="stock_name">اسم المادة *</string>
+    <string name="stock_location">الموقع *</string>
+    <string name="stock_opening">الكمية الأولية *</string>
+    <string name="stock_minimum">الحد الأدنى للمخزون *</string>
+    <string name="stock_save_item">حفظ المادة</string>
+    <string name="stock_cancel">إلغاء</string>
+    <string name="stock_search">المادة أو الموقع</string>
+    <string name="stock_on_hand">المتوفر %1$d · الحد الأدنى %2$d</string>
+    <string name="stock_low">مخزون منخفض</string>
+    <string name="stock_in">إضافة للمخزون</string>
+    <string name="stock_out">صرف من المخزون</string>
+    <string name="stock_edit_minimum">تعديل الحد الأدنى</string>
+    <string name="stock_amount">الكمية *</string>
+    <string name="stock_confirm">تأكيد الحركة</string>
+    <string name="stock_save_minimum">حفظ الحد الأدنى</string>
+    <string name="stock_history">سجل الحركة · %1$d</string>
+    <string name="stock_hide_history">إخفاء السجل</string>
+    <string name="stock_movement">%1$s · المتوفر %2$d · %3$s</string>
+    <string name="stock_saved">تم حفظ المخزون.</string>
+    <string name="stock_empty">لا توجد مواد استهلاكية بعد.</string>
+    <string name="stock_empty_low">لا توجد مواد تحت الحد الأدنى.</string>
+    <string name="stock_no_matches">لا توجد نتائج.</string>
+    <string name="stock_error_name">أدخل اسم المادة.</string>
+    <string name="stock_error_location">أدخل الموقع.</string>
+    <string name="stock_error_long">الاسم أو الموقع طويل جدًا.</string>
+    <string name="stock_error_number">أدخل عددًا صحيحًا، صفرًا أو أكثر.</string>
+    <string name="stock_error_duplicate">هذه المادة موجودة بالفعل في هذا الموقع.</string>
+    <string name="stock_error_insufficient">الكمية المصروفة تتجاوز المخزون المتاح.</string>
+    <string name="stock_error_full">وصلت هذه المادة إلى الحد الأقصى لسجل الحركة.</string>
+    <string name="stock_error_stale">تغيّرت المادة. حدّث القائمة.</string>
+    <string name="stock_error_workspace">تغيّرت مساحة العمل. لم يُحفظ أي شيء.</string>
+    <string name="stock_error_storage">تعذّر تحميل سجلات المخزون أو حفظها.</string>
+</resources>

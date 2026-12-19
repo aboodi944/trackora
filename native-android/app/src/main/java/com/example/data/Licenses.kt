@@ -92,7 +92,7 @@ object LicenseRules {
     const val DUE_SOON_DAYS = 30
     private val DATE = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$")
 
-    private fun westernDigits(raw: String) = buildString {
+    fun westernDigits(raw: String) = buildString {
         raw.trim().forEach { c ->
             append(when (c) {
                 in '٠'..'٩' -> '0' + (c - '٠')
