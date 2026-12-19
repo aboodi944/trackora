@@ -10,9 +10,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         AssetEntity::class, SyncMutationEntity::class, CustodyEvent::class, ActiveCustody::class,
-        LocationEntity::class, AssetTransferEvent::class, CompanyBranding::class
+        LocationEntity::class, AssetTransferEvent::class, CompanyBranding::class,
+        RepairTicket::class, RepairEvent::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -20,6 +21,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun custodyDao(): CustodyDao
     abstract fun locationTransferDao(): LocationTransferDao
     abstract fun brandingDao(): CompanyBrandingDao
+    abstract fun repairDao(): RepairDao
 
     companion object {
         const val DATABASE_NAME = "trackora_2_inventory.db"
@@ -160,6 +162,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Repair tickets and their immutable activity log are 2.0-only local records. Existing
+        // MAINTENANCE assets are left as they are (shown as "needs review" until a ticket exists).
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS repair_tickets (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, assetId TEXT NOT NULL,
+                    assetTag TEXT NOT NULL, serialNumber TEXT NOT NULL, issue TEXT NOT NULL,
+                    technician TEXT NOT NULL, costMilli INTEGER NOT NULL, status TEXT NOT NULL,
+                    loggedComplete INTEGER NOT NULL, revision INTEGER NOT NULL,
+                    createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, resolvedAt INTEGER,
+                    PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_repair_tickets_workspaceId_assetId_createdAt ON repair_tickets(workspaceId, assetId, createdAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_repair_tickets_workspaceId_status_updatedAt ON repair_tickets(workspaceId, status, updatedAt)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS repair_events (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, ticketId TEXT NOT NULL,
+                    assetId TEXT NOT NULL, status TEXT NOT NULL, technician TEXT NOT NULL,
+                    costMilli INTEGER NOT NULL, note TEXT NOT NULL, createdAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_repair_events_workspaceId_ticketId_createdAt ON repair_events(workspaceId, ticketId, createdAt)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -167,7 +191,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                     // Intentionally NO fallbackToDestructiveMigration: schema upgrades must use explicit migrations.
                     .build()
                 INSTANCE = instance
@@ -180,7 +204,7 @@ abstract class AppDatabase : RoomDatabase() {
                 context.applicationContext,
                 AppDatabase::class.java
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .allowMainThreadQueries()
                 .build()
         }
