@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.ref == 'refs/heads/native-2.0' || github.ref == 'refs/heads/native-2.0-parity'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/native-2.0' || github.ref == 'refs/heads/native-2.0-parity'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
