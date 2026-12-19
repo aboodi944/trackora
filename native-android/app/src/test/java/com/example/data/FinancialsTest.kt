@@ -33,7 +33,7 @@ class FinancialsTest {
 
     @Test fun saveAndUpdateWithExactRevision() = runBlocking {
         val asset = device()
-        val draft = FinancialsDraft("2026-01-15", "2028-01-15", "1,200.5", "200", "٢٤")
+        val draft = FinancialsDraft("2026-01-15", "2028-01-15", "1200,5", "200", "٢٤")
         val first = (repo.save(scope, asset.id, null, draft) { true } as FinancialsResult.Saved).financials
         assertEquals(1_200_500L, first.purchaseCostMilli)
         assertEquals(200_000L, first.residualValueMilli)

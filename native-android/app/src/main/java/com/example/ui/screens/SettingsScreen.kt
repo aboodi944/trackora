@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -73,7 +74,8 @@ fun SettingsScreen(
     onReservations: (() -> Unit)? = null,
     onLoans: (() -> Unit)? = null,
     onConsumables: (() -> Unit)? = null,
-    onReminders: (() -> Unit)? = null
+    onReminders: (() -> Unit)? = null,
+    onData: (() -> Unit)? = null
 ) {
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val authState by viewModel.authState.collectAsStateWithLifecycle()
@@ -131,50 +133,20 @@ fun SettingsScreen(
                     .widthIn(max = 600.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (onPeople != null) {
-                    OutlinedButton(onClick = onPeople, modifier = Modifier.fillMaxWidth().testTag("open_people")) {
-                        Text(stringResource(R.string.people_title))
-                    }
-                }
-                if (onCustody != null) {
-                    OutlinedButton(onClick = onCustody, modifier = Modifier.fillMaxWidth().testTag("open_custody")) {
-                        Text(stringResource(R.string.custody_title))
-                    }
-                }
-                if (onLocations != null) {
-                    OutlinedButton(onClick = onLocations, modifier = Modifier.fillMaxWidth().testTag("open_locations")) {
-                        Text(stringResource(R.string.locations_title))
-                    }
-                }
-                if (onRepairs != null) {
-                    OutlinedButton(onClick = onRepairs, modifier = Modifier.fillMaxWidth().testTag("open_repairs")) {
-                        Text(stringResource(R.string.repairs_report_title))
-                    }
-                }
-                if (onLicenses != null) {
-                    OutlinedButton(onClick = onLicenses, modifier = Modifier.fillMaxWidth().testTag("open_licenses")) {
-                        Text(stringResource(R.string.licenses_title))
-                    }
-                }
-                if (onReservations != null) {
-                    OutlinedButton(onClick = onReservations, modifier = Modifier.fillMaxWidth().testTag("open_reservations")) {
-                        Text(stringResource(R.string.reservations_title))
-                    }
-                }
-                if (onLoans != null) {
-                    OutlinedButton(onClick = onLoans, modifier = Modifier.fillMaxWidth().testTag("open_loans")) {
-                        Text(stringResource(R.string.loans_title))
-                    }
-                }
-                if (onConsumables != null) {
-                    OutlinedButton(onClick = onConsumables, modifier = Modifier.fillMaxWidth().testTag("open_consumables")) {
-                        Text(stringResource(R.string.stock_title))
-                    }
-                }
-                if (onReminders != null) {
-                    OutlinedButton(onClick = onReminders, modifier = Modifier.fillMaxWidth().testTag("open_reminders")) {
-                        Text(stringResource(R.string.reminders_title))
-                    }
+                val operations = listOfNotNull(
+                    onPeople?.let { Triple("open_people", R.string.people_title to R.string.menu_people_sub, it) },
+                    onCustody?.let { Triple("open_custody", R.string.custody_title to R.string.menu_custody_sub, it) },
+                    onReminders?.let { Triple("open_reminders", R.string.reminders_title to R.string.menu_reminders_sub, it) },
+                    onLoans?.let { Triple("open_loans", R.string.loans_title to R.string.menu_loans_sub, it) },
+                    onReservations?.let { Triple("open_reservations", R.string.reservations_title to R.string.menu_reservations_sub, it) },
+                    onRepairs?.let { Triple("open_repairs", R.string.repairs_report_title to R.string.menu_repairs_sub, it) },
+                    onLocations?.let { Triple("open_locations", R.string.locations_title to R.string.menu_locations_sub, it) },
+                    onConsumables?.let { Triple("open_consumables", R.string.stock_title to R.string.menu_stock_sub, it) },
+                    onLicenses?.let { Triple("open_licenses", R.string.licenses_title to R.string.menu_licenses_sub, it) }
+                )
+                if (operations.isNotEmpty()) MenuGroup(stringResource(R.string.menu_operations), operations)
+                onData?.let {
+                    MenuGroup(stringResource(R.string.menu_data), listOf(Triple("open_data", R.string.data_title to R.string.menu_data_sub, it)))
                 }
                 CompanyBrandingCard(currentWorkspace, isCurrent = {
                     viewModel.inventoryState.value.scope == currentWorkspace
@@ -502,6 +474,28 @@ internal fun PrivacyAndAccountCard(
                     modifier = Modifier.testTag("privacy_link_error")
                         .semantics { liveRegion = LiveRegionMode.Polite }
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun MenuGroup(title: String, rows: List<Triple<String, Pair<Int, Int>, () -> Unit>>) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp))
+        Card(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) {
+            rows.forEachIndexed { index, (tag, labels, onClick) ->
+                if (index > 0) androidx.compose.material3.HorizontalDivider()
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).testTag(tag)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text(stringResource(labels.first), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(labels.second), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

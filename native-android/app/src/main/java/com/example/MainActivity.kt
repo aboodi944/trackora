@@ -70,6 +70,8 @@ import com.example.ui.screens.ReservationsScreen
 import com.example.ui.screens.LoansScreen
 import com.example.ui.screens.ConsumablesScreen
 import com.example.ui.screens.RemindersScreen
+import com.example.ui.screens.DataTransferScreen
+import com.example.ui.screens.BackupSection
 import com.example.data.ReminderKind
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.ThemeMode
@@ -89,6 +91,7 @@ const val ROUTE_RESERVATIONS = "reservations"
 const val ROUTE_LOANS = "loans"
 const val ROUTE_CONSUMABLES = "consumables"
 const val ROUTE_REMINDERS = "reminders"
+const val ROUTE_DATA = "data"
 const val ROUTE_ADD_ASSET = "add_edit_asset"
 const val ROUTE_EDIT_ASSET = "add_edit_asset?assetId={assetId}"
 const val ROUTE_ASSET_DETAIL = "asset_detail/{assetId}"
@@ -304,7 +307,8 @@ fun TrackoraApp(
                     onReservations = { navController.navigate(ROUTE_RESERVATIONS) { launchSingleTop = true } },
                     onLoans = { navController.navigate(ROUTE_LOANS) { launchSingleTop = true } },
                     onConsumables = { navController.navigate(ROUTE_CONSUMABLES) { launchSingleTop = true } },
-                    onReminders = { navController.navigate(ROUTE_REMINDERS) { launchSingleTop = true } })
+                    onReminders = { navController.navigate(ROUTE_REMINDERS) { launchSingleTop = true } },
+                    onData = { navController.navigate(ROUTE_DATA) { launchSingleTop = true } })
             }
             composable(ROUTE_PEOPLE) {
                 PeopleScreen(viewModel, onBack = { navController.popBackStack() })
@@ -314,6 +318,10 @@ fun TrackoraApp(
             }
             composable(ROUTE_LOCATIONS) {
                 LocationsScreen(viewModel, onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_DATA) {
+                DataTransferScreen(viewModel, onBack = { navController.popBackStack() },
+                    backupSection = { BackupSection(viewModel) })
             }
             composable(ROUTE_CONSUMABLES) {
                 ConsumablesScreen(viewModel, onBack = { navController.popBackStack() })
