@@ -1,0 +1,85 @@
+name: Trackora release bundle with Firebase config (encrypted handoff)
+# The Firebase config arrives encrypted to a key pair that exists only inside this
+# job; the finished bundle leaves encrypted to the requester's public key. Nothing
+# readable is ever committed. The real upload key never touches GitHub.
+on:
+  push:
+    branches: [native-2.0-release-52]
+    paths: ['.github/workflows/trackora-release-bundle-firebase.yml']
+permissions:
+  contents: write
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish this job's one-time public key
+        shell: bash
+        run: |
+          set -euo pipefail
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$RUNNER_TEMP/job.key" 2>/dev/null
+          openssl pkey -in "$RUNNER_TEMP/job.key" -pubout -out "$RUNNER_TEMP/job.pub"
+          git config --global user.name github-actions; git config --global user.email actions@github.com
+          d="$RUNNER_TEMP/pubrepo"; mkdir "$d"; cd "$d"; git init -q; git checkout -q -b handoff
+          cp "$RUNNER_TEMP/job.pub" job.pub; echo "${GITHUB_RUN_ID}" > run_id
+          git add . && git commit -qm "one-time public key for run ${GITHUB_RUN_ID}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" handoff:native-2.0-release-52-handoff-pub
+      - name: Wait for the encrypted Firebase config
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 80); do
+            if git fetch -q origin "+refs/heads/native-2.0-release-52-handoff-in:refs/remotes/origin/hin" 2>/dev/null \
+               && [ "$(git show origin/hin:run_id 2>/dev/null)" = "${GITHUB_RUN_ID}" ]; then
+              mkdir -p "$RUNNER_TEMP/in"
+              for f in key.enc gs.enc client.pub; do git show "origin/hin:$f" > "$RUNNER_TEMP/in/$f"; done
+              echo "received"; exit 0
+            fi
+            sleep 15
+          done
+          echo "timed out waiting for config"; exit 1
+      - name: Decrypt config into the release source set
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          openssl pkeyutl -decrypt -inkey "$RUNNER_TEMP/job.key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+            -in "$RUNNER_TEMP/in/key.enc" -out "$RUNNER_TEMP/aes.key"
+          mkdir -p native-android/app/src/release
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "file:$RUNNER_TEMP/aes.key" \
+            -in "$RUNNER_TEMP/in/gs.enc" -out native-android/app/src/release/google-services.json
+          python3 -c "import json;d=json.load(open('native-android/app/src/release/google-services.json'));assert any(c['client_info']['android_client_info']['package_name']=='com.trackora.itassets' for c in d['client'])" && echo "config valid"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+          cache-disabled: true
+      - name: Build release bundle with a throwaway key
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36.1' 'build-tools;36.0.0' >/dev/null
+          export KEYSTORE_PATH="$RUNNER_TEMP/throwaway.jks" STORE_PASSWORD="throwaway-pass" KEY_PASSWORD="throwaway-pass"
+          keytool -genkeypair -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" \
+            -alias upload -keyalg RSA -keysize 2048 -validity 2 -dname "CN=throwaway" >/dev/null
+          gradle -p native-android -PtrackoraStandalone=true --no-configuration-cache --no-daemon --max-workers=2 :app:bundleRelease
+          rm -f native-android/app/src/release/google-services.json
+          grep -rl "default_web_client_id" native-android/app/build/intermediates 2>/dev/null | head -1 && echo "web client id compiled in"
+      - name: Return the bundle encrypted to the requester
+        shell: bash
+        run: |
+          set -euo pipefail
+          o="$RUNNER_TEMP/outrepo"; mkdir "$o"
+          openssl rand -hex 32 > "$RUNNER_TEMP/out.key"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass "file:$RUNNER_TEMP/out.key" \
+            -in native-android/app/build/outputs/bundle/release/app-release.aab -out "$o/aab.enc"
+          openssl pkeyutl -encrypt -pubin -inkey "$RUNNER_TEMP/in/client.pub" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+            -in "$RUNNER_TEMP/out.key" -out "$o/key.enc"
+          cd "$o"; git init -q; git checkout -q -b out; echo "${GITHUB_RUN_ID}" > run_id
+          git add . && git commit -qm "encrypted bundle for run ${GITHUB_RUN_ID}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" out:native-2.0-release-52-handoff-out
