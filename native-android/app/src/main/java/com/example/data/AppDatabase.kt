@@ -10,15 +10,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         AssetEntity::class, SyncMutationEntity::class, CustodyEvent::class, ActiveCustody::class,
-        LocationEntity::class, AssetTransferEvent::class
+        LocationEntity::class, AssetTransferEvent::class, CompanyBranding::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun assetDao(): AssetDao
     abstract fun custodyDao(): CustodyDao
     abstract fun locationTransferDao(): LocationTransferDao
+    abstract fun brandingDao(): CompanyBrandingDao
 
     companion object {
         const val DATABASE_NAME = "trackora_2_inventory.db"
@@ -146,6 +147,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Branding is 2.0 workspace-local. Custody rows keep the exact name/logo snapshot used
+        // when signed so later settings edits cannot rewrite historical documents.
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS company_branding (
+                    workspaceId TEXT NOT NULL, companyName TEXT NOT NULL,
+                    logoPngBase64 TEXT, revision INTEGER NOT NULL, updatedAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId))""")
+                db.execSQL("ALTER TABLE custody_events ADD COLUMN brandingName TEXT NOT NULL DEFAULT 'Trackora'")
+                db.execSQL("ALTER TABLE custody_events ADD COLUMN brandingLogoPngBase64 TEXT")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -153,7 +167,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     // Intentionally NO fallbackToDestructiveMigration: schema upgrades must use explicit migrations.
                     .build()
                 INSTANCE = instance
@@ -166,7 +180,7 @@ abstract class AppDatabase : RoomDatabase() {
                 context.applicationContext,
                 AppDatabase::class.java
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .allowMainThreadQueries()
                 .build()
         }

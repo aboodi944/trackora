@@ -1,0 +1,15 @@
+<resources>
+    <string name="branding_title">Company branding</string>
+    <string name="branding_notice">Used on new signed custody PDFs in this workspace. Each signed record keeps its original branding snapshot. Stored on this device; cloud branding sync is not enabled.</string>
+    <string name="branding_company_name">Company name</string>
+    <string name="branding_choose_logo">Choose logo</string>
+    <string name="branding_replace_logo">Replace logo</string>
+    <string name="branding_remove_logo">Remove logo</string>
+    <string name="branding_logo_preview">Company logo preview</string>
+    <string name="branding_save">Save branding</string>
+    <string name="branding_saved">Company branding saved for this workspace.</string>
+    <string name="branding_invalid">Enter a valid company name.</string>
+    <string name="branding_logo_invalid">Choose a valid PNG or JPEG logo up to 2 MB and 2048 × 2048 pixels.</string>
+    <string name="branding_stale">Branding changed. Review the current values and try again.</string>
+    <string name="branding_workspace_changed">The workspace changed. Branding was not saved.</string>
+</resources>

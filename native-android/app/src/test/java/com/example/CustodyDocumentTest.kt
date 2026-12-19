@@ -34,5 +34,7 @@ class CustodyDocumentTest {
         val batched = event.copy(batchId = "batch-1")
         assertNotEquals(code, CustodyDocument.recordCode(batched))
         assertNotEquals(CustodyDocument.recordCode(batched), CustodyDocument.recordCode(batched.copy(batchId = "batch-2")))
+        assertEquals(code, CustodyDocument.recordCode(event.copy(brandingName = "Trackora")))
+        assertNotEquals(code, CustodyDocument.recordCode(event.copy(brandingName = "Fixture Business")))
     }
 }
