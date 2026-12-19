@@ -115,6 +115,10 @@ fun LicensesScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
     var editing by remember(scope, generation) { mutableStateOf<SoftwareLicense?>(null) }
     var formOpen by remember(scope, generation) { mutableStateOf(false) }
     var notice by remember(scope, generation) { mutableStateOf<Int?>(null) }
+    var seatsFor by remember(scope, generation) { mutableStateOf<String?>(null) }
+    val seatRepository = rememberLicenseSeatRepository()
+    val seatFlow = remember(seatRepository, scope) { seatRepository.seats(scope) }
+    val seats by seatFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     fun current(): Boolean = viewModel.inventoryState.value.let { it.scope == scope && it.generation == generation }
 
@@ -198,9 +202,23 @@ fun LicensesScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                     LicenseCard(license, today, onClick = {
                         if (current()) { editing = license; notice = null; formOpen = true }
                     })
+                    if (!license.archived) {
+                        TextButton(onClick = { if (current()) seatsFor = license.id },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("license_people_${license.id}")) {
+                            Text(stringResource(R.string.seats_button, seats.count { it.licenseId == license.id }))
+                        }
+                    }
                 }
             }
         }
+    }
+
+    seatsFor?.let { id ->
+        val license = rows.firstOrNull { it.id == id && !it.archived }
+        if (license == null) seatsFor = null else LicenseSeatsDialog(
+            repository = seatRepository, license = license, seats = seats.filter { it.licenseId == id && it.workspaceId == scope.id },
+            scope = scope, isCurrent = ::current, onClose = { seatsFor = null }
+        )
     }
 
     if (formOpen) {

@@ -47,4 +47,19 @@
     <string name="licenses_error_stale">تغيّر هذا الترخيص. راجعه وحاول مرة أخرى.</string>
     <string name="licenses_error_workspace">تغيّرت مساحة العمل. لم يتم حفظ الترخيص.</string>
     <string name="licenses_error_storage">تعذّر تحميل التراخيص أو حفظها.</string>
+    <string name="seats_button">الأشخاص المعيّنون · %1$d</string>
+    <string name="seats_hint">كل شخص معيّن يستخدم مقعدًا واحدًا. يمكن احتساب المقاعد غير المسماة في نموذج الترخيص.</string>
+    <string name="seats_assigned">المعيّنون · %1$d</string>
+    <string name="seats_none">لم يُعيَّن أحد بعد.</string>
+    <string name="seats_remove">إزالة</string>
+    <string name="seats_add">تعيين شخص</string>
+    <string name="seats_search">ابحث في الأشخاص</string>
+    <string name="seats_no_people">لا يوجد أشخاص مطابقون. أضف الأشخاص من دليل الأشخاص.</string>
+    <string name="seats_close">تم</string>
+    <string name="seats_error_full">جميع المقاعد مستخدمة. أضف مقاعد من نموذج الترخيص أولًا.</string>
+    <string name="seats_error_assigned">لهذا الشخص مقعد بالفعل.</string>
+    <string name="seats_error_person">هذا الشخص لم يعد متاحًا.</string>
+    <string name="seats_error_stale">تغيّر الترخيص. حاول مرة أخرى.</string>
+    <string name="seats_error_workspace">تغيّرت مساحة العمل. لم يُحفظ أي شيء.</string>
+    <string name="seats_error_storage">تعذّر حفظ المقاعد.</string>
 </resources>

@@ -232,6 +232,8 @@ class LicenseRepository(
                     val current = dao.license(scope.id, existingId) ?: return@withTransaction LicenseResult.NotFound
                     if (expectedRevision == null || current.revision != expectedRevision || current.archived)
                         return@withTransaction LicenseResult.Stale
+                    if (used < db.licenseSeatDao().count(scope.id, existingId))
+                        return@withTransaction LicenseResult.Invalid(LicenseError.USED_SEATS)
                     val updatedAt = maxOf(now, current.updatedAt)
                     if (dao.update(scope.id, existingId, expectedRevision, name, vendor, category.key, total, used,
                             cost, renewal, notes, updatedAt) != 1) return@withTransaction LicenseResult.Stale

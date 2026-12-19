@@ -47,4 +47,19 @@
     <string name="licenses_error_stale">This license changed. Review it and try again.</string>
     <string name="licenses_error_workspace">The workspace changed. The license was not saved.</string>
     <string name="licenses_error_storage">Licenses could not be loaded or saved.</string>
+    <string name="seats_button">Assigned people · %1$d</string>
+    <string name="seats_hint">Each assigned person uses one seat. Unnamed seats can still be counted in the license form.</string>
+    <string name="seats_assigned">Assigned · %1$d</string>
+    <string name="seats_none">No one is assigned yet.</string>
+    <string name="seats_remove">Remove</string>
+    <string name="seats_add">Assign a person</string>
+    <string name="seats_search">Search people</string>
+    <string name="seats_no_people">No matching people. Add people in the People directory.</string>
+    <string name="seats_close">Done</string>
+    <string name="seats_error_full">All seats are in use. Add seats in the license form first.</string>
+    <string name="seats_error_assigned">This person already has a seat.</string>
+    <string name="seats_error_person">This person is no longer available.</string>
+    <string name="seats_error_stale">The license changed. Try again.</string>
+    <string name="seats_error_workspace">The workspace changed. Nothing was saved.</string>
+    <string name="seats_error_storage">Seats could not be saved.</string>
 </resources>
