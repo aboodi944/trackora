@@ -251,3 +251,20 @@ src/i18n/translations.ts, src/services. All references are source code only.
   cloud organization propagation remain pending until separately implemented
   and verified. Build 51 remains the active Internal release; this candidate is
   not published.
+
+### Repairs and maintenance tickets — build 54 candidate
+
+- Rebuilds Trackora 1.x "Repairs & RMA" natively: per-device tickets with issue, technician,
+  total cost (up to three decimals; Western or Arabic-Indic digits) and Open → In progress →
+  Resolved status, plus "Log completed work" for past repairs that never changes the device.
+- Same rules as 1.x: one active ticket per device; tickets open only from stock (available or
+  under maintenance, not archived, no custody); starting work needs a technician; resolving needs
+  a work note; In progress cannot return to Open; at most 100 tickets per device. Resolving returns
+  the device to stock only when "tested and ready" is chosen and no other ticket is active.
+- Every change appends an immutable activity row. Tickets update only at the exact revision and
+  the device moves between AVAILABLE and MAINTENANCE through the normal versioned asset update and
+  ASSET outbox mutation in the same transaction. Workspace scope and session changes fail closed.
+- Asset Details shows "Repairs (n)" with history, activity and actions; More → Repair tickets
+  lists Active, Needs review (maintenance without a ticket) and Resolved, with search.
+- Schema v8 adds `repair_tickets` and `repair_events` only; existing rows are untouched.
+  Repair records are local to the device; cloud repair sync, cost reports and printing remain pending.
