@@ -60,4 +60,10 @@
     <string name="restore_not_empty">This workspace already has records. Restore into an empty workspace.</string>
     <string name="restore_workspace_changed">The workspace changed. Restore stopped.</string>
     <string name="restore_failed">Restore failed. Nothing in the device list was changed.</string>
+    <string name="guide_title">Getting started</string>
+    <string name="guide_step_1">1. Add or scan your first device, or import a CSV list.</string>
+    <string name="guide_step_2">2. Add employees in People.</string>
+    <string name="guide_step_3">3. Hand over devices in Custody with a signature.</string>
+    <string name="guide_step_4">4. Create a backup file from Data and backup.</string>
+    <string name="guide_import">Import devices from CSV</string>
 </resources>

@@ -282,7 +282,8 @@ fun TrackoraApp(
                             restoreState = true
                         }
                     },
-                    onNavigateToDetail = { assetId -> navController.navigate("asset_detail/$assetId") }
+                    onNavigateToDetail = { assetId -> navController.navigate("asset_detail/$assetId") },
+                    onNavigateToImport = { navController.navigate(ROUTE_DATA) { launchSingleTop = true } }
                 )
             }
             composable(ROUTE_ASSETS) {

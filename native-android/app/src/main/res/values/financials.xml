@@ -35,4 +35,19 @@
     <string name="reminders_warranty_due">Warranty ends in %1$d days · %2$s</string>
     <string name="home_value_totals">Book value %1$s of %2$s purchase cost</string>
     <string name="home_value_warranty">Warranties ending within 60 days · %1$d · expired · %2$d</string>
+    <string name="filter_warranty">Warranty ending · %1$d</string>
+    <string name="specs_title">Specifications</string>
+    <string name="specs_empty">No specifications yet.</string>
+    <string name="specs_edit">Edit specifications</string>
+    <string name="specs_processor">Processor</string>
+    <string name="specs_ram">RAM</string>
+    <string name="specs_storage">Storage</string>
+    <string name="specs_os">Operating system</string>
+    <string name="specs_mac">MAC address</string>
+    <string name="specs_ip">IP address</string>
+    <string name="specs_department">Department</string>
+    <string name="specs_notes">Notes</string>
+    <string name="specs_error_long">A value is too long.</string>
+    <string name="specs_error_mac">Use a MAC address like AA:BB:CC:DD:EE:FF.</string>
+    <string name="specs_error_ip">Enter a valid IPv4 or IPv6 address.</string>
 </resources>

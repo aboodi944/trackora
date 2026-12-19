@@ -35,4 +35,19 @@
     <string name="reminders_warranty_due">ينتهي الضمان بعد %1$d أيام · %2$s</string>
     <string name="home_value_totals">القيمة الدفترية %1$s من تكلفة شراء %2$s</string>
     <string name="home_value_warranty">ضمانات تنتهي خلال 60 يومًا · %1$d · منتهية · %2$d</string>
+    <string name="filter_warranty">ضمان ينتهي · %1$d</string>
+    <string name="specs_title">المواصفات</string>
+    <string name="specs_empty">لا توجد مواصفات بعد.</string>
+    <string name="specs_edit">تعديل المواصفات</string>
+    <string name="specs_processor">المعالج</string>
+    <string name="specs_ram">الذاكرة</string>
+    <string name="specs_storage">التخزين</string>
+    <string name="specs_os">نظام التشغيل</string>
+    <string name="specs_mac">عنوان MAC</string>
+    <string name="specs_ip">عنوان IP</string>
+    <string name="specs_department">القسم</string>
+    <string name="specs_notes">ملاحظات</string>
+    <string name="specs_error_long">إحدى القيم طويلة جدًا.</string>
+    <string name="specs_error_mac">استخدم عنوان MAC مثل AA:BB:CC:DD:EE:FF.</string>
+    <string name="specs_error_ip">أدخل عنوان IPv4 أو IPv6 صحيحًا.</string>
 </resources>

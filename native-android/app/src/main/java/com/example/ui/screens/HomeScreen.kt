@@ -100,7 +100,8 @@ fun HomeScreen(
     onNavigateToAssets: () -> Unit,
     onNavigateToAdd: () -> Unit,
     onNavigateToScan: () -> Unit,
-    onNavigateToDetail: (String) -> Unit
+    onNavigateToDetail: (String) -> Unit,
+    onNavigateToImport: (() -> Unit)? = null
 ) {
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val currentWorkspace = state.scope
@@ -258,6 +259,19 @@ fun HomeScreen(
                                 )
                                 Spacer(modifier = Modifier.height(20.dp))
                                 HomeInventoryActions(onScan = ::scan, onAdd = onNavigateToAdd)
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Column(Modifier.fillMaxWidth().testTag("home_getting_started"),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(stringResource(R.string.guide_title), fontWeight = FontWeight.SemiBold)
+                                    listOf(R.string.guide_step_1, R.string.guide_step_2, R.string.guide_step_3, R.string.guide_step_4)
+                                        .forEach { Text(stringResource(it), style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    if (onNavigateToImport != null) {
+                                        TextButton(onClick = onNavigateToImport, modifier = Modifier.testTag("home_import_button")) {
+                                            Text(stringResource(R.string.guide_import))
+                                        }
+                                    }
+                                }
                             }
                         }
                     } else {

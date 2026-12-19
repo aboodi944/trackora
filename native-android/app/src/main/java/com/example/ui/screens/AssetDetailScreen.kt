@@ -314,6 +314,7 @@ fun AssetDetailScreen(
                     AssetTransferHistoryButton(viewModel, currentAsset)
                     AssetRepairsButton(viewModel, currentAsset)
                     AssetFinancialsCard(viewModel, currentAsset)
+                    AssetSpecsCard(viewModel, currentAsset)
                     OutlinedButton(
                         onClick = { showArchiveDialog = true },
                         shape = RoundedCornerShape(10.dp),

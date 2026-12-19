@@ -111,7 +111,18 @@ fun AssetListScreen(
     val selectedCategory = state.selectedCategory
     val selectedAvailability = state.selectedAvailability
     val showArchived = state.showArchived
-    val assets = remember(state) { state.computeFilteredAssets() }
+    val filteredAssets = remember(state) { state.computeFilteredAssets() }
+    var warrantyOnly by remember(state.scope, state.generation) { mutableStateOf(false) }
+    val financialsRepository = rememberFinancialsRepository()
+    val financialsFlow = remember(financialsRepository, state.scope) { financialsRepository.all(state.scope) }
+    val financialRecords by financialsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val warrantyToday = LocalLicenseToday.current?.invoke() ?: com.example.data.LicenseRules.today()
+    val warrantyIds = financialRecords.filter {
+        it.workspaceId == state.scope.id && com.example.data.FinancialRules.warrantyState(it, warrantyToday).let { w ->
+            w == com.example.data.WarrantyState.EXPIRING || w == com.example.data.WarrantyState.EXPIRED
+        }
+    }.map { it.assetId }.toSet()
+    val assets = if (warrantyOnly) filteredAssets.filter { it.id in warrantyIds } else filteredAssets
     val allWorkspaceAssets = state.assets
 
     var showFilters by remember { mutableStateOf(false) }
@@ -399,6 +410,12 @@ fun AssetListScreen(
                         onClick = { viewModel.setShowArchived(true) },
                         label = { Text(stringResource(R.string.filter_archived)) },
                         modifier = Modifier.testTag("filter_archived_chip")
+                    )
+                    FilterChip(
+                        selected = warrantyOnly,
+                        onClick = { warrantyOnly = !warrantyOnly },
+                        label = { Text(stringResource(R.string.filter_warranty, warrantyIds.size)) },
+                        modifier = Modifier.testTag("filter_warranty_chip")
                     )
                     TextButton(
                         onClick = { showSavedViews = true },
