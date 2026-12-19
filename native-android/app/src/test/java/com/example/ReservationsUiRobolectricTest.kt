@@ -76,9 +76,11 @@ class ReservationsUiRobolectricTest {
 
             ui.waitUntil(10_000) {
                 ui.onAllNodes(hasTestTag("reservation_error")).fetchSemanticsNodes().isNotEmpty() ||
-                    runBlocking { reservations.reservations(WorkspaceScope.DEFAULT).first() }.isNotEmpty()
+                    ui.onAllNodes(hasTestTag("reservations_notice")).fetchSemanticsNodes().isNotEmpty()
             }
-            ui.onAllNodes(hasTestTag("reservation_error")).assertCountEquals(0)
+            ui.onAllNodes(hasTestTag("reservation_error")).fetchSemanticsNodes().firstOrNull()?.let {
+                fail("Save failed: " + it.config.toString())
+            }
             val booking = runBlocking { reservations.reservations(WorkspaceScope.DEFAULT).first().single() }
             assertEquals("Sara", booking.recipient)
             assertEquals("0007", booking.assetTag)
