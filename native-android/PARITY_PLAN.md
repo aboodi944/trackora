@@ -310,3 +310,10 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - More → Data and backup: CSV export (formula-safe, UTF-8 BOM), template, CSV import with full preview and row-level problems, existing tags skipped, assigned devices refused (custody first), financials imported with devices.
 - Workspace backup file (JSON, all 2.0 tables for the workspace from inventory, people and audit databases; outbox excluded) and restore into an empty workspace only, devices re-created through the sync outbox.
 - More menu regrouped into Operations and Data and backup rows with descriptions.
+
+## Build 60 work (not published)
+
+- License seats assigned to named people (`license_seats`, Room v14); assigning moves used seats in the same transaction; the license form cannot drop used seats below named assignments.
+- Inventory "Warranty ending" filter chip (expiring within 60 days or expired).
+- Hardware specifications and notes per device (`asset_specs`, Room v15): processor, RAM, storage, OS, MAC, IP, department, notes, with MAC/IP validation; included in CSV export/import and backups.
+- Getting-started guide card on an empty home screen with a shortcut to CSV import.
