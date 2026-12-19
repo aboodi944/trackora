@@ -414,6 +414,9 @@ class AssetViewModel(
 
     fun isStillOpen(opened: WorkspaceInventoryState): Boolean = stillOpen(opened)
 
+    fun workspaceRestorer(inventory: com.example.data.AppDatabase, others: Map<String, androidx.sqlite.db.SupportSQLiteDatabase>) =
+        com.example.data.WorkspaceRestorer(inventory, repository, others)
+
     suspend fun loadAsset(assetId: String): AssetEntity? {
         val opened = _inventoryState.value
         val asset = repository.getAssetById(opened.scope.id, assetId)

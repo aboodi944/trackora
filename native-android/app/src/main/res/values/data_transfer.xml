@@ -50,4 +50,14 @@
     <string name="menu_stock_sub">Stock levels and movements</string>
     <string name="menu_licenses_sub">Seats, costs and renewals</string>
     <string name="menu_data_sub">Export, import and backup</string>
+    <string name="restore_choose">Restore from backup file</string>
+    <string name="restore_body">Restore only fills an empty workspace. Nothing that already exists is replaced.</string>
+    <string name="restore_summary">This backup has %1$d records, including %2$d devices.</string>
+    <string name="restore_confirm">Restore into this workspace</string>
+    <string name="restore_done">Restored %1$d records.</string>
+    <string name="restore_not_backup">This is not a Trackora 2.0 backup file.</string>
+    <string name="restore_newer">This backup was made by a newer version of Trackora. Update the app first.</string>
+    <string name="restore_not_empty">This workspace already has records. Restore into an empty workspace.</string>
+    <string name="restore_workspace_changed">The workspace changed. Restore stopped.</string>
+    <string name="restore_failed">Restore failed. Nothing in the device list was changed.</string>
 </resources>

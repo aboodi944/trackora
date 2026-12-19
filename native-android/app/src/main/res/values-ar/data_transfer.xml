@@ -50,4 +50,14 @@
     <string name="menu_stock_sub">الكميات وحركة المخزون</string>
     <string name="menu_licenses_sub">المقاعد والتكاليف والتجديدات</string>
     <string name="menu_data_sub">التصدير والاستيراد والنسخ الاحتياطي</string>
+    <string name="restore_choose">الاستعادة من ملف نسخة احتياطية</string>
+    <string name="restore_body">تملأ الاستعادة مساحة عمل فارغة فقط. لا يُستبدل أي شيء موجود.</string>
+    <string name="restore_summary">تحتوي هذه النسخة على %1$d سجل، منها %2$d جهاز.</string>
+    <string name="restore_confirm">الاستعادة إلى مساحة العمل هذه</string>
+    <string name="restore_done">تمت استعادة %1$d سجل.</string>
+    <string name="restore_not_backup">هذا ليس ملف نسخة احتياطية من Trackora 2.0.</string>
+    <string name="restore_newer">أُنشئت هذه النسخة بإصدار أحدث من Trackora. حدّث التطبيق أولًا.</string>
+    <string name="restore_not_empty">تحتوي مساحة العمل هذه على سجلات. استعد إلى مساحة عمل فارغة.</string>
+    <string name="restore_workspace_changed">تغيّرت مساحة العمل. توقفت الاستعادة.</string>
+    <string name="restore_failed">فشلت الاستعادة. لم تتغير قائمة الأجهزة.</string>
 </resources>

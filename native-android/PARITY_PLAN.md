@@ -303,3 +303,10 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - More → Consumables: items per location with minimum stock, stock in/out (never below zero), change minimum, low-stock filter and immutable movement history (Room v12: `consumables`, `stock_movements`).
 - More → Reminders: one read-only list of pickups within 7 days, overdue/due-soon loans, license renewals and low stock, sorted by urgency, each opening its screen.
 - Warranty reminders need asset purchase/warranty fields, which come with the asset financials increment.
+
+## Build 59 (in progress, not published)
+
+- Device purchase details (local `asset_financials`, Room v13): purchase date, warranty, cost, residual value, lifespan; straight-line book value on device details; warranty reminders (60 days ahead, 30 days after expiry); dashboard value and warranty card.
+- More → Data and backup: CSV export (formula-safe, UTF-8 BOM), template, CSV import with full preview and row-level problems, existing tags skipped, assigned devices refused (custody first), financials imported with devices.
+- Workspace backup file (JSON, all 2.0 tables for the workspace from inventory, people and audit databases; outbox excluded) and restore into an empty workspace only, devices re-created through the sync outbox.
+- More menu regrouped into Operations and Data and backup rows with descriptions.
