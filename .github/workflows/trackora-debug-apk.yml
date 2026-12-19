@@ -1,5 +1,8 @@
 name: Trackora native debug APK
 on:
+  push:
+    branches: [native-2.0-release-52]
+    paths: ['.github/workflows/trackora-debug-apk.yml']
   workflow_dispatch:
 permissions:
   contents: read
