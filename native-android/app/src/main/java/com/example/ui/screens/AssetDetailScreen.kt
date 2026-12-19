@@ -109,7 +109,10 @@ fun AssetDetailScreen(
                     if (asset != null) {
                         IconButton(
                             onClick = { onNavigateToEdit(assetId) },
-                            modifier = Modifier.testTag("edit_asset_button")
+                            // Material's IconButton clickable area is 40dp; its 48dp
+                            // padding sits outside the merged button node. Size the
+                            // button itself so the actual target is 48dp.
+                            modifier = Modifier.size(48.dp).testTag("edit_asset_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
