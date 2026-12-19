@@ -1,0 +1,45 @@
+name: Trackora native release bundle (throwaway-signed)
+# Builds the release AAB signed with a throwaway key generated inside the job.
+# The real upload key never touches GitHub: the bundle is re-signed offline.
+on:
+  push:
+    branches: [native-2.0-release-52]
+    paths: ['.github/workflows/trackora-release-bundle.yml']
+permissions:
+  contents: write
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+          cache-disabled: true
+      - name: Build release bundle with a throwaway key
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e native-android/app/google-services.json
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36.1' 'build-tools;36.0.0' >/dev/null
+          export KEYSTORE_PATH="$RUNNER_TEMP/throwaway.jks" STORE_PASSWORD="throwaway-pass" KEY_PASSWORD="throwaway-pass"
+          keytool -genkeypair -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" \
+            -alias upload -keyalg RSA -keysize 2048 -validity 2 -dname "CN=throwaway" >/dev/null
+          gradle -p native-android -PtrackoraStandalone=true --no-configuration-cache --no-daemon --max-workers=2 :app:bundleRelease
+          ls -l native-android/app/build/outputs/bundle/release/
+      - name: Publish unsigned-for-Play bundle to a side branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out" && cp native-android/app/build/outputs/bundle/release/*.aab "$RUNNER_TEMP/out/trackora-52-throwaway.aab"
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git checkout --orphan native-2.0-release-52-bundle
+          git rm -rfq . && cp "$RUNNER_TEMP/out/trackora-52-throwaway.aab" .
+          git add trackora-52-throwaway.aab && git commit -qm "build 52 bundle (throwaway signature, re-sign offline)"
+          git push -f origin native-2.0-release-52-bundle
