@@ -82,16 +82,22 @@ class RepairsUiRobolectricTest {
             ui.onNodeWithTag("asset_repairs_button").assertTextEquals("Repairs (0)")
             click("asset_repairs_button")
             waitFor("repairs_empty")
+            ui.onNodeWithTag("repairs_new_ticket").performScrollTo()
             click("repairs_new_ticket")
             ui.onNodeWithTag("repair_issue").performTextInput("Screen flicker")
             ui.onNodeWithTag("repair_cost").performTextInput("12.5")
+            ui.onNodeWithTag("repair_save").performScrollTo()
             click("repair_save")
 
             ui.waitUntil(10_000) {
-                runBlocking {
+                ui.onAllNodes(hasTestTag("repair_error")).fetchSemanticsNodes().isNotEmpty() || runBlocking {
                     assetRepository.getAssetById(WorkspaceScope.DEFAULT.id, asset.id)?.availability
                 } == AssetAvailability.MAINTENANCE.storageKey
             }
+            ui.onAllNodes(hasTestTag("repair_error")).assertCountEquals(0)
+            assertEquals(AssetAvailability.MAINTENANCE.storageKey, runBlocking {
+                assetRepository.getAssetById(WorkspaceScope.DEFAULT.id, asset.id)?.availability
+            })
             val ticket = runBlocking { repairs.allTickets(WorkspaceScope.DEFAULT).first().single() }
             assertEquals("Screen flicker", ticket.issue)
             assertEquals(12_500L, ticket.costMilli)
