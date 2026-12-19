@@ -76,7 +76,8 @@ internal fun CompanyBrandingCard(
     fun save(name: String, selectedLogo: String?) {
         if (busy) return
         busy = true; error = null
-        coroutine.launch {
+        // Resume on the UI thread after the IO save: the Toast and Compose state need it.
+        coroutine.launch(Dispatchers.Main.immediate) {
             val result = withContext(Dispatchers.IO) {
                 repository.save(scope, stored?.revision, name, selectedLogo,
                     System.currentTimeMillis(), isCurrent)
@@ -92,7 +93,7 @@ internal fun CompanyBrandingCard(
     }
 
     val picker = if (allowLogoPicker) rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null && !busy) coroutine.launch {
+        if (uri != null && !busy) coroutine.launch(Dispatchers.Main.immediate) {
             busy = true; error = null
             try {
                 val normalized = withContext(Dispatchers.IO) {
