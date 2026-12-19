@@ -38,8 +38,8 @@ android {
     applicationId = if (isStandalone) "com.trackora.itassets" else "com.example"
     minSdk = 24
     targetSdk = 36
-    versionCode = if (isStandalone) 57 else 1
-    versionName = "2.0.0-alpha14"
+    versionCode = if (isStandalone) 58 else 1
+    versionName = "2.0.0-alpha15"
 
     buildConfigField("String", "TARGET_PRODUCTION_APP_ID", "\"com.trackora.itassets\"")
     buildConfigField("String", "TARGET_DEBUG_APP_ID", "\"com.trackora.itassets.debug\"")

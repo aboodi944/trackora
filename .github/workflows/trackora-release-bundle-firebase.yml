@@ -1,11 +1,11 @@
 name: Trackora release bundle with Firebase config (encrypted handoff)
-# build 57 (2.0.0-alpha14)
+# build 58 (2.0.0-alpha15)
 # The Firebase config arrives encrypted to a key pair that exists only inside this
 # job; the finished bundle leaves encrypted to the requester's public key. Nothing
 # readable is ever committed. The real upload key never touches GitHub.
 on:
   push:
-    branches: [native-2.0-release-52, native-2.0-release-54, native-2.0-release-55, native-2.0-release-56, native-2.0-release-57]
+    branches: [native-2.0-release-52, native-2.0-release-54, native-2.0-release-55, native-2.0-release-56, native-2.0-release-57, native-2.0-release-58]
     paths: ['.github/workflows/trackora-release-bundle-firebase.yml']
 permissions:
   contents: write
