@@ -31,7 +31,8 @@ class ReservationsUiRobolectricTest {
         ui.waitUntil(10_000) {
             ui.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }
-        ui.onNodeWithTag(tag).performClick()
+        // Invoke the click action directly: tall editor content can sit below the Robolectric viewport.
+        ui.onNodeWithTag(tag).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     }
 
     private fun waitFor(tag: String) = ui.waitUntil(10_000) {
