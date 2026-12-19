@@ -66,4 +66,5 @@
     <string name="guide_step_3">3. سلّم الأجهزة من العهدة بالتوقيع.</string>
     <string name="guide_step_4">4. أنشئ ملف نسخة احتياطية من البيانات والنسخ الاحتياطي.</string>
     <string name="guide_import">استيراد الأجهزة من CSV</string>
+    <string name="data_problem_spec">مواصفات غير صالحة (عنوان MAC أو IP، أو قيمة طويلة جدًا).</string>
 </resources>

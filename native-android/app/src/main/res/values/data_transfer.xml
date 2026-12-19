@@ -66,4 +66,5 @@
     <string name="guide_step_3">3. Hand over devices in Custody with a signature.</string>
     <string name="guide_step_4">4. Create a backup file from Data and backup.</string>
     <string name="guide_import">Import devices from CSV</string>
+    <string name="data_problem_spec">Invalid specification (MAC or IP address, or a value too long).</string>
 </resources>

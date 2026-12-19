@@ -45,7 +45,7 @@ object CsvCodec {
         "\uFEFF" + rows.joinToString("\r\n") { r -> r.joinToString(",") { escape(it) } } + "\r\n"
 }
 
-data class ImportRow(val line: Int, val draft: AssetDraft, val financials: FinancialsDraft?)
+data class ImportRow(val line: Int, val draft: AssetDraft, val financials: FinancialsDraft?, val specs: AssetSpecs? = null)
 
 data class ImportPreview(
     val rows: List<ImportRow>,
@@ -60,7 +60,7 @@ data class ImportError(val line: Int, val problem: ImportProblem, val detail: St
 enum class ImportProblem {
     FILE_EMPTY, TOO_MANY_ROWS, MISSING_COLUMNS, EXTRA_COLUMNS, UNREADABLE,
     TAG_REQUIRED, MANUFACTURER_REQUIRED, MODEL_REQUIRED, TOO_LONG, BAD_STATUS, ASSIGNED_NEEDS_CUSTODY,
-    BAD_DATE, BAD_NUMBER, DUPLICATE_IN_FILE
+    BAD_DATE, BAD_NUMBER, DUPLICATE_IN_FILE, BAD_SPEC
 }
 
 object AssetCsv {
@@ -69,7 +69,8 @@ object AssetCsv {
 
     val HEADERS = listOf(
         "Asset Tag", "Serial Number", "Manufacturer", "Model", "Category", "Status", "Location",
-        "Purchase Date", "Warranty Expires", "Purchase Cost", "Residual Value", "Lifespan Months"
+        "Purchase Date", "Warranty Expires", "Purchase Cost", "Residual Value", "Lifespan Months",
+        "Processor", "RAM", "Storage", "Operating System", "MAC Address", "IP Address", "Department", "Notes"
     )
 
     private val STATUS = mapOf(
@@ -78,8 +79,9 @@ object AssetCsv {
         "missing" to AssetAvailability.MISSING
     )
 
-    fun export(assets: List<AssetEntity>, financials: List<AssetFinancials>): String {
+    fun export(assets: List<AssetEntity>, financials: List<AssetFinancials>, specs: List<AssetSpecs> = emptyList()): String {
         val byAsset = financials.associateBy { it.assetId }
+        val specsByAsset = specs.associateBy { it.assetId }
         val rows = listOf(HEADERS) + assets.sortedBy { it.assetTag.lowercase() }.map { a ->
             val f = byAsset[a.id]
             listOf(
@@ -89,14 +91,18 @@ object AssetCsv {
                 f?.let { RepairRules.formatCost(it.purchaseCostMilli) }.orEmpty(),
                 f?.let { RepairRules.formatCost(it.residualValueMilli) }.orEmpty(),
                 f?.lifespanMonths?.toString().orEmpty()
-            )
+            ) + specsByAsset[a.id].let { sp ->
+                listOf(sp?.processor, sp?.ram, sp?.storage, sp?.operatingSystem, sp?.macAddress, sp?.ipAddress,
+                    sp?.department, sp?.notes).map { it.orEmpty() }
+            }
         }
         return CsvCodec.write(rows)
     }
 
     fun template(): String = CsvCodec.write(listOf(HEADERS, listOf(
         "LAP-001", "SN12345", "Dell", "Latitude 7440", "laptop", "available", "Head office",
-        "2026-01-15", "2029-01-15", "450", "50", "36"
+        "2026-01-15", "2029-01-15", "450", "50", "36",
+        "Intel Core i7", "16 GB", "512 GB SSD", "Windows 11", "AA:BB:CC:DD:EE:FF", "10.0.0.20", "IT", ""
     )))
 
     private fun key(header: String) = header.trim().lowercase()
@@ -123,7 +129,15 @@ object AssetCsv {
             "warranty" to index("warrantyexpires", "warrantyexpiry"),
             "cost" to index("cost", "purchasecost", "purchaseprice"),
             "residual" to index("residualvalue", "salvagevalue"),
-            "lifespan" to index("lifespan", "lifespanmonths")
+            "lifespan" to index("lifespan", "lifespanmonths"),
+            "processor" to index("processor", "cpu"),
+            "ram" to index("ram", "memory"),
+            "storage" to index("storage", "disk"),
+            "os" to index("operatingsystem", "os"),
+            "mac" to index("macaddress", "mac"),
+            "ip" to index("ipaddress", "ip"),
+            "department" to index("department", "dept"),
+            "notes" to index("notes")
         )
         if (col.getValue("tag") < 0 || col.getValue("manufacturer") < 0 || col.getValue("model") < 0) {
             return ImportPreview(emptyList(), emptyList(), listOf(ImportError(1, ImportProblem.MISSING_COLUMNS)))
@@ -167,7 +181,12 @@ object AssetCsv {
                             else -> { errors += ImportError(line, ImportProblem.BAD_NUMBER, tag); return@forEachIndexed }
                         }
                     }
-                    rows += ImportRow(line, draft, if (hasFin) fin else null)
+                    val spec = SpecRules.clean(AssetSpecs("", "", processor = v("processor"), ram = v("ram"), storage = v("storage"),
+                        operatingSystem = v("os"), macAddress = v("mac"), ipAddress = v("ip"), department = v("department"), notes = v("notes")))
+                    if (!spec.isEmpty() && SpecRules.validate(spec) != null) {
+                        errors += ImportError(line, ImportProblem.BAD_SPEC, tag); return@forEachIndexed
+                    }
+                    rows += ImportRow(line, draft, if (hasFin) fin else null, spec.takeIf { !it.isEmpty() })
                 }
             }
         }
@@ -182,7 +201,8 @@ class DeviceImporter(
     private val create: suspend (AssetDraft) -> AssetWriteResult?,
     private val financials: FinancialsRepository,
     private val scope: WorkspaceScope,
-    private val isCurrent: () -> Boolean
+    private val isCurrent: () -> Boolean,
+    private val specs: SpecsRepository? = null
 ) {
     suspend fun run(preview: ImportPreview, onProgress: (Int) -> Unit = {}): ImportOutcome {
         var created = 0; var skipped = 0; var failed = 0
@@ -194,6 +214,9 @@ class DeviceImporter(
                     created++
                     row.financials?.let { f ->
                         if (financials.save(scope, result.asset.id, null, f, isCurrent) !is FinancialsResult.Saved) failed++
+                    }
+                    row.specs?.let { sp ->
+                        if (specs != null && specs.save(scope, result.asset.id, null, sp, isCurrent) !is SpecsResult.Saved) failed++
                     }
                 }
                 AssetWriteResult.DuplicateTag -> skipped++

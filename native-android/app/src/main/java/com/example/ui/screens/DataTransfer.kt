@@ -94,6 +94,7 @@ internal fun problemText(problem: ImportProblem): String = stringResource(when (
     ImportProblem.BAD_DATE -> R.string.data_problem_date
     ImportProblem.BAD_NUMBER -> R.string.data_problem_number
     ImportProblem.DUPLICATE_IN_FILE -> R.string.data_problem_duplicate
+    ImportProblem.BAD_SPEC -> R.string.data_problem_spec
 })
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,7 +123,8 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
             try {
                 val rows = opened.assets.filter { it.workspaceId == opened.scope.id && !it.isArchived }
                 val fin = financials.all(opened.scope).first()
-                withContext(Dispatchers.IO) { writeText(context, uri, AssetCsv.export(rows, fin)) }
+                val specs = com.example.data.SpecsRepository(com.example.data.AppDatabase.getDatabase(context)).all(opened.scope).first()
+                withContext(Dispatchers.IO) { writeText(context, uri, AssetCsv.export(rows, fin, specs)) }
                 exportCount = rows.size
                 notice = null; error = null
                 notice = "export:${rows.size}"
@@ -198,7 +200,8 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
                                     val outcome = DeviceImporter(
                                         create = { draft -> viewModel.createImported(opened, draft) },
                                         financials = financials, scope = opened.scope,
-                                        isCurrent = { viewModel.isStillOpen(opened) }
+                                        isCurrent = { viewModel.isStillOpen(opened) },
+                                        specs = com.example.data.SpecsRepository(com.example.data.AppDatabase.getDatabase(context))
                                     ).run(p) { progress = it }
                                     preview = null
                                     notice = if (outcome.interrupted) context.getString(R.string.data_import_interrupted, outcome.created)
