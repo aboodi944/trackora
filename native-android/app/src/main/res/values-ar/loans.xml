@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loans_title">الإعارات</string>
+    <string name="loans_back">رجوع</string>
+    <string name="loans_overdue_count">متأخرة · %1$d</string>
+    <string name="loans_due_soon_count">مستحقة خلال 3 أيام · %1$d</string>
+    <string name="loans_tab_out">خارج المخزون · %1$d</string>
+    <string name="loans_tab_returned">المُرجعة</string>
+    <string name="loans_search">الجهاز أو الشخص</string>
+    <string name="loans_hint">تُسلَّم الأجهزة وتُسترجع فقط من شاشة العهدة وبالتوقيع. الإعارة تضيف موعدًا للإرجاع.</string>
+    <string name="loans_no_date">بلا موعد إرجاع</string>
+    <string name="loans_return_by">الإرجاع بحلول %1$s</string>
+    <string name="loans_days_left">متبقٍ %1$d أيام</string>
+    <string name="loans_due_today">مستحقة اليوم</string>
+    <string name="loans_overdue_by">متأخرة %1$d أيام</string>
+    <string name="loans_extended">مُددت %1$d مرة</string>
+    <string name="loans_set_date">تحديد موعد الإرجاع</string>
+    <string name="loans_change_date">تمديد أو تعديل</string>
+    <string name="loans_remove_date">إزالة الموعد</string>
+    <string name="loans_editor_title">موعد الإرجاع</string>
+    <string name="loans_due_field">الإرجاع بحلول (YYYY-MM-DD) *</string>
+    <string name="loans_plus_7">+7 أيام</string>
+    <string name="loans_plus_14">+14 يومًا</string>
+    <string name="loans_plus_30">+30 يومًا</string>
+    <string name="loans_save">حفظ الموعد</string>
+    <string name="loans_cancel">إلغاء</string>
+    <string name="loans_saved">تم حفظ موعد الإرجاع.</string>
+    <string name="loans_removed">تمت إزالة موعد الإرجاع.</string>
+    <string name="loans_returned_on_time">أُرجع في موعده · %1$s</string>
+    <string name="loans_returned_late">أُرجع متأخرًا %1$d أيام · %2$s</string>
+    <string name="loans_returned_unknown">مُرجع</string>
+    <string name="loans_was_due">كان مستحقًا %1$s</string>
+    <string name="loans_empty_out">لا توجد أجهزة خارج المخزون. سلّم الأجهزة من شاشة العهدة أولًا.</string>
+    <string name="loans_empty_returned">لا توجد إعارات مُرجعة بعد.</string>
+    <string name="loans_no_matches">لا توجد نتائج.</string>
+    <string name="loans_local_notice">تُحفظ الإعارات على هذا الجهاز. مزامنة الإعارات السحابية غير مفعّلة.</string>
+    <string name="loans_error_date">أدخل تاريخًا صحيحًا، اليوم أو بعده.</string>
+    <string name="loans_error_not_out">لم يعد هذا الجهاز خارج المخزون. حدّث القائمة.</string>
+    <string name="loans_error_extensions">وصلت هذه الإعارة إلى الحد الأقصى للتمديد.</string>
+    <string name="loans_error_same">هذا هو موعد الإرجاع الحالي.</string>
+    <string name="loans_error_stale">تغيّرت الإعارة. حدّث القائمة.</string>
+    <string name="loans_error_workspace">تغيّرت مساحة العمل. لم يُحفظ أي شيء.</string>
+    <string name="loans_error_storage">تعذّر تحميل الإعارات أو حفظها.</string>
+</resources>

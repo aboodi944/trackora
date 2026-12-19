@@ -19,7 +19,7 @@ class ReservationMigrationTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "reservations-${System.nanoTime()}.db"
         fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_9_10)
+            .addMigrations(AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11)
             .allowMainThreadQueries().build()
         try {
             val current = open()

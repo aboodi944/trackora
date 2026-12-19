@@ -67,6 +67,7 @@ import com.example.ui.screens.LocationsScreen
 import com.example.ui.screens.RepairsScreen
 import com.example.ui.screens.LicensesScreen
 import com.example.ui.screens.ReservationsScreen
+import com.example.ui.screens.LoansScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.TrackoraDarkBg
@@ -82,6 +83,7 @@ const val ROUTE_LOCATIONS = "locations"
 const val ROUTE_REPAIRS = "repairs"
 const val ROUTE_LICENSES = "licenses"
 const val ROUTE_RESERVATIONS = "reservations"
+const val ROUTE_LOANS = "loans"
 const val ROUTE_ADD_ASSET = "add_edit_asset"
 const val ROUTE_EDIT_ASSET = "add_edit_asset?assetId={assetId}"
 const val ROUTE_ASSET_DETAIL = "asset_detail/{assetId}"
@@ -294,7 +296,8 @@ fun TrackoraApp(
                     onLocations = { navController.navigate(ROUTE_LOCATIONS) { launchSingleTop = true } },
                     onRepairs = { navController.navigate(ROUTE_REPAIRS) { launchSingleTop = true } },
                     onLicenses = { navController.navigate(ROUTE_LICENSES) { launchSingleTop = true } },
-                    onReservations = { navController.navigate(ROUTE_RESERVATIONS) { launchSingleTop = true } })
+                    onReservations = { navController.navigate(ROUTE_RESERVATIONS) { launchSingleTop = true } },
+                    onLoans = { navController.navigate(ROUTE_LOANS) { launchSingleTop = true } })
             }
             composable(ROUTE_PEOPLE) {
                 PeopleScreen(viewModel, onBack = { navController.popBackStack() })
@@ -304,6 +307,9 @@ fun TrackoraApp(
             }
             composable(ROUTE_LOCATIONS) {
                 LocationsScreen(viewModel, onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_LOANS) {
+                LoansScreen(viewModel, onBack = { navController.popBackStack() })
             }
             composable(ROUTE_RESERVATIONS) {
                 ReservationsScreen(viewModel, onBack = { navController.popBackStack() })

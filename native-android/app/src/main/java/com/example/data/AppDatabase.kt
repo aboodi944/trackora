@@ -11,9 +11,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         AssetEntity::class, SyncMutationEntity::class, CustodyEvent::class, ActiveCustody::class,
         LocationEntity::class, AssetTransferEvent::class, CompanyBranding::class,
-        RepairTicket::class, RepairEvent::class, SoftwareLicense::class, AssetReservation::class
+        RepairTicket::class, RepairEvent::class, SoftwareLicense::class, AssetReservation::class,
+        CustodyLoan::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -24,6 +25,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun repairDao(): RepairDao
     abstract fun licenseDao(): LicenseDao
     abstract fun reservationDao(): ReservationDao
+    abstract fun loanDao(): LoanDao
 
     companion object {
         const val DATABASE_NAME = "trackora_2_inventory.db"
@@ -214,6 +216,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS custody_loans (
+                    workspaceId TEXT NOT NULL, assignmentEventId TEXT NOT NULL, assetId TEXT NOT NULL,
+                    assetTag TEXT NOT NULL, personName TEXT NOT NULL, dueDate TEXT NOT NULL,
+                    originalDueDate TEXT NOT NULL, extensions INTEGER NOT NULL, revision INTEGER NOT NULL,
+                    createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId, assignmentEventId))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_custody_loans_workspaceId_dueDate ON custody_loans(workspaceId, dueDate)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -221,7 +235,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                     // Intentionally NO fallbackToDestructiveMigration: schema upgrades must use explicit migrations.
                     .build()
                 INSTANCE = instance
@@ -234,7 +248,7 @@ abstract class AppDatabase : RoomDatabase() {
                 context.applicationContext,
                 AppDatabase::class.java
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 .allowMainThreadQueries()
                 .build()
         }

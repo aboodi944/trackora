@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loans_title">Loans</string>
+    <string name="loans_back">Back</string>
+    <string name="loans_overdue_count">Overdue · %1$d</string>
+    <string name="loans_due_soon_count">Due within 3 days · %1$d</string>
+    <string name="loans_tab_out">Out now · %1$d</string>
+    <string name="loans_tab_returned">Returned</string>
+    <string name="loans_search">Device or person</string>
+    <string name="loans_hint">Devices go out and come back only through Custody, with signatures. Loans add a return-by date.</string>
+    <string name="loans_no_date">No return date</string>
+    <string name="loans_return_by">Return by %1$s</string>
+    <string name="loans_days_left">%1$d days left</string>
+    <string name="loans_due_today">Due today</string>
+    <string name="loans_overdue_by">Overdue by %1$d days</string>
+    <string name="loans_extended">Extended %1$d×</string>
+    <string name="loans_set_date">Set return date</string>
+    <string name="loans_change_date">Extend or change</string>
+    <string name="loans_remove_date">Remove date</string>
+    <string name="loans_editor_title">Return-by date</string>
+    <string name="loans_due_field">Return by (YYYY-MM-DD) *</string>
+    <string name="loans_plus_7">+7 days</string>
+    <string name="loans_plus_14">+14 days</string>
+    <string name="loans_plus_30">+30 days</string>
+    <string name="loans_save">Save date</string>
+    <string name="loans_cancel">Cancel</string>
+    <string name="loans_saved">Return date saved.</string>
+    <string name="loans_removed">Return date removed.</string>
+    <string name="loans_returned_on_time">Returned on time · %1$s</string>
+    <string name="loans_returned_late">Returned %1$d days late · %2$s</string>
+    <string name="loans_returned_unknown">Returned</string>
+    <string name="loans_was_due">Was due %1$s</string>
+    <string name="loans_empty_out">No devices are out. Hand over equipment in Custody first.</string>
+    <string name="loans_empty_returned">No returned loans yet.</string>
+    <string name="loans_no_matches">No matches.</string>
+    <string name="loans_local_notice">Loans are stored on this device. Cloud loan sync is not enabled.</string>
+    <string name="loans_error_date">Enter a valid date, today or later.</string>
+    <string name="loans_error_not_out">This device is no longer out. Refresh the list.</string>
+    <string name="loans_error_extensions">This loan has reached the extension limit.</string>
+    <string name="loans_error_same">That is already the return date.</string>
+    <string name="loans_error_stale">The loan changed. Refresh the list.</string>
+    <string name="loans_error_workspace">The workspace changed. Nothing was saved.</string>
+    <string name="loans_error_storage">Loans could not be loaded or saved.</string>
+</resources>

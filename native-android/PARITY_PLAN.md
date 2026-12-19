@@ -289,3 +289,11 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - Reschedule and cancel use exact revisions. "Mark handed over" requires the device to be in signed custody inside the booking window.
 - Upcoming/History tabs, search, and a pickup-window-open count. Stored locally (Room v10, `asset_reservations`); cloud sync not enabled.
 - Next: loans (return-by dates, extensions, signed return) integrated with custody.
+
+## Build 57 (2.0.0-alpha14): loans
+
+- More → Loans: every device out on signed custody, with an optional return-by date (quick +7/+14/+30 days).
+- Extending a date later counts as an extension (limit 20); the first agreed date is kept. Exact-revision writes.
+- Overdue and due-within-3-days counts. Overdue devices are listed first.
+- Devices go out and come back only through Custody with signatures; a loan never changes the asset or custody lock.
+- Returned tab compares the signed RETURN event with the due date (on time / N days late). Stored locally (Room v11, `custody_loans`).
