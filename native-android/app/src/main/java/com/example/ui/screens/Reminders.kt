@@ -52,7 +52,7 @@ internal val LocalReminderDatabase = staticCompositionLocalOf<AppDatabase?> { nu
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RemindersScreen(viewModel: AssetViewModel, onBack: () -> Unit, onOpen: (ReminderKind) -> Unit) {
+fun RemindersScreen(viewModel: AssetViewModel, onBack: () -> Unit, onOpen: (Reminder) -> Unit) {
     val inventory by viewModel.inventoryState.collectAsStateWithLifecycle()
     val scope = inventory.scope
     val context = LocalContext.current
@@ -65,12 +65,13 @@ fun RemindersScreen(viewModel: AssetViewModel, onBack: () -> Unit, onOpen: (Remi
     val active by remember(db, scope) { db.custodyDao().observeActive(scope.id) }.collectAsStateWithLifecycle(null)
     val licenses by remember(db, scope) { db.licenseDao().observe(scope.id) }.collectAsStateWithLifecycle(null)
     val stock by remember(db, scope) { db.consumableDao().observe(scope.id) }.collectAsStateWithLifecycle(null)
+    val financials by remember(db, scope) { db.financialsDao().observe(scope.id) }.collectAsStateWithLifecycle(null)
     var filter by remember(scope) { mutableStateOf<ReminderKind?>(null) }
 
-    val loading = listOf(reservations, loans, active, licenses, stock).any { it == null }
+    val loading = listOf(reservations, loans, active, licenses, stock, financials).any { it == null }
     val all = if (loading) emptyList() else ReminderRules.build(
         today, reservations.orEmpty(), loans.orEmpty(), active.orEmpty().map { it.assignmentEventId }.toSet(),
-        licenses.orEmpty(), stock.orEmpty()
+        licenses.orEmpty(), stock.orEmpty(), financials.orEmpty(), inventory.assets.filter { it.workspaceId == scope.id }
     )
     val visible = all.filter { filter == null || it.kind == filter }
 
@@ -118,7 +119,7 @@ fun RemindersScreen(viewModel: AssetViewModel, onBack: () -> Unit, onOpen: (Remi
                 loading -> item { Text(stringResource(R.string.repairs_loading)) }
                 visible.isEmpty() -> item { Text(stringResource(R.string.reminders_empty), modifier = Modifier.testTag("reminders_empty")) }
                 else -> items(visible, key = { it.kind.name + ":" + it.id }) { reminder ->
-                    ReminderCard(reminder, onOpen = { onOpen(reminder.kind) })
+                    ReminderCard(reminder, onOpen = { onOpen(reminder) })
                 }
             }
         }
@@ -129,6 +130,7 @@ private fun kindLabel(kind: ReminderKind) = when (kind) {
     ReminderKind.PICKUP -> R.string.reminders_kind_pickup
     ReminderKind.LOAN -> R.string.reminders_kind_loan
     ReminderKind.LICENSE -> R.string.reminders_kind_license
+    ReminderKind.WARRANTY -> R.string.reminders_kind_warranty
     ReminderKind.STOCK -> R.string.reminders_kind_stock
 }
 
@@ -143,6 +145,8 @@ private fun ReminderCard(reminder: Reminder, onOpen: () -> Unit) {
             else stringResource(R.string.reminders_loan_due, days, reminder.date)
         ReminderKind.LICENSE -> if (days < 0) stringResource(R.string.reminders_license_expired, -days, reminder.date)
             else stringResource(R.string.reminders_license_due, days, reminder.date)
+        ReminderKind.WARRANTY -> if (days < 0) stringResource(R.string.reminders_warranty_expired, -days, reminder.date)
+            else stringResource(R.string.reminders_warranty_due, days, reminder.date)
         ReminderKind.STOCK -> if (urgent) stringResource(R.string.reminders_stock_out)
             else stringResource(R.string.reminders_stock_low, days)
     }

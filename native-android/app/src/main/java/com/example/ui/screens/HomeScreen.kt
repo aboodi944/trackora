@@ -355,6 +355,9 @@ fun HomeScreen(
             }
 
             if (recentAssets.isNotEmpty()) {
+                item(key = "home_value_card") {
+                    HomeValueCard(viewModel)
+                }
                 item(key = "recent_assets") {
                     Column(
                         modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp),

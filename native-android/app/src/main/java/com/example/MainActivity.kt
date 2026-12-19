@@ -319,11 +319,12 @@ fun TrackoraApp(
                 ConsumablesScreen(viewModel, onBack = { navController.popBackStack() })
             }
             composable(ROUTE_REMINDERS) {
-                RemindersScreen(viewModel, onBack = { navController.popBackStack() }, onOpen = { kind ->
-                    val route = when (kind) {
+                RemindersScreen(viewModel, onBack = { navController.popBackStack() }, onOpen = { reminder ->
+                    val route = when (reminder.kind) {
                         ReminderKind.PICKUP -> ROUTE_RESERVATIONS
                         ReminderKind.LOAN -> ROUTE_LOANS
                         ReminderKind.LICENSE -> ROUTE_LICENSES
+                        ReminderKind.WARRANTY -> "asset_detail/${reminder.id}"
                         ReminderKind.STOCK -> ROUTE_CONSUMABLES
                     }
                     navController.navigate(route) { launchSingleTop = true }

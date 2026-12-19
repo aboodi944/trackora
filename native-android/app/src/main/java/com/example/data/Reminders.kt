@@ -4,7 +4,7 @@ package com.example.data
  * Reminders (Trackora 1.x Reminders): one read-only list of what needs attention, built from the
  * local reservation, loan, license and stock records. Nothing here writes data.
  */
-enum class ReminderKind { PICKUP, LOAN, LICENSE, STOCK }
+enum class ReminderKind { PICKUP, LOAN, LICENSE, WARRANTY, STOCK }
 enum class ReminderLevel { URGENT, SOON }
 
 data class Reminder(
@@ -20,6 +20,8 @@ data class Reminder(
 
 object ReminderRules {
     const val PICKUP_DAYS = 7L
+    /** Expired warranties stay on the list for this many days, then drop off. */
+    const val WARRANTY_EXPIRED_DAYS = 30L
 
     fun build(
         today: String,
@@ -27,7 +29,9 @@ object ReminderRules {
         loans: List<CustodyLoan>,
         activeAssignments: Set<String>,
         licenses: List<SoftwareLicense>,
-        stock: List<Consumable>
+        stock: List<Consumable>,
+        financials: List<AssetFinancials> = emptyList(),
+        assets: List<AssetEntity> = emptyList()
     ): List<Reminder> {
         val out = mutableListOf<Reminder>()
         reservations.filter { it.isUpcoming(today) }.forEach { r ->
@@ -50,6 +54,18 @@ object ReminderRules {
             when (LicenseRules.renewalState(s, today)) {
                 RenewalState.EXPIRED -> out += Reminder(ReminderKind.LICENSE, ReminderLevel.URGENT, s.id, s.name, s.renewalDate, days)
                 RenewalState.DUE_SOON -> out += Reminder(ReminderKind.LICENSE, ReminderLevel.SOON, s.id, s.name, s.renewalDate, days)
+                else -> Unit
+            }
+        }
+        val liveAssets = assets.filter { !it.isArchived }.associateBy { it.id }
+        financials.forEach { f ->
+            val asset = liveAssets[f.assetId] ?: return@forEach
+            val days = LicenseRules.daysUntil(f.warrantyExpires, today) ?: return@forEach
+            when (FinancialRules.warrantyState(f, today)) {
+                WarrantyState.EXPIRED -> if (days >= -WARRANTY_EXPIRED_DAYS) out += Reminder(ReminderKind.WARRANTY,
+                    ReminderLevel.URGENT, asset.id, "${asset.assetTag} · ${asset.manufacturer} ${asset.model}".trim(), f.warrantyExpires, days)
+                WarrantyState.EXPIRING -> out += Reminder(ReminderKind.WARRANTY, ReminderLevel.SOON, asset.id,
+                    "${asset.assetTag} · ${asset.manufacturer} ${asset.model}".trim(), f.warrantyExpires, days)
                 else -> Unit
             }
         }
