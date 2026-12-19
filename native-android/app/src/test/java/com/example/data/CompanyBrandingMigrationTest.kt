@@ -18,7 +18,7 @@ class CompanyBrandingMigrationTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "branding-${System.nanoTime()}.db"
         fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8)
+            .addMigrations(AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9)
             .allowMainThreadQueries().build()
         val signature = "0.1,0.1;0.4,0.5"
         try {

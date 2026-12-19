@@ -268,3 +268,15 @@ src/i18n/translations.ts, src/services. All references are source code only.
   lists Active, Needs review (maintenance without a ticket) and Resolved, with search.
 - Schema v8 adds `repair_tickets` and `repair_events` only; existing rows are untouched.
   Repair records are local to the device; cloud repair sync, cost reports and printing remain pending.
+
+### Software licenses — build 55 candidate
+
+- Rebuilds the 1.x Licenses tab natively under More → Software licenses: name, vendor, the five
+  original categories, purchased and used seats (used ≤ purchased), annual cost and renewal date,
+  with a seats-in-use and annual-cost summary and per-license utilization bar.
+- Goes beyond 1.x add-only: exact-revision edit, archive/restore, notes, and renewal warnings
+  (expired, or due within 30 days) counted in the summary. Dates are strict yyyy-MM-dd and stored
+  with Western digits; Arabic-Indic input is accepted.
+- Schema v9 adds `software_licenses` only. License keys are deliberately not stored until a
+  protected design exists; seat assignment to people, renewal notifications and cloud sync remain
+  pending. Legacy 1.x license records are never read.
