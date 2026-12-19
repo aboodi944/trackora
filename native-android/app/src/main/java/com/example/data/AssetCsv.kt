@@ -201,8 +201,8 @@ class DeviceImporter(
     private val create: suspend (AssetDraft) -> AssetWriteResult?,
     private val financials: FinancialsRepository,
     private val scope: WorkspaceScope,
-    private val isCurrent: () -> Boolean,
-    private val specs: SpecsRepository? = null
+    private val specs: SpecsRepository? = null,
+    private val isCurrent: () -> Boolean
 ) {
     suspend fun run(preview: ImportPreview, onProgress: (Int) -> Unit = {}): ImportOutcome {
         var created = 0; var skipped = 0; var failed = 0

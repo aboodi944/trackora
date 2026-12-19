@@ -118,7 +118,7 @@ class AssetCsvTest {
         assertEquals(listOf(ImportProblem.BAD_SPEC), preview.errors.map { it.problem })
         val good = AssetCsv.preview(AssetCsv.template(), emptySet())
         val specs = SpecsRepository(db) { 3L }
-        DeviceImporter({ assets.createAsset(scope.id, it) }, FinancialsRepository(db), scope, { true }, specs).run(good)
+        DeviceImporter({ assets.createAsset(scope.id, it) }, FinancialsRepository(db), scope, specs) { true }.run(good)
         val device = db.assetDao().observeAssetsForWorkspace(scope.id).first().single()
         val stored = specs.forAsset(scope, device.id).first()!!
         assertEquals("Intel Core i7", stored.processor)
