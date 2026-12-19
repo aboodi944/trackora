@@ -86,7 +86,7 @@ class LicensesUiRobolectricTest {
             ui.onNodeWithTag("licenses_notice").assertTextEquals("License saved.")
             ui.onNodeWithTag("licenses_seats_summary").assertTextEquals("38 / 50 seats in use")
             ui.onNodeWithTag("licenses_annual_spend").assertTextEquals("Annual cost: 1200.5")
-            ui.onNodeWithTag("license_renewal_${saved.id}").assertTextEquals("Renewal due in 9 days")
+            ui.onNodeWithTag("license_renewal_${saved.id}", useUnmergedTree = true).assertTextEquals("Renewal due in 9 days")
             ui.onNodeWithTag("licenses_attention").assertTextEquals("1 need renewal attention")
         } finally {
             store.clear()
