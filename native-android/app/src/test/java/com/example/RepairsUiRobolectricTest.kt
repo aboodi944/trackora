@@ -82,7 +82,6 @@ class RepairsUiRobolectricTest {
             ui.onNodeWithTag("asset_repairs_button").assertTextEquals("Repairs (0)")
             click("asset_repairs_button")
             waitFor("repairs_empty")
-            ui.onNodeWithTag("repairs_new_ticket").performScrollTo()
             click("repairs_new_ticket")
             ui.onNodeWithTag("repair_issue").performTextInput("Screen flicker")
             ui.onNodeWithTag("repair_cost").performTextInput("12.5")
