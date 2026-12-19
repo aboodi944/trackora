@@ -5,7 +5,7 @@ name: Trackora release bundle with Firebase config (encrypted handoff)
 # readable is ever committed. The real upload key never touches GitHub.
 on:
   push:
-    branches: [native-2.0-release-52, native-2.0-release-54]
+    branches: [native-2.0-release-52, native-2.0-release-54, native-2.0-release-55]
     paths: ['.github/workflows/trackora-release-bundle-firebase.yml']
 permissions:
   contents: write
