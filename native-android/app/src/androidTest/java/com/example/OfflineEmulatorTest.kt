@@ -369,4 +369,49 @@ class OfflineEmulatorTest {
             } finally { pdf.close() }
         } finally { batchFile.delete() }
     }
+
+    @Test fun languagePickerUpdatesNavigationAndSurvivesRecreation() {
+        isolated()
+        val context = ui.activity.applicationContext
+        val originalTag = com.example.ui.AppLanguage.current(context)
+        val systemHome = ui.activity.getString(R.string.nav_home)
+        val systemDirection = ui.activity.resources.configuration.layoutDirection
+        fun select(tag: String) {
+            waitForTag("nav_settings")
+            node("nav_settings").performClick()
+            val option = "language_" + tag.ifEmpty { "system" }
+            waitForTag(option)
+            node(option).performScrollTo().performClick()
+        }
+        fun assertLanguage(tag: String, label: String, direction: Int) {
+            ui.waitUntil(20000) {
+                ui.onAllNodes(hasTestTag("nav_home") and hasText(label)).fetchSemanticsNodes().size == 1
+            }
+            node("nav_home").assertTextEquals(label)
+            assertEquals(label, ui.activity.getString(R.string.nav_home))
+            assertEquals(direction, ui.activity.resources.configuration.layoutDirection)
+            assertEquals(tag, com.example.ui.AppLanguage.current(ui.activity))
+        }
+        try {
+            val translations = listOf("ar" to "الرئيسية", "fa" to "خانه", "es" to "Inicio",
+                "fr" to "Accueil", "ja" to "ホーム", "en" to "Home")
+            for ((tag, label) in translations) {
+                select(tag)
+                val direction = if (tag == "ar" || tag == "fa") android.view.View.LAYOUT_DIRECTION_RTL
+                    else android.view.View.LAYOUT_DIRECTION_LTR
+                assertLanguage(tag, label, direction)
+                if (tag == "ar") {
+                    // The selected app locale is retained through an additional host recreation.
+                    ui.activityRule.scenario.recreate()
+                    assertLanguage(tag, label, direction)
+                }
+            }
+            select("")
+            assertLanguage("", systemHome, systemDirection)
+        } finally {
+            // Only isolated debug test state is touched, including on assertion failure.
+            ui.runOnIdle { com.example.ui.AppLanguage.set(context, originalTag) }
+        }
+    }
+
 }

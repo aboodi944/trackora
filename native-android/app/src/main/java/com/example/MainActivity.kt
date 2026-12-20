@@ -101,11 +101,16 @@ const val ROUTE_ASSET_DETAIL = "asset_detail/{assetId}"
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: android.content.Context) {
-        super.attachBaseContext(com.example.ui.AppLanguage.wrap(newBase))
+        // Android 13+ supplies the app locale directly; only older versions need a wrapper.
+        super.attachBaseContext(
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) newBase
+            else com.example.ui.AppLanguage.wrap(newBase)
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.ui.AppLanguage.migrateLegacyChoice(this)
         enableEdgeToEdge()
         val preferences = getSharedPreferences("trackora2_appearance", MODE_PRIVATE)
         setContent {

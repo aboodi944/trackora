@@ -512,7 +512,8 @@ private fun MenuGroup(title: String, rows: List<Triple<String, Pair<Int, Int>, (
 @Composable
 private fun LanguageCard() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val current = androidx.compose.runtime.remember { com.example.ui.AppLanguage.current(context) }
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    var current by remember(context, configuration) { mutableStateOf(com.example.ui.AppLanguage.current(context)) }
     Card(
         modifier = Modifier.fillMaxWidth().testTag("language_card"),
         shape = RoundedCornerShape(16.dp),
@@ -536,9 +537,13 @@ private fun LanguageCard() {
                     modifier = Modifier.fillMaxWidth()
                         .selectable(selected, role = Role.RadioButton) {
                             if (!selected && com.example.ui.AppLanguage.set(context, tag)) {
-                                var c = context
-                                while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
-                                (c as? android.app.Activity)?.recreate()
+                                current = tag
+                                // On Android 13+ LocaleManager performs the configuration update.
+                                if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+                                    var c = context
+                                    while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+                                    (c as? android.app.Activity)?.recreate()
+                                }
                             }
                         }
                         .testTag("language_${tag.ifEmpty { "system" }}")

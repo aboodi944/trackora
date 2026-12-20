@@ -109,6 +109,12 @@ android {
       }
     }
   }
+  // The in-app picker must work offline, independent of the device's installed language splits.
+  bundle {
+    language {
+      enableSplit = false
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true

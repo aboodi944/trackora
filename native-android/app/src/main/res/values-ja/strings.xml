@@ -257,4 +257,5 @@
     <string name="locations_assets_title">%1$s の資産</string>
     <string name="locations_asset_not_available">現在利用できません</string>
     <string name="tablet_select_device">デバイスを選択すると、ここに詳細が表示されます。</string>
+    <string name="home_assigned_share">割り当て済み: %1$d%%</string>
 </resources>

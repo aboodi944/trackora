@@ -91,4 +91,5 @@ jobs:
           run_check "com.example.OfflineEmulatorTest#printDialogAndReadableQr"
           run_check "com.example.OfflineEmulatorTest#signedCustodyDocumentProducesReadablePdf"
           run_check "com.example.OfflineEmulatorTest#savedViewLoadsAndRestoresOnRealAndroid"
-          echo "Six fresh 2.0 runtime checks passed; no migration, backend, signing, or distribution performed."
+          run_check "com.example.OfflineEmulatorTest#languagePickerUpdatesNavigationAndSurvivesRecreation"
+          echo "Seven fresh 2.0 runtime checks passed; no migration, backend, signing, or distribution performed."

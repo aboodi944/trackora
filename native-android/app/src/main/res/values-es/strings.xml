@@ -257,4 +257,5 @@
     <string name="locations_assets_title">Activos en %1$s</string>
     <string name="locations_asset_not_available">No disponible actualmente</string>
     <string name="tablet_select_device">Selecciona un dispositivo para ver aquí sus detalles.</string>
+    <string name="home_assigned_share">Asignados: %1$d%%</string>
 </resources>
