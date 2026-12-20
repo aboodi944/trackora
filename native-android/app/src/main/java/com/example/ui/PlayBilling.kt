@@ -67,9 +67,9 @@ class PlayBilling private constructor(context: Context) {
             QueryProductDetailsParams.Product.newBuilder().setProductId(it)
                 .setProductType(BillingClient.ProductType.SUBS).build()
         }
-        client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(products).build()) { result, list ->
+        client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(products).build()) { result, queryResult ->
             if (result.responseCode != BillingClient.BillingResponseCode.OK) return@queryProductDetailsAsync
-            val offers = list.mapNotNull { details ->
+            val offers = queryResult.productDetailsList.mapNotNull { details ->
                 val plan = Plan.forProduct(details.productId) ?: return@mapNotNull null
                 val offer = details.subscriptionOfferDetails?.firstOrNull() ?: return@mapNotNull null
                 val price = offer.pricingPhases.pricingPhaseList.lastOrNull()?.formattedPrice ?: return@mapNotNull null
