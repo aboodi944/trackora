@@ -29,6 +29,7 @@ android {
 dependencies {
     implementation("androidx.room:room-runtime:2.7.2")
     implementation("androidx.room:room-ktx:2.7.2")
+    implementation("com.android.billingclient:billing-ktx:8.0.0")
     ksp("androidx.room:room-compiler:2.7.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("junit:junit:4.13.2")
@@ -48,7 +49,7 @@ tasks.matching { it.name.contains("Kotlin") || it.name.startsWith("ksp") || it.n
 val syncCheckSources = tasks.register<Sync>("syncCheckSources") {
     into(layout.buildDirectory.dir("generated/syncCheck"))
     from("../app/src/main/kotlin")
-    from("../app/src/main/java") { include("com/example/ui/AssetViewModel.kt") }
+    from("../app/src/main/java") { include("com/example/ui/AssetViewModel.kt", "com/example/ui/PlayBilling.kt") }
     from("../app/src/test/java") { include("com/example/data/LegacyFirestoreSourceTest.kt") }
     // Exercise the app's restore and identity guard tests on this harness's SDK.
     from("../app/src/test/java") {
