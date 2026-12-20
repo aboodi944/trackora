@@ -169,14 +169,43 @@ class OfflineEmulatorTest {
         } finally {
             screen.recycle()
         }
+        val focusBeforeCopy = ui.runOnIdle { ui.activity.hasWindowFocus() }
         serial.performSemanticsAction(SemanticsActions.CopyText) {
             assertTrue("Copy action was rejected", it())
         }
         // On a real Android device the clipboard notification is asynchronous.
         // Observe the actual clipboard written by the long-press selection, never seed it.
         val clipboard = ui.activity.getSystemService(android.content.ClipboardManager::class.java)
-        ui.waitUntil(8000) {
-            ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == "000719" }
+        var observedWindowFocus = false
+        var lastWindowFocus = false
+        var lastClipPresent = false
+        var lastClipMatches = false
+        try {
+            ui.waitUntil(8000) {
+                ui.runOnIdle {
+                    lastWindowFocus = ui.activity.hasWindowFocus()
+                    observedWindowFocus = observedWindowFocus || lastWindowFocus
+                    val clip = clipboard.primaryClip
+                    lastClipPresent = clip != null
+                    lastClipMatches = clip?.getItemAt(0)?.text?.toString() == "000719"
+                    lastClipMatches
+                }
+            }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            // Booleans only: no clipboard contents, asset identifiers or user data in logs.
+            val selection = runCatching {
+                val config = serial.fetchSemanticsNode().config
+                val range = if (config.contains(SemanticsProperties.TextSelectionRange))
+                    config[SemanticsProperties.TextSelectionRange] else null
+                val focused = config.contains(SemanticsProperties.Focused) && config[SemanticsProperties.Focused]
+                "fieldFocused=$focused selectionFull=${range != null && range.min == 0 && range.max == 6}"
+            }.getOrDefault("selectionStateUnavailable")
+            throw AssertionError(
+                "Clipboard exact match timed out: focusBeforeCopy=$focusBeforeCopy " +
+                    "observedWindowFocus=$observedWindowFocus lastWindowFocus=$lastWindowFocus " +
+                    "lastClipPresent=$lastClipPresent lastClipMatches=$lastClipMatches $selection",
+                failure
+            )
         }
         val location = node("input_location")
         location.performScrollTo().performClick()

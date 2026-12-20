@@ -79,16 +79,48 @@ jobs:
           adb install -t native-android/app/build/outputs/apk/debug/app-debug.apk
           adb install -t native-android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           run_check() {
-            echo "Running $1"
-            timeout 120 adb shell am instrument -w -e isolated yes -e class "$1" com.trackora.itassets.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/check.log"
-            grep -Fq 'OK (1 test)' "$RUNNER_TEMP/check.log"
-            ! grep -Eq '^INSTRUMENTATION_STATUS_CODE: (-3|-4)$' "$RUNNER_TEMP/check.log"
+            local target="$1"
+            local check_log="$RUNNER_TEMP/check-${target##*#}.log"
+            echo "Running $target"
+            # Explicit checks: errexit is suppressed when a function is called in an if condition.
+            if ! timeout 120 adb shell am instrument -w -r -e isolated yes -e class "$target" com.trackora.itassets.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$check_log"; then
+              echo "Runtime FAIL: $target (instrumentation command failed or timed out)"
+              return 1
+            fi
+            if ! grep -Eq '^OK \(1 test\)[[:space:]]*$' "$check_log"; then
+              echo "Runtime FAIL: $target (exactly one successful test not reported)"
+              return 1
+            fi
+            if grep -Eq '^INSTRUMENTATION_STATUS_CODE: -[1-4][[:space:]]*$|^FAILURES!!!|^INSTRUMENTATION_FAILED:' "$check_log"; then
+              echo "Runtime FAIL: $target (failure or skipped test reported)"
+              return 1
+            fi
+            # Raw runner events must prove one start and one genuine successful finish.
+            if [ "$(grep -Ec '^INSTRUMENTATION_STATUS_CODE: 1[[:space:]]*$' "$check_log")" != 1 ] ||
+               [ "$(grep -Ec '^INSTRUMENTATION_STATUS_CODE: 0[[:space:]]*$' "$check_log")" != 1 ]; then
+              echo "Runtime FAIL: $target (missing exactly one raw start/success event)"
+              return 1
+            fi
+            echo "Runtime PASS: $target"
           }
+          # Creation and restart are prerequisites for the four independent checks.
           run_check "com.example.OfflineEmulatorTest#blankFormAndOfflineCreate"
           adb shell am force-stop com.trackora.itassets.debug
           run_check "com.example.OfflineEmulatorTest#savedRecordAfterProcessRestart"
-          run_check "com.example.OfflineEmulatorTest#copySerialBetweenEditableFields"
-          run_check "com.example.OfflineEmulatorTest#printDialogAndReadableQr"
-          run_check "com.example.OfflineEmulatorTest#signedCustodyDocumentProducesReadablePdf"
-          run_check "com.example.OfflineEmulatorTest#savedViewLoadsAndRestoresOnRealAndroid"
+          failed=0
+          passed=2
+          for method in copySerialBetweenEditableFields printDialogAndReadableQr signedCustodyDocumentProducesReadablePdf savedViewLoadsAndRestoresOnRealAndroid; do
+            if run_check "com.example.OfflineEmulatorTest#$method"; then
+              passed=$((passed + 1))
+            else
+              failed=$((failed + 1))
+              # Recover only the disposable process; never reset its inventory fixture.
+              if ! adb shell am force-stop com.trackora.itassets.debug; then
+                echo "Could not stop failed test process; remaining checks may also fail"
+              fi
+            fi
+          done
+          echo "Runtime gate: $passed/6 passed, $failed failed"
+          test "$failed" -eq 0
+          test "$passed" -eq 6
           echo "Six fresh 2.0 runtime checks passed; no migration, backend, signing, or distribution performed."
