@@ -605,11 +605,14 @@ class AssetViewModel(
                 val billing = PlayBilling.get(context).also { it.connect() }
                 ({ billing.state.value.plan })
             } else null
-            return provideFactory(AssetRepository(db.assetDao()), authGateway, transport, plan)
+            return planFactory(AssetRepository(db.assetDao()), authGateway, transport, plan)
         }
 
-        fun provideFactory(repository: AssetRepository, authGateway: AuthGateway = RealAuthGateway(), transport: AccountSyncTransport? = null,
-            plan: (() -> com.example.data.Plan)? = null): ViewModelProvider.Factory {
+        fun provideFactory(repository: AssetRepository, authGateway: AuthGateway = RealAuthGateway(), transport: AccountSyncTransport? = null): ViewModelProvider.Factory =
+            planFactory(repository, authGateway, transport, null)
+
+        fun planFactory(repository: AssetRepository, authGateway: AuthGateway, transport: AccountSyncTransport?,
+            plan: (() -> com.example.data.Plan)?): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
