@@ -67,4 +67,18 @@
     <string name="guide_step_4">۴. از بخش داده‌ها و پشتیبان یک فایل پشتیبان بسازید.</string>
     <string name="guide_import">وارد کردن دستگاه‌ها از CSV</string>
     <string name="data_problem_spec">مشخصات نامعتبر (نشانی MAC یا IP، یا مقداری بیش از حد طولانی).</string>
+    <string name="drive_title">پشتیبان در Google Drive</string>
+    <string name="drive_body">از این فضای کاری در پوشه «Trackora backups» در Google Drive خود پشتیبان بگیرید. Trackora فقط فایل‌هایی را که خودش آنجا می‌سازد می‌بیند و ۱۰ پشتیبان آخر را نگه می‌دارد.</string>
+    <string name="drive_sign_in">برای پشتیبان‌گیری از این فضای کاری در Google Drive، از بخش بیشتر با Google وارد شوید.</string>
+    <string name="drive_daily">پشتیبان‌گیری خودکار هر روز</string>
+    <string name="drive_now">پشتیبان‌گیری در Google Drive همین حالا</string>
+    <string name="drive_done">در Google Drive پشتیبان گرفته شد.</string>
+    <string name="drive_last">آخرین پشتیبان در Drive: %1$s</string>
+    <string name="drive_never">هنوز پشتیبانی در Google Drive وجود ندارد.</string>
+    <string name="drive_needs_permission">اجازه Google Drive لازم است. برای دادن اجازه، پشتیبان‌گیری در Google Drive همین حالا را بزنید.</string>
+    <string name="drive_failed">آخرین پشتیبان‌گیری در Google Drive ناموفق بود. به‌طور خودکار دوباره تلاش می‌شود.</string>
+    <string name="drive_permission_denied">اجازه Google Drive داده نشد. چیزی بارگذاری نشد.</string>
+    <string name="drive_error">دسترسی به Google Drive ممکن نشد. اتصال را بررسی و دوباره تلاش کنید.</string>
+    <string name="drive_restore">بازیابی از Google Drive</string>
+    <string name="drive_restore_empty">هیچ پشتیبان Trackora در Google Drive شما پیدا نشد.</string>
 </resources>

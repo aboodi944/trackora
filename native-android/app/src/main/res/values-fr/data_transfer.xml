@@ -67,4 +67,18 @@
     <string name="guide_step_4">4. Créez un fichier de sauvegarde depuis Données et sauvegarde.</string>
     <string name="guide_import">Importer des appareils depuis un CSV</string>
     <string name="data_problem_spec">Spécification non valide (adresse MAC ou IP, ou valeur trop longue).</string>
+    <string name="drive_title">Sauvegarde Google Drive</string>
+    <string name="drive_body">Sauvegardez cet espace de travail dans un dossier « Trackora backups » de votre Google Drive. Trackora ne voit que les fichiers qu\'il y crée et conserve les 10 sauvegardes les plus récentes.</string>
+    <string name="drive_sign_in">Connectez-vous avec Google dans Plus pour sauvegarder cet espace de travail sur Google Drive.</string>
+    <string name="drive_daily">Sauvegarder automatiquement chaque jour</string>
+    <string name="drive_now">Sauvegarder sur Google Drive maintenant</string>
+    <string name="drive_done">Sauvegardé sur Google Drive.</string>
+    <string name="drive_last">Dernière sauvegarde Drive : %1$s</string>
+    <string name="drive_never">Aucune sauvegarde Google Drive pour l\'instant.</string>
+    <string name="drive_needs_permission">L\'autorisation Google Drive est nécessaire. Appuyez sur Sauvegarder sur Google Drive maintenant pour l\'accorder.</string>
+    <string name="drive_failed">La dernière sauvegarde Google Drive a échoué. Une nouvelle tentative aura lieu automatiquement.</string>
+    <string name="drive_permission_denied">L\'autorisation Google Drive n\'a pas été accordée. Rien n\'a été envoyé.</string>
+    <string name="drive_error">Impossible de joindre Google Drive. Vérifiez votre connexion et réessayez.</string>
+    <string name="drive_restore">Restaurer depuis Google Drive</string>
+    <string name="drive_restore_empty">Aucune sauvegarde Trackora trouvée dans votre Google Drive.</string>
 </resources>

@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.example.BuildConfig
 import com.example.R
 import com.example.data.AppDatabase
 import com.example.data.AuditDatabase
@@ -39,6 +38,7 @@ fun BackupSection(viewModel: AssetViewModel) {
     val coroutine = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<Pair<org.json.JSONObject, Map<String, Int>>?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val opened = viewModel.inventoryState.value
@@ -47,11 +47,7 @@ fun BackupSection(viewModel: AssetViewModel) {
             try {
                 val total = withContext(Dispatchers.IO) {
                     val id = opened.scope.id
-                    val doc = WorkspaceBackup.document(id, System.currentTimeMillis(), BuildConfig.VERSION_NAME, mapOf(
-                        "inventory" to WorkspaceBackup.dump(AppDatabase.getDatabase(context).openHelper.readableDatabase, id),
-                        "people" to WorkspaceBackup.dump(PeopleDatabase.get(context).openHelper.readableDatabase, id),
-                        "audits" to WorkspaceBackup.dump(AuditDatabase.get(context).openHelper.readableDatabase, id)
-                    ))
+                    val doc = com.example.data.WorkspaceBackupFile.build(context, id)
                     writeText(context, uri, doc.toString())
                     WorkspaceBackup.counts(doc).values.sum()
                 }
@@ -61,24 +57,24 @@ fun BackupSection(viewModel: AssetViewModel) {
             } finally { busy = false }
         }
     }
-    var pending by remember { mutableStateOf<Pair<org.json.JSONObject, Map<String, Int>>?>(null) }
+    suspend fun checkRestore(text: String?, opened: com.example.ui.WorkspaceInventoryState) {
+        val check = if (text == null) null else withContext(Dispatchers.IO) { restorer(context, viewModel).check(text, opened.scope.id) }
+        when (check) {
+            null -> message = context.getString(R.string.data_file_too_big)
+            is RestoreCheck.Ready -> if (viewModel.isStillOpen(opened)) pending = check.document to check.counts
+            RestoreCheck.NotBackup -> message = context.getString(R.string.restore_not_backup)
+            RestoreCheck.NewerVersion -> message = context.getString(R.string.restore_newer)
+            RestoreCheck.WorkspaceNotEmpty -> message = context.getString(R.string.restore_not_empty)
+        }
+    }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val opened = viewModel.inventoryState.value
         busy = true; message = null; pending = null
         coroutine.launch {
             try {
-                val check = withContext(Dispatchers.IO) {
-                    val text = readLimitedText(context, uri, 64 * 1024 * 1024) ?: return@withContext null
-                    restorer(context, viewModel).check(text, opened.scope.id)
-                }
-                when (check) {
-                    null -> message = context.getString(R.string.data_file_too_big)
-                    is RestoreCheck.Ready -> if (viewModel.isStillOpen(opened)) pending = check.document to check.counts
-                    RestoreCheck.NotBackup -> message = context.getString(R.string.restore_not_backup)
-                    RestoreCheck.NewerVersion -> message = context.getString(R.string.restore_newer)
-                    RestoreCheck.WorkspaceNotEmpty -> message = context.getString(R.string.restore_not_empty)
-                }
+                val text = withContext(Dispatchers.IO) { readLimitedText(context, uri, 64 * 1024 * 1024) }
+                checkRestore(text, opened)
             } catch (c: CancellationException) { throw c } catch (_: Exception) {
                 message = context.getString(R.string.data_file_failed)
             } finally { busy = false }
@@ -94,6 +90,9 @@ fun BackupSection(viewModel: AssetViewModel) {
             Text(stringResource(R.string.restore_choose))
         }
         Text(stringResource(R.string.restore_body), style = MaterialTheme.typography.bodySmall)
+        DriveBackupPanel(viewModel, enabled = !busy, onBusy = { busy = it }, onMessage = { message = it }) { text ->
+            checkRestore(text, viewModel.inventoryState.value)
+        }
         pending?.let { (doc, counts) ->
             Text(stringResource(R.string.restore_summary, counts.values.sum(), counts["assets"] ?: 0),
                 modifier = Modifier.testTag("restore_summary"))

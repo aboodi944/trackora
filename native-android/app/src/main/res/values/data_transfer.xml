@@ -67,4 +67,18 @@
     <string name="guide_step_4">4. Create a backup file from Data and backup.</string>
     <string name="guide_import">Import devices from CSV</string>
     <string name="data_problem_spec">Invalid specification (MAC or IP address, or a value too long).</string>
+    <string name="drive_title">Google Drive backup</string>
+    <string name="drive_body">Back up this workspace to a “Trackora backups” folder in your Google Drive. Trackora can only see the files it creates there, and keeps the newest 10 backups.</string>
+    <string name="drive_sign_in">Sign in with Google in More to back up this workspace to Google Drive.</string>
+    <string name="drive_daily">Back up automatically every day</string>
+    <string name="drive_now">Back up to Google Drive now</string>
+    <string name="drive_done">Backed up to Google Drive.</string>
+    <string name="drive_last">Last Drive backup: %1$s</string>
+    <string name="drive_never">No Google Drive backup yet.</string>
+    <string name="drive_needs_permission">Google Drive permission is needed. Tap Back up to Google Drive now to allow it.</string>
+    <string name="drive_failed">The last Google Drive backup failed. It will try again automatically.</string>
+    <string name="drive_permission_denied">Google Drive permission was not given. Nothing was uploaded.</string>
+    <string name="drive_error">Could not reach Google Drive. Check your connection and try again.</string>
+    <string name="drive_restore">Restore from Google Drive</string>
+    <string name="drive_restore_empty">No Trackora backups were found in your Google Drive.</string>
 </resources>

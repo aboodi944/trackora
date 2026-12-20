@@ -757,3 +757,17 @@ update_open_failed	Impossible d'ouvrir Google Play. Réessayez ou ouvrez le Play
 update_section	Mises à jour de l'application
 update_installed_version	Version installée : %1$s (build %2$d)
 update_check_action	Rechercher des mises à jour sur Google Play
+drive_title	Sauvegarde Google Drive
+drive_body	Sauvegardez cet espace de travail dans un dossier « Trackora backups » de votre Google Drive. Trackora ne voit que les fichiers qu'il y crée et conserve les 10 sauvegardes les plus récentes.
+drive_sign_in	Connectez-vous avec Google dans Plus pour sauvegarder cet espace de travail sur Google Drive.
+drive_daily	Sauvegarder automatiquement chaque jour
+drive_now	Sauvegarder sur Google Drive maintenant
+drive_done	Sauvegardé sur Google Drive.
+drive_last	Dernière sauvegarde Drive : %1$s
+drive_never	Aucune sauvegarde Google Drive pour l'instant.
+drive_needs_permission	L'autorisation Google Drive est nécessaire. Appuyez sur Sauvegarder sur Google Drive maintenant pour l'accorder.
+drive_failed	La dernière sauvegarde Google Drive a échoué. Une nouvelle tentative aura lieu automatiquement.
+drive_permission_denied	L'autorisation Google Drive n'a pas été accordée. Rien n'a été envoyé.
+drive_error	Impossible de joindre Google Drive. Vérifiez votre connexion et réessayez.
+drive_restore	Restaurer depuis Google Drive
+drive_restore_empty	Aucune sauvegarde Trackora trouvée dans votre Google Drive.

@@ -67,4 +67,18 @@
     <string name="guide_step_4">4. データとバックアップからバックアップファイルを作成します。</string>
     <string name="guide_import">CSV からデバイスをインポート</string>
     <string name="data_problem_spec">仕様が無効です (MAC または IP アドレス、または値が長すぎます)。</string>
+    <string name="drive_title">Google ドライブにバックアップ</string>
+    <string name="drive_body">このワークスペースを Google ドライブの「Trackora backups」フォルダにバックアップします。Trackora が参照できるのは自分で作成したファイルのみで、最新 10 件のバックアップを保持します。</string>
+    <string name="drive_sign_in">このワークスペースを Google ドライブにバックアップするには、「その他」で Google にログインしてください。</string>
+    <string name="drive_daily">毎日自動でバックアップ</string>
+    <string name="drive_now">今すぐ Google ドライブにバックアップ</string>
+    <string name="drive_done">Google ドライブにバックアップしました。</string>
+    <string name="drive_last">前回のドライブバックアップ: %1$s</string>
+    <string name="drive_never">Google ドライブのバックアップはまだありません。</string>
+    <string name="drive_needs_permission">Google ドライブへのアクセス許可が必要です。「今すぐ Google ドライブにバックアップ」をタップして許可してください。</string>
+    <string name="drive_failed">前回の Google ドライブへのバックアップに失敗しました。自動的に再試行されます。</string>
+    <string name="drive_permission_denied">Google ドライブへのアクセスが許可されませんでした。何もアップロードされていません。</string>
+    <string name="drive_error">Google ドライブに接続できませんでした。接続を確認してもう一度お試しください。</string>
+    <string name="drive_restore">Google ドライブから復元</string>
+    <string name="drive_restore_empty">Google ドライブに Trackora のバックアップが見つかりませんでした。</string>
 </resources>

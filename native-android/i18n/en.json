@@ -183,7 +183,21 @@
 "guide_step_3": "3. Hand over devices in Custody with a signature.",
 "guide_step_4": "4. Create a backup file from Data and backup.",
 "guide_import": "Import devices from CSV",
-"data_problem_spec": "Invalid specification (MAC or IP address, or a value too long)."
+"data_problem_spec": "Invalid specification (MAC or IP address, or a value too long).",
+"drive_title": "Google Drive backup",
+"drive_body": "Back up this workspace to a “Trackora backups” folder in your Google Drive. Trackora can only see the files it creates there, and keeps the newest 10 backups.",
+"drive_sign_in": "Sign in with Google in More to back up this workspace to Google Drive.",
+"drive_daily": "Back up automatically every day",
+"drive_now": "Back up to Google Drive now",
+"drive_done": "Backed up to Google Drive.",
+"drive_last": "Last Drive backup: %1$s",
+"drive_never": "No Google Drive backup yet.",
+"drive_needs_permission": "Google Drive permission is needed. Tap Back up to Google Drive now to allow it.",
+"drive_failed": "The last Google Drive backup failed. It will try again automatically.",
+"drive_permission_denied": "Google Drive permission was not given. Nothing was uploaded.",
+"drive_error": "Could not reach Google Drive. Check your connection and try again.",
+"drive_restore": "Restore from Google Drive",
+"drive_restore_empty": "No Trackora backups were found in your Google Drive."
 },
 "financials.xml": {
 "fin_title": "Value and warranty",

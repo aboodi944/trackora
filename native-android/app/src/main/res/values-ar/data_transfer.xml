@@ -67,4 +67,18 @@
     <string name="guide_step_4">4. أنشئ ملف نسخة احتياطية من البيانات والنسخ الاحتياطي.</string>
     <string name="guide_import">استيراد الأجهزة من CSV</string>
     <string name="data_problem_spec">مواصفات غير صالحة (عنوان MAC أو IP، أو قيمة طويلة جدًا).</string>
+    <string name="drive_title">النسخ الاحتياطي على Google Drive</string>
+    <string name="drive_body">انسخ مساحة العمل هذه احتياطيًا إلى مجلد “Trackora backups” في Google Drive. لا يستطيع Trackora رؤية إلا الملفات التي ينشئها هناك، ويحتفظ بأحدث 10 نسخ احتياطية.</string>
+    <string name="drive_sign_in">سجّل الدخول بحساب Google من قائمة المزيد لنسخ مساحة العمل هذه احتياطيًا إلى Google Drive.</string>
+    <string name="drive_daily">النسخ الاحتياطي تلقائيًا كل يوم</string>
+    <string name="drive_now">النسخ الاحتياطي إلى Google Drive الآن</string>
+    <string name="drive_done">تم النسخ الاحتياطي إلى Google Drive.</string>
+    <string name="drive_last">آخر نسخة احتياطية على Drive: %1$s</string>
+    <string name="drive_never">لا توجد نسخة احتياطية على Google Drive بعد.</string>
+    <string name="drive_needs_permission">يلزم إذن Google Drive. اضغط النسخ الاحتياطي إلى Google Drive الآن للسماح به.</string>
+    <string name="drive_failed">فشلت آخر نسخة احتياطية على Google Drive. ستتم إعادة المحاولة تلقائيًا.</string>
+    <string name="drive_permission_denied">لم يتم منح إذن Google Drive. لم يتم رفع أي شيء.</string>
+    <string name="drive_error">تعذر الوصول إلى Google Drive. تحقق من الاتصال وحاول مرة أخرى.</string>
+    <string name="drive_restore">الاستعادة من Google Drive</string>
+    <string name="drive_restore_empty">لم يتم العثور على نسخ احتياطية من Trackora في Google Drive.</string>
 </resources>

@@ -67,4 +67,18 @@
     <string name="guide_step_4">4. Crea un archivo de copia desde Datos y copia de seguridad.</string>
     <string name="guide_import">Importar dispositivos desde CSV</string>
     <string name="data_problem_spec">Especificación no válida (dirección MAC o IP, o un valor demasiado largo).</string>
+    <string name="drive_title">Copia en Google Drive</string>
+    <string name="drive_body">Haz una copia de este espacio de trabajo en una carpeta “Trackora backups” de tu Google Drive. Trackora solo puede ver los archivos que crea allí y conserva las 10 copias más recientes.</string>
+    <string name="drive_sign_in">Inicia sesión con Google en Más para copiar este espacio de trabajo en Google Drive.</string>
+    <string name="drive_daily">Hacer copia automática cada día</string>
+    <string name="drive_now">Copiar en Google Drive ahora</string>
+    <string name="drive_done">Copia guardada en Google Drive.</string>
+    <string name="drive_last">Última copia en Drive: %1$s</string>
+    <string name="drive_never">Aún no hay copias en Google Drive.</string>
+    <string name="drive_needs_permission">Se necesita permiso de Google Drive. Toca Copiar en Google Drive ahora para concederlo.</string>
+    <string name="drive_failed">La última copia en Google Drive falló. Se reintentará automáticamente.</string>
+    <string name="drive_permission_denied">No se concedió permiso de Google Drive. No se subió nada.</string>
+    <string name="drive_error">No se pudo conectar con Google Drive. Revisa la conexión e inténtalo de nuevo.</string>
+    <string name="drive_restore">Restaurar desde Google Drive</string>
+    <string name="drive_restore_empty">No se encontraron copias de Trackora en tu Google Drive.</string>
 </resources>
