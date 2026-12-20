@@ -81,4 +81,6 @@
     <string name="drive_error">Could not reach Google Drive. Check your connection and try again.</string>
     <string name="drive_restore">Restore from Google Drive</string>
     <string name="drive_restore_empty">No Trackora backups were found in your Google Drive.</string>
+    <string name="restore_partial">Restore stopped after committing %1$d records. Some records remain restored; review the workspace before proceeding.</string>
+    <string name="data_request_expired">The workspace changed or the file request expired. Choose a file again.</string>
 </resources>
