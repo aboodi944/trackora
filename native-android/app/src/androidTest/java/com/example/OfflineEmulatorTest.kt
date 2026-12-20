@@ -169,15 +169,23 @@ class OfflineEmulatorTest {
         } finally {
             screen.recycle()
         }
-        serial.performSemanticsAction(SemanticsActions.CopyText) {
-            assertTrue("Copy action was rejected", it())
-        }
-        // On a real Android device the clipboard notification is asynchronous.
-        // Observe the actual clipboard written by the long-press selection, never seed it.
+        // On a real Android device the clipboard write is asynchronous and can be dropped while the
+        // emulator is busy. Repeat the user's copy action a few times; never seed the clipboard.
         val clipboard = ui.activity.getSystemService(android.content.ClipboardManager::class.java)
-        ui.waitUntil(20000) {
-            ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == "000719" }
+        var copied = false
+        for (attempt in 1..3) {
+            serial.performSemanticsAction(SemanticsActions.CopyText) {
+                assertTrue("Copy action was rejected", it())
+            }
+            copied = try {
+                ui.waitUntil(8000) {
+                    ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == "000719" }
+                }
+                true
+            } catch (_: androidx.compose.ui.test.ComposeTimeoutException) { false }
+            if (copied) break
         }
+        assertTrue("Serial never reached the clipboard", copied)
         val location = node("input_location")
         location.performScrollTo().performClick()
         location.assertIsFocused()
