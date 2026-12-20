@@ -1,7 +1,7 @@
 name: Trackora native offline tests
 on:
   push:
-    branches: [native-2.0]
+    branches: [native-2.0, native-2.0-room-check-repair-verify-20261220]
     paths: ['native-android/**', 'native-migration/**', '.github/workflows/trackora-room-check.yml']
 permissions:
   contents: read
