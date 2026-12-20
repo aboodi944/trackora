@@ -81,4 +81,6 @@
     <string name="drive_error">تعذر الوصول إلى Google Drive. تحقق من الاتصال وحاول مرة أخرى.</string>
     <string name="drive_restore">الاستعادة من Google Drive</string>
     <string name="drive_restore_empty">لم يتم العثور على نسخ احتياطية من Trackora في Google Drive.</string>
+    <string name="restore_partial">توقفت الاستعادة بعد حفظ %1$d سجل. بقيت بعض السجلات المستعادة؛ راجع مساحة العمل قبل المتابعة.</string>
+    <string name="data_request_expired">تغيّرت مساحة العمل أو انتهت صلاحية طلب الملف. اختر الملف مرة أخرى.</string>
 </resources>
