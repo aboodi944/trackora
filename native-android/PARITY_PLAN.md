@@ -352,3 +352,9 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - Large screens (>= 1024 dp): device list and details side by side.
 - Production rules: ruleset `95d35ba7-7955-42ce-91af-79641d98458c` (`firestore.production.rules` sha256 0967b4c5…f21b), released 2026-12-20 10:12 UTC. Rollback: `783b67fa-3d1b-4b0c-b586-0a6d85cf425e`.
 - Plans and paid features: 1.x only had a mock plan picker (no billing, no limits). Not ported; real Play Billing needs product and pricing decisions.
+
+## Plans (merged 2026-12-20, build 61)
+
+- Free: 25 active devices. Starter (`trackora_starter`, $9.99/month): 150. Pro (`trackora_pro`, $19.99/month): unlimited. Every feature in every plan; plans only limit adding devices. Nothing is hidden or deleted over a limit.
+- Google Play Billing 7.1.1 (`PlayBilling.kt`); plan cached in `PlanStore`; enforced only in the Play app (`com.trackora.itassets`). Switching Starter/Pro uses WITH_TIME_PRORATION.
+- To do in Play Console: set up the Google Payments merchant account, then create subscriptions `trackora_starter` and `trackora_pro`, each with one monthly auto-renewing base plan. No server-side purchase verification yet.
