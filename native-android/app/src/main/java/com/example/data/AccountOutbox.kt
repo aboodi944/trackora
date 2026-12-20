@@ -39,6 +39,9 @@ data class FlushSummary(val acknowledged: Int, val retained: Int, val aborted: B
  * Each send must atomically check the remote base version and deduplicate mutationId.
  * A null receipt means conflict or offline. Never acknowledge a local cache write.
  */
+/** Device statuses the 2.0 cloud rules accept; "in_use" is reached only through custody. */
+internal val CLOUD_STATUSES = setOf("available", "maintenance", "reserved", "retired", "missing")
+
 class AccountOutbox(
     private val dao: AssetDao,
     private val currentSession: () -> OutboxSession?,
@@ -100,8 +103,9 @@ class AccountOutbox(
         val tag = data.getString("assetTag")
         val existingId = occupied[AssetValidator.normalizeTag(tag)]
         if (existingId != null && existingId != row.entityId) return null
+        val createStatus = data.getString("availability").lowercase()
         if (tag != AssetValidator.trimTag(tag) || data.getLong("createdAt") != row.createdAt ||
-            data.getString("availability") != AssetAvailability.AVAILABLE.storageKey) return null
+            createStatus !in CLOUD_STATUSES) return null
         // Mirror v43's new asset defaults. Never fabricate a custody transfer.
         val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply {
             timeZone = java.util.TimeZone.getTimeZone("UTC")
@@ -111,7 +115,7 @@ class AccountOutbox(
             "id" to row.entityId, "ownerUid" to uid, "tag" to tag,
             "manufacturer" to data.getString("manufacturer"), "model" to data.getString("model"),
             "serialNumber" to optional("serialNumber"), "location" to optional("location"),
-            "category" to data.getString("category").lowercase(), "status" to "available",
+            "category" to data.getString("category").lowercase(), "status" to createStatus,
             "purchaseDate" to date, "purchaseCost" to 0L, "residualValue" to 0L,
             "lifespanMonths" to 36L, "warrantyExpires" to "",
             "maintenanceHistory" to emptyList<Any>(), "custodyHistory" to emptyList<Any>(),
@@ -182,15 +186,18 @@ class AccountOutbox(
         val data = org.json.JSONObject(row.payloadJson)
         val availability = data.getString("availability")
         val status = if (availability == "ASSIGNED") "in_use" else availability.lowercase()
-        // Custody transitions need a separate signed handover.
-        if (remote["status"] != status || session !== currentSession()) return null
+        // Custody transitions need a separate signed handover; other status moves sync directly.
+        val remoteStatus = remote["status"] as? String ?: return null
+        val statusMove = remoteStatus != status
+        if ((statusMove && (remoteStatus !in CLOUD_STATUSES || status !in CLOUD_STATUSES)) ||
+            session !== currentSession()) return null
         fun optional(key: String) = if (data.isNull(key)) "" else data.getString(key)
         return mapOf(
             "tag" to data.getString("assetTag"), "serialNumber" to optional("serialNumber"),
             "manufacturer" to data.getString("manufacturer"), "model" to data.getString("model"),
             "location" to optional("location"), "category" to data.getString("category").lowercase(),
             "version" to row.targetVersion, "updatedAt" to row.createdAt
-        )
+        ) + (if (statusMove) mapOf("status" to status) else emptyMap())
     }
 
     private fun valid(row: SyncMutationEntity, workspace: String, uid: String): Boolean {

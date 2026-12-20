@@ -32,7 +32,8 @@ service cloud.firestore {
         && data.serialNumber is string && data.serialNumber.size() <= 128
         && data.location is string && data.location.size() <= 200
         && data.category in ['laptop','desktop','server','network','monitor','mobile','peripheral','other']
-        && data.status == 'available' && data.maintenanceHistory == [] && data.custodyHistory == []
+        && data.status in ['available','maintenance','reserved','retired','missing']
+        && data.maintenanceHistory == [] && data.custodyHistory == []
         && data.purchaseDate is string && data.purchaseDate.size() <= 32
         && data.purchaseCost is number && data.purchaseCost >= 0
         && data.residualValue is number && data.residualValue >= 0
@@ -85,8 +86,10 @@ service cloud.firestore {
           return old.ownerUid == userId && old.id == assetId && old.deleted == false
             // A clean Room restore advances only when both version and time increase.
             && data.version == old.version + 1 && data.updatedAt > old.updatedAt
+            // Status moves only between non-custody states; handovers travel as custody records.
             && data.diff(old).affectedKeys().hasOnly(['tag', 'serialNumber', 'manufacturer',
-                'model', 'location', 'category', 'version', 'updatedAt', 'updatedByDevice', 'serverUpdatedAt'])
+                'model', 'location', 'category', 'status', 'version', 'updatedAt', 'updatedByDevice', 'serverUpdatedAt'])
+            && old.status != 'in_use'
             && (tagKey(old.tag) == tagKey(data.tag)
               || (get(claimPath(userId, old.tag)).data.assetId == assetId
                 && !existsAfter(claimPath(userId, old.tag))));
@@ -109,7 +112,7 @@ service cloud.firestore {
         allow get: if isOwner(userId) && isValidId(assetId);
         allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid;
         allow create: if validWrite(incoming()) && incoming().version == 1
-          && incoming().status == 'available' && incoming().custodyHistory.size() == 0
+          && incoming().custodyHistory.size() == 0
           && incoming().serverCreatedAt == request.time;
         allow update: if incoming().deleted == true
           ? validRemoval(existing(), incoming())

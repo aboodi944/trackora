@@ -433,6 +433,27 @@ class AccountOutboxTest {
         assertTrue(pending().isEmpty())
     }
 
+    @Test fun nonCustodyStatusesUploadOnCreateAndEdit() = runBlocking {
+        val asset = (repo.createAsset(workspace, draft.copy(availability = AssetAvailability.MAINTENANCE))
+            as AssetWriteResult.Success).asset
+        val queue = outbox { ack(it) }
+        val create = pending().single()
+        val created = requireNotNull(queue.legacyCreateFields(session, create, null, mutableMapOf()))
+        assertEquals("maintenance", created["status"])
+        assertEquals(1, queue.flush(session).acknowledged)
+        repo.updateAsset(workspace, asset.id, 1, draft.copy(availability = AssetAvailability.RETIRED))
+        val row = pending().single()
+        val remote = mapOf<String, Any>("id" to asset.id, "ownerUid" to session.uid,
+            "version" to 1L, "updatedAt" to asset.updatedAt, "deleted" to false,
+            "status" to "maintenance", "custodyHistory" to emptyList<String>(),
+            "maintenanceHistory" to emptyList<String>())
+        val fields = requireNotNull(queue.legacyUpdateFields(session, row, remote))
+        assertEquals("retired", fields["status"])
+        // An unchanged status is not resent; a device in remote custody never moves from here.
+        assertFalse("status" in requireNotNull(queue.legacyUpdateFields(session, row, remote + ("status" to "retired"))))
+        assertNull(queue.legacyUpdateFields(session, row, remote + ("status" to "in_use")))
+    }
+
     @Test fun legacyNumbersRejectLossyConversions() {
         assertEquals(1L, legacySafeInteger(1))
         assertEquals(9_007_199_254_740_991L, legacySafeInteger(9_007_199_254_740_991.0))

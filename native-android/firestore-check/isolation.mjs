@@ -399,3 +399,29 @@ test('feature records reject foreign owners, unknown tables, mismatched ids, bad
   }
   await assertFails(getDocsFromServer(collection(db, 'trackoraV2', owner, 'records')));
 });
+
+test('2.0 devices can be created and edited in non-custody statuses but never moved into or out of custody', async () => {
+  const db = client();
+  for (const [id, status] of [['stat1', 'maintenance'], ['stat2', 'reserved']]) {
+    await runTransaction(db, async tx => {
+      const item = {...record(id), status};
+      const key = createHash('sha256').update(item.tag.toLowerCase()).digest('hex');
+      tx.set(doc(db, 'trackoraV2', owner, 'tagClaims', key), {assetId:id});
+      tx.set(asset(db, id), item);
+    });
+  }
+  const edit = (id, status, version) => updateDoc(asset(db, id), {status, version, updatedAt:1789000000000 + version,
+    updatedByDevice:'fixture43', serverUpdatedAt:serverTimestamp()});
+  await edit('stat1', 'retired', 2);
+  await edit('stat1', 'available', 3);
+  await assertFails(edit('stat2', 'in_use', 2));
+  await assertFails(edit('stat2', 'lost', 2));
+  const fresh = await getDocFromServer(asset(client(), 'stat1'));
+  assert.equal(fresh.data().status, 'available');
+  await assertFails(runTransaction(db, async tx => {
+    const item = {...record('stat3'), status:'in_use'};
+    const key = createHash('sha256').update(item.tag.toLowerCase()).digest('hex');
+    tx.set(doc(db, 'trackoraV2', owner, 'tagClaims', key), {assetId:'stat3'});
+    tx.set(asset(db, 'stat3'), item);
+  }));
+});
