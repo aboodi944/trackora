@@ -221,12 +221,24 @@ class OfflineEmulatorTest {
         }
         assertEquals("Copied serial was lost before paste", "000719",
             readClipboard(clipboard))
-        location.performSemanticsAction(SemanticsActions.PasteText) {
-            assertTrue("Paste action was rejected", it())
+        // The app can read the clipboard only while its window has focus; the selection toolbar can
+        // hold focus briefly, so wait for it and repeat the user's paste a few times if needed.
+        var pasted = false
+        for (attempt in 1..3) {
+            try { ui.waitUntil(5000) { ui.runOnIdle { ui.activity.hasWindowFocus() } } } catch (_: androidx.compose.ui.test.ComposeTimeoutException) { }
+            if (attempt > 1) location.performClick()
+            location.performSemanticsAction(SemanticsActions.PasteText) {
+                assertTrue("Paste action was rejected", it())
+            }
+            pasted = try {
+                ui.waitUntil(8000) {
+                    location.fetchSemanticsNode().config[SemanticsProperties.EditableText].text == "000719"
+                }
+                true
+            } catch (_: androidx.compose.ui.test.ComposeTimeoutException) { false }
+            if (pasted) break
         }
-        ui.waitUntil(8000) {
-            location.fetchSemanticsNode().config[SemanticsProperties.EditableText].text == "000719"
-        }
+        assertTrue("Paste never inserted the copied serial", pasted)
         assertEquals("000719", serial.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
     }
 
