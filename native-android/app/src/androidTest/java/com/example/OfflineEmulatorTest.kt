@@ -174,6 +174,16 @@ class OfflineEmulatorTest {
         val clipboard = ui.activity.getSystemService(android.content.ClipboardManager::class.java)
         var copied = false
         for (attempt in 1..3) {
+            if (attempt > 1) {
+                // A dropped clipboard write also collapses the selection: select the serial again.
+                serial.performTouchInput {
+                    longClick(androidx.compose.ui.geometry.Offset(34f * pixelsPerDp, 32f * pixelsPerDp))
+                }
+                ui.waitUntil(8000) {
+                    val range = serial.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+                    range.min == 0 && range.max == 6
+                }
+            }
             serial.performSemanticsAction(SemanticsActions.CopyText) {
                 assertTrue("Copy action was rejected", it())
             }
