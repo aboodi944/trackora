@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,7 +27,26 @@ import java.util.concurrent.atomic.AtomicInteger
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "en")
 class LocationsUiRobolectricTest {
-    @get:Rule val ui = createComposeRule()
+    private val ui = createComposeRule()
+    private lateinit var db: AppDatabase
+    private lateinit var store: ViewModelStore
+
+    // The Compose rule owns the host lifecycle and its Room flow collectors. Tear it down
+    // before closing the fixture database, including when a test assertion fails.
+    @get:Rule val rules: TestRule = RuleChain.outerRule(object : ExternalResource() {
+        override fun before() {
+            db = AppDatabase.createInMemory(ApplicationProvider.getApplicationContext<Context>())
+            store = ViewModelStore()
+        }
+
+        override fun after() {
+            try {
+                store.clear()
+            } finally {
+                db.close()
+            }
+        }
+    }).around(ui)
 
     private fun click(tag: String) {
         ui.waitUntil(10_000) {
@@ -34,13 +56,10 @@ class LocationsUiRobolectricTest {
     }
 
     @Test fun locationDirectoryTransfersAvailableAssetAndShowsImmutableHistory() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val db = AppDatabase.createInMemory(context)
         val assetRepository = AssetRepository(db.assetDao(), clock = { 100L }) { "asset-id" }
         val ids = AtomicInteger()
         val locations = LocationTransferRepository(db, clock = { 200L }) { "location-id-${ids.incrementAndGet()}" }
-        val store = ViewModelStore()
-        try {
+        run {
             val created = runBlocking {
                 assetRepository.createAsset(
                     WorkspaceScope.DEFAULT.id,
@@ -142,19 +161,13 @@ class LocationsUiRobolectricTest {
             ui.onNodeWithText("Recorded by Fixture Operator").assertExists()
             click("asset_transfer_history_close")
             ui.onNodeWithTag("asset_transfer_history_dialog").assertDoesNotExist()
-        } finally {
-            store.clear()
-            db.close()
         }
     }
 
     @Test fun locationsRemainInvisibleAfterWorkspaceSwitch() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val db = AppDatabase.createInMemory(context)
         val assetRepository = AssetRepository(db.assetDao())
         val locations = LocationTransferRepository(db)
-        val store = ViewModelStore()
-        try {
+        run {
             runBlocking {
                 assertTrue(
                     locations.saveLocation(
@@ -197,9 +210,6 @@ class LocationsUiRobolectricTest {
             assertEquals("Default-only site", runBlocking {
                 locations.locations(WorkspaceScope.DEFAULT).first().single().name
             })
-        } finally {
-            store.clear()
-            db.close()
         }
     }
 }
