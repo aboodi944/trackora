@@ -68,4 +68,5 @@
     <string name="guide_step_4">4. Create a backup file from Data and backup.</string>
     <string name="guide_import">Import devices from CSV</string>
     <string name="data_problem_spec">Invalid specification (MAC or IP address, or a value too long).</string>
+    <string name="data_request_expired">The workspace changed or the file request expired. Choose a file again.</string>
 </resources>

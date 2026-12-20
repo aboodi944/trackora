@@ -46,25 +46,34 @@ fun BackupSection(viewModel: AssetViewModel) {
     val context = LocalContext.current
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val coroutine = rememberCoroutineScope()
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by remember(state.scope, state.generation) { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val exportPicker = remember { ScopedDocumentPicker() }
+    val restorePicker = remember { ScopedDocumentPicker() }
+    val idle = !busy && !exportPicker.isPending && !restorePicker.isPending
+    val expired = stringResource(R.string.data_request_expired)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val opened = exportPicker.consume(uri != null, viewModel::isStillOpen)
         if (uri == null) return@rememberLauncherForActivityResult
-        val opened = viewModel.inventoryState.value
+        if (opened == null) { message = expired; return@rememberLauncherForActivityResult }
         busy = true
         coroutine.launch {
             try {
                 val total = withContext(Dispatchers.IO) {
+                    if (!viewModel.isStillOpen(opened)) return@withContext null
                     val id = opened.scope.id
                     val doc = WorkspaceBackup.document(id, System.currentTimeMillis(), BuildConfig.VERSION_NAME, mapOf(
                         "inventory" to WorkspaceBackup.dump(AppDatabase.getDatabase(context).openHelper.readableDatabase, id),
                         "people" to WorkspaceBackup.dump(PeopleDatabase.get(context).openHelper.readableDatabase, id),
                         "audits" to WorkspaceBackup.dump(AuditDatabase.get(context).openHelper.readableDatabase, id)
                     ))
-                    writeText(context, uri, doc.toString())
+                    val payload = doc.toString()
+                    if (!viewModel.isStillOpen(opened)) return@withContext null
+                    writeText(context, uri, payload)
                     WorkspaceBackup.counts(doc).values.sum()
                 }
-                message = context.getString(R.string.backup_saved, total)
+                message = if (total != null && viewModel.isStillOpen(opened))
+                    context.getString(R.string.backup_saved, total) else expired
             } catch (c: CancellationException) { throw c } catch (_: Exception) {
                 message = context.getString(R.string.data_file_failed)
             } finally { busy = false }
@@ -72,15 +81,19 @@ fun BackupSection(viewModel: AssetViewModel) {
     }
     var pending by remember(state.scope, state.generation) { mutableStateOf<PendingBackup?>(null) }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val opened = restorePicker.consume(uri != null, viewModel::isStillOpen)
         if (uri == null) return@rememberLauncherForActivityResult
-        val opened = viewModel.inventoryState.value
+        if (opened == null) { message = expired; return@rememberLauncherForActivityResult }
         busy = true; message = null; pending = null
         coroutine.launch {
             try {
                 val check = withContext(Dispatchers.IO) {
+                    if (!viewModel.isStillOpen(opened)) return@withContext null
                     val text = readLimitedText(context, uri, 64 * 1024 * 1024) ?: return@withContext null
+                    if (!viewModel.isStillOpen(opened)) return@withContext null
                     restorer(context, viewModel).check(text, opened.scope.id)
                 }
+                if (!viewModel.isStillOpen(opened)) { message = expired; return@launch }
                 when (check) {
                     null -> message = context.getString(R.string.data_file_too_big)
                     is RestoreCheck.Ready -> if (viewModel.isStillOpen(opened)) pending = PendingBackup(opened, check.document, check.counts)
@@ -94,12 +107,21 @@ fun BackupSection(viewModel: AssetViewModel) {
         }
     }
     SectionCard(stringResource(R.string.backup_title), stringResource(R.string.backup_body)) {
-        Button(onClick = { launcher.launch("trackora-backup-${LicenseRules.today()}.json") }, enabled = !busy,
+        Button(onClick = {
+            if (!viewModel.isStillOpen(state)) message = expired
+            else if (!exportPicker.launch(state) { launcher.launch("trackora-backup-${LicenseRules.today()}.json") })
+                message = context.getString(R.string.data_file_failed)
+        }, enabled = idle,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_create")) {
             Text(stringResource(R.string.backup_create))
         }
-        androidx.compose.material3.OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
-            enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_restore")) {
+        androidx.compose.material3.OutlinedButton(onClick = {
+            pending = null
+            if (!viewModel.isStillOpen(state)) message = expired
+            else if (!restorePicker.launch(state) {
+                restoreLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+            }) message = context.getString(R.string.data_file_failed)
+        }, enabled = idle, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_restore")) {
             Text(stringResource(R.string.restore_choose))
         }
         Text(stringResource(R.string.restore_body), style = MaterialTheme.typography.bodySmall)
@@ -128,10 +150,10 @@ fun BackupSection(viewModel: AssetViewModel) {
                         pending = null
                     } finally { busy = false }
                 }
-            }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("restore_confirm")) {
+            }, enabled = idle, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("restore_confirm")) {
                 Text(stringResource(R.string.restore_confirm))
             }
-            androidx.compose.material3.TextButton(onClick = { pending = null }, enabled = !busy,
+            androidx.compose.material3.TextButton(onClick = { pending = null }, enabled = idle,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.data_import_cancel)) }
         }
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("backup_message")) }

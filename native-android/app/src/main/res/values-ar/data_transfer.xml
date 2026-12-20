@@ -68,4 +68,5 @@
     <string name="guide_step_4">4. أنشئ ملف نسخة احتياطية من البيانات والنسخ الاحتياطي.</string>
     <string name="guide_import">استيراد الأجهزة من CSV</string>
     <string name="data_problem_spec">مواصفات غير صالحة (عنوان MAC أو IP، أو قيمة طويلة جدًا).</string>
+    <string name="data_request_expired">تغيّرت مساحة العمل أو انتهت صلاحية طلب الملف. اختر الملف مرة أخرى.</string>
 </resources>

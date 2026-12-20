@@ -47,6 +47,7 @@ import com.example.data.ImportPreview
 import com.example.data.ImportProblem
 import com.example.data.LicenseRules
 import com.example.ui.AssetViewModel
+import com.example.ui.WorkspaceInventoryState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -97,6 +98,8 @@ internal fun problemText(problem: ImportProblem): String = stringResource(when (
     ImportProblem.BAD_SPEC -> R.string.data_problem_spec
 })
 
+private data class PendingImport(val opened: WorkspaceInventoryState, val preview: ImportPreview)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSection: @Composable () -> Unit = {}) {
@@ -106,29 +109,38 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
     val financials = rememberFinancialsRepository()
     var notice by remember(state.scope, state.generation) { mutableStateOf<String?>(null) }
     var error by remember(state.scope, state.generation) { mutableStateOf<String?>(null) }
-    var preview by remember(state.scope, state.generation) { mutableStateOf<ImportPreview?>(null) }
-    var previewState by remember(state.scope, state.generation) { mutableStateOf(state) }
-    var progress by remember(state.scope, state.generation) { mutableStateOf<Int?>(null) }
+    var pendingImport by remember(state.scope, state.generation) { mutableStateOf<PendingImport?>(null) }
+    var progress by remember { mutableStateOf<Int?>(null) }
+    var fileBusy by remember { mutableStateOf(false) }
+    val exportPicker = remember { ScopedDocumentPicker() }
+    val importPicker = remember { ScopedDocumentPicker() }
+    val fileIdle = progress == null && !fileBusy && !exportPicker.isPending && !importPicker.isPending
+    val expired = stringResource(R.string.data_request_expired)
     val tooBig = stringResource(R.string.data_file_too_big)
     val failed = stringResource(R.string.data_file_failed)
     val active = state.assets.filter { it.workspaceId == state.scope.id && !it.isArchived }
     val today = LicenseRules.today()
-    var exportCount by remember { mutableStateOf(0) }
-    val exportedMessage = stringResource(R.string.data_exported, exportCount)
-
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val opened = exportPicker.consume(uri != null, viewModel::isStillOpen)
         if (uri == null) return@rememberLauncherForActivityResult
-        val opened = viewModel.inventoryState.value
+        if (opened == null) { error = expired; return@rememberLauncherForActivityResult }
+        fileBusy = true
         coroutine.launch {
             try {
+                if (!viewModel.isStillOpen(opened)) { error = expired; return@launch }
                 val rows = opened.assets.filter { it.workspaceId == opened.scope.id && !it.isArchived }
                 val fin = financials.all(opened.scope).first()
                 val specs = com.example.data.SpecsRepository(com.example.data.AppDatabase.getDatabase(context)).all(opened.scope).first()
-                withContext(Dispatchers.IO) { writeText(context, uri, AssetCsv.export(rows, fin, specs)) }
-                exportCount = rows.size
-                notice = null; error = null
-                notice = "export:${rows.size}"
+                val saved = withContext(Dispatchers.IO) {
+                    val csv = AssetCsv.export(rows, fin, specs)
+                    if (!viewModel.isStillOpen(opened)) false else { writeText(context, uri, csv); true }
+                }
+                if (saved && viewModel.isStillOpen(opened)) {
+                    error = null
+                    notice = context.getString(R.string.data_exported, rows.size)
+                } else error = expired
             } catch (c: CancellationException) { throw c } catch (_: Exception) { error = failed }
+            finally { fileBusy = false }
         }
     }
     val templateLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -139,16 +151,24 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val opened = importPicker.consume(uri != null, viewModel::isStillOpen)
         if (uri == null) return@rememberLauncherForActivityResult
-        val opened = viewModel.inventoryState.value
+        if (opened == null) { error = expired; return@rememberLauncherForActivityResult }
+        fileBusy = true
         coroutine.launch {
             try {
-                val text = withContext(Dispatchers.IO) { readLimitedText(context, uri, AssetCsv.MAX_BYTES) }
+                if (!viewModel.isStillOpen(opened)) { error = expired; return@launch }
+                val text = withContext(Dispatchers.IO) {
+                    if (!viewModel.isStillOpen(opened)) null else readLimitedText(context, uri, AssetCsv.MAX_BYTES)
+                }
+                if (!viewModel.isStillOpen(opened)) { error = expired; return@launch }
                 if (text == null) { error = tooBig; return@launch }
                 val tags = opened.assets.filter { it.workspaceId == opened.scope.id }.map { it.assetTag }.toSet()
                 val result = withContext(Dispatchers.Default) { AssetCsv.preview(text, tags) }
-                if (viewModel.isStillOpen(opened)) { preview = result; previewState = opened; notice = null; error = null }
+                if (viewModel.isStillOpen(opened)) { pendingImport = PendingImport(opened, result); notice = null; error = null }
+                else error = expired
             } catch (c: CancellationException) { throw c } catch (_: Exception) { error = failed }
+            finally { fileBusy = false }
         }
     }
 
@@ -157,7 +177,7 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
             TopAppBar(
                 title = { Text(stringResource(R.string.data_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, enabled = progress == null, modifier = Modifier.testTag("data_back")) {
+                    IconButton(onClick = onBack, enabled = fileIdle, modifier = Modifier.testTag("data_back")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.data_back))
                     }
                 }
@@ -169,31 +189,37 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
                 .testTag("data_screen"),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val shownNotice = notice?.let { if (it.startsWith("export:")) exportedMessage else it }
-            shownNotice?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("data_notice")) }
+            notice?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("data_notice")) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("data_error")) }
             SectionCard(stringResource(R.string.data_export_title), stringResource(R.string.data_export_body)) {
-                Button(onClick = { exportLauncher.launch("trackora-devices-$today.csv") }, enabled = progress == null,
+                Button(onClick = {
+                    if (!viewModel.isStillOpen(state)) error = expired
+                    else if (!exportPicker.launch(state) { exportLauncher.launch("trackora-devices-$today.csv") }) error = failed
+                }, enabled = fileIdle,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("data_export")) {
                     Text(stringResource(R.string.data_export) + " · " + active.size)
                 }
             }
             SectionCard(stringResource(R.string.data_import_title), stringResource(R.string.data_import_body)) {
-                OutlinedButton(onClick = { templateLauncher.launch("trackora-template.csv") }, enabled = progress == null,
+                OutlinedButton(onClick = { templateLauncher.launch("trackora-template.csv") }, enabled = fileIdle,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("data_template")) {
                     Text(stringResource(R.string.data_template))
                 }
-                Button(onClick = { importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv", "application/octet-stream")) },
-                    enabled = progress == null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("data_choose_file")) {
+                Button(onClick = {
+                    pendingImport = null
+                    if (!viewModel.isStillOpen(state)) error = expired
+                    else if (!importPicker.launch(state) {
+                        importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv", "application/octet-stream"))
+                    }) error = failed
+                }, enabled = fileIdle, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("data_choose_file")) {
                     Text(stringResource(R.string.data_choose_file))
                 }
-                preview?.let { p ->
+                pendingImport?.let { (opened, p) ->
                     ImportPreviewPanel(
-                        preview = p, progress = progress,
-                        onCancel = { preview = null },
+                        preview = p, progress = progress, idle = fileIdle,
+                        onCancel = { pendingImport = null },
                         onConfirm = {
-                            val opened = previewState
-                            if (!viewModel.isStillOpen(opened)) { preview = null; return@ImportPreviewPanel }
+                            if (!viewModel.isStillOpen(opened)) { pendingImport = null; error = expired; return@ImportPreviewPanel }
                             progress = 0
                             coroutine.launch {
                                 try {
@@ -203,7 +229,7 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
                                         isCurrent = { viewModel.isStillOpen(opened) },
                                         specs = com.example.data.SpecsRepository(com.example.data.AppDatabase.getDatabase(context))
                                     ).run(p) { progress = it }
-                                    preview = null
+                                    pendingImport = null
                                     notice = if (outcome.interrupted) context.getString(R.string.data_import_interrupted, outcome.created)
                                     else context.getString(R.string.data_imported, outcome.created, outcome.skipped, outcome.failed)
                                 } catch (c: CancellationException) { throw c } catch (_: Exception) { error = failed } finally { progress = null }
@@ -230,7 +256,7 @@ internal fun SectionCard(title: String, body: String, content: @Composable () ->
 }
 
 @Composable
-private fun ImportPreviewPanel(preview: ImportPreview, progress: Int?, onCancel: () -> Unit, onConfirm: () -> Unit) {
+private fun ImportPreviewPanel(preview: ImportPreview, progress: Int?, idle: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {
     Column(Modifier.fillMaxWidth().testTag("data_preview"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.data_preview, preview.rows.size, preview.duplicates.size, preview.errors.size),
             fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("data_preview_summary"))
@@ -243,11 +269,11 @@ private fun ImportPreviewPanel(preview: ImportPreview, progress: Int?, onCancel:
         if (progress != null) {
             Text(stringResource(R.string.data_importing, progress, preview.rows.size), modifier = Modifier.testTag("data_progress"))
         } else {
-            Button(onClick = onConfirm, enabled = preview.canImport,
+            Button(onClick = onConfirm, enabled = idle && preview.canImport,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("data_import_confirm")) {
                 Text(stringResource(R.string.data_import_confirm, preview.rows.size))
             }
-            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            TextButton(onClick = onCancel, enabled = idle, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.data_import_cancel))
             }
         }
