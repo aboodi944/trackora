@@ -135,7 +135,7 @@ class LegacyAssetReaderTest {
     private val second = LegacyDocument("second", good + mapOf("id" to "second", "tag" to "PC-2"))
     private fun batch(vararg docs: LegacyDocument) = LegacyAssetBatch(user.uid, false, false, true, docs.toList())
     private suspend fun read(fetch: suspend (OutboxSession) -> LegacyAssetBatch?) =
-        LegacyAssetReader(AccountRestore(db) { active }, { active }, fetch).fetchAndRestore(user)
+        LegacyAssetReader(AccountRestore(db) { active }, { active }, reader = fetch).fetchAndRestore(user)
 
     @Test fun allBuiltInTypesKeepIdentityAndSerialOnRepeat() = runBlocking {
         val categories = listOf("desktop", "server", "mobile", "laptop", "monitor", "network", "peripheral", "other")
