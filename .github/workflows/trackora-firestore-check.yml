@@ -37,3 +37,6 @@ jobs:
           echo '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"host":"127.0.0.1","port":8080},"ui":{"enabled":false}}}' > firebase.json
           npm install --no-fund --no-audit --ignore-scripts firebase-tools@14.22.0 @firebase/rules-unit-testing@5.0.0 firebase@12.6.0
           ./node_modules/.bin/firebase emulators:exec --only firestore --project demo-trackora-ci 'node --test isolation.mjs'
+          node merge-rules.mjs firestore.rules production.rules
+          RULES_FILE=production.rules ./node_modules/.bin/firebase emulators:exec --only firestore --project demo-trackora-ci 'node --test isolation.mjs'
+          mkdir -p "$GITHUB_WORKSPACE/out" && cp production.rules "$GITHUB_WORKSPACE/out/firestore.production.rules"

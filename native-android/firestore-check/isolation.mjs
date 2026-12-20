@@ -3,7 +3,10 @@ import { verifyClaims } from './tag-race.mjs';
 import { createHash } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rules } from './rules-v2.mjs';
+import { rules as v2Rules } from './rules-v2.mjs';
+import { readFileSync } from 'node:fs';
+// RULES_FILE tests the generated production file (1.x rules + this 2.0 policy) with the same suite.
+const rules = process.env.RULES_FILE ? readFileSync(process.env.RULES_FILE, 'utf8') : v2Rules;
 import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-testing';
 import { doc, collection, query, where, getDocFromServer, getDocsFromServer,
   disableNetwork, enableNetwork, getDocFromCache, writeBatch,

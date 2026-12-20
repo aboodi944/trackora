@@ -1,0 +1,579 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt', 'serverCreatedAt', 'serverUpdatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'lastDeviceId',
+          'updatedAt',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.email is string
+        && data.email.size() <= 320
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 160))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024))
+        && (!('lastDeviceId' in data) || isValidId(data.lastDeviceId))
+        && data.updatedAt is number
+        && data.updatedAt >= 0
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    function isValidAssetCategory(cat) {
+      return cat is string && cat.size() > 0 && cat.size() <= 48 && cat != 'all';
+    }
+
+    function isValidAssetStatus(st) {
+      return st in ['in_use', 'available', 'maintenance', 'reserved', 'retired', 'missing'];
+    }
+
+    function isValidAssetRecord(data, userId, assetId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'tag',
+          'serialNumber',
+          'model',
+          'manufacturer',
+          'category',
+          'status',
+          'location',
+          'purchaseDate',
+          'purchaseCost',
+          'residualValue',
+          'lifespanMonths',
+          'warrantyExpires',
+          'maintenanceHistory',
+          'custodyHistory',
+          'version',
+          'updatedAt',
+          'updatedByDevice',
+          'deleted',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'tag',
+          'serialNumber',
+          'model',
+          'manufacturer',
+          'category',
+          'status',
+          'location',
+          'assignedUser',
+          'assignedEmail',
+          'department',
+          'purchaseDate',
+          'purchaseCost',
+          'residualValue',
+          'lifespanMonths',
+          'warrantyExpires',
+          'processor',
+          'ram',
+          'storage',
+          'operatingSystem',
+          'macAddress',
+          'ipAddress',
+          'notes',
+          'lastAuditedDate',
+          'maintenanceHistory',
+          'custodyHistory',
+          'reservations',
+          'version',
+          'updatedAt',
+          'updatedByDevice',
+          'deleted',
+          'deletedAt',
+          'conflictCopyOf',
+          'conflictDetectedAt',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == assetId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == userId
+        && data.tag is string && data.tag.size() <= 80
+        && data.serialNumber is string && data.serialNumber.size() <= 128
+        && data.model is string && data.model.size() <= 160
+        && data.manufacturer is string && data.manufacturer.size() <= 120
+        && data.category is string && isValidAssetCategory(data.category)
+        && data.status is string && isValidAssetStatus(data.status)
+        && data.location is string && data.location.size() <= 200
+        && (!('assignedUser' in data) || (data.assignedUser is string && data.assignedUser.size() <= 160))
+        && (!('assignedEmail' in data) || (data.assignedEmail is string && data.assignedEmail.size() <= 320))
+        && (!('department' in data) || (data.department is string && data.department.size() <= 80))
+        && data.purchaseDate is string && data.purchaseDate.size() <= 32
+        && data.purchaseCost is number && data.purchaseCost >= 0
+        && data.residualValue is number && data.residualValue >= 0
+        && data.lifespanMonths is number && data.lifespanMonths >= 1 && data.lifespanMonths <= 600
+        && data.warrantyExpires is string && data.warrantyExpires.size() <= 32
+        && (!('processor' in data) || (data.processor is string && data.processor.size() <= 120))
+        && (!('ram' in data) || (data.ram is string && data.ram.size() <= 64))
+        && (!('storage' in data) || (data.storage is string && data.storage.size() <= 64))
+        && (!('operatingSystem' in data) || (data.operatingSystem is string && data.operatingSystem.size() <= 120))
+        && (!('macAddress' in data) || (data.macAddress is string && data.macAddress.size() <= 64))
+        && (!('ipAddress' in data) || (data.ipAddress is string && data.ipAddress.size() <= 64))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 4000))
+        && (!('lastAuditedDate' in data) || (data.lastAuditedDate is string && data.lastAuditedDate.size() <= 32))
+        && data.maintenanceHistory is list && data.maintenanceHistory.size() <= 100
+        && (data.maintenanceHistory.size() == 0 || data.maintenanceHistory[0] is map)
+        && (!('reservations' in data) || (data.reservations is list && data.reservations.size() <= 250
+          && (data.reservations.size() == 0 || data.reservations[0] is map)))
+        && data.custodyHistory is list && data.custodyHistory.size() <= 100
+        && (data.custodyHistory.size() == 0 || data.custodyHistory[0] is map)
+        && data.version is number && data.version >= 1
+        && data.updatedAt is number && data.updatedAt >= 0
+        && isValidId(data.updatedByDevice)
+        && data.deleted is bool
+        && (!('deletedAt' in data) || (data.deletedAt is number && data.deletedAt >= 0))
+        && (!('conflictCopyOf' in data) || isValidId(data.conflictCopyOf))
+        && (!('conflictDetectedAt' in data) || (data.conflictDetectedAt is number && data.conflictDetectedAt >= 0))
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    function isValidLicenseCategory(cat) {
+      return cat in ['Productivity', 'Security', 'DevOps', 'Design', 'Infrastructure'];
+    }
+
+    function isValidLicenseRecord(data, userId, licenseId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'name',
+          'vendor',
+          'category',
+          'totalSeats',
+          'usedSeats',
+          'annualCost',
+          'renewalDate',
+          'licenseKey',
+          'assignedUsers',
+          'version',
+          'updatedAt',
+          'updatedByDevice',
+          'deleted',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'name',
+          'vendor',
+          'category',
+          'totalSeats',
+          'usedSeats',
+          'annualCost',
+          'renewalDate',
+          'licenseKey',
+          'assignedUsers',
+          'version',
+          'updatedAt',
+          'updatedByDevice',
+          'deleted',
+          'deletedAt',
+          'conflictCopyOf',
+          'conflictDetectedAt',
+          'serverCreatedAt',
+          'serverUpdatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == licenseId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == userId
+        && data.name is string && data.name.size() <= 160
+        && data.vendor is string && data.vendor.size() <= 160
+        && data.category is string && isValidLicenseCategory(data.category)
+        && data.totalSeats is number && data.totalSeats >= 0
+        && data.usedSeats is number && data.usedSeats >= 0
+        && data.annualCost is number && data.annualCost >= 0
+        && data.renewalDate is string && data.renewalDate.size() <= 32
+        && data.licenseKey is string && data.licenseKey.size() <= 200
+        && data.assignedUsers is list && data.assignedUsers.size() <= 100
+        && (data.assignedUsers.size() == 0 || data.assignedUsers[0] is string)
+        && data.version is number && data.version >= 1
+        && data.updatedAt is number && data.updatedAt >= 0
+        && isValidId(data.updatedByDevice)
+        && data.deleted is bool
+        && (!('deletedAt' in data) || (data.deletedAt is number && data.deletedAt >= 0))
+        && (!('conflictCopyOf' in data) || isValidId(data.conflictCopyOf))
+        && (!('conflictDetectedAt' in data) || (data.conflictDetectedAt is number && data.conflictDetectedAt >= 0))
+        && data.serverCreatedAt is timestamp
+        && data.serverUpdatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().serverCreatedAt == request.time
+        && incoming().serverUpdatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().serverCreatedAt == existing().serverCreatedAt
+        && incoming().serverUpdatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email',
+          'displayName',
+          'photoURL',
+          'lastDeviceId',
+          'updatedAt',
+          'serverUpdatedAt'
+        ]);
+      allow delete: if false;
+
+      match /settings/currency {
+        function validCurrency() {
+          let data = request.resource.data;
+          return data.keys().hasOnly(['currencyCode', 'updatedAt', 'updatedByDevice', 'serverCreatedAt', 'serverUpdatedAt'])
+            && data.currencyCode is string && data.currencyCode.matches('^[A-Z]{3}$')
+            && data.updatedAt is int && data.updatedAt >= 0
+            && isValidId(data.updatedByDevice)
+            && data.serverUpdatedAt == request.time;
+        }
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && validCurrency()
+          && incoming().serverCreatedAt == request.time;
+        allow update: if isOwner(userId) && validCurrency()
+          && incoming().serverCreatedAt == existing().serverCreatedAt;
+        allow list, delete: if false;
+      }
+
+      match /assets/{assetId} {
+        allow get: if isOwner(userId) && isValidId(assetId);
+        allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(assetId)
+          && isValidAssetRecord(incoming(), userId, assetId)
+          && incoming().serverCreatedAt == request.time
+          && incoming().serverUpdatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(assetId)
+          && isValidAssetRecord(incoming(), userId, assetId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().serverCreatedAt == existing().serverCreatedAt
+          && incoming().serverUpdatedAt == request.time
+          && (
+            (
+              incoming().deleted == true
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'deleted',
+                'deletedAt',
+                'version',
+                'updatedAt',
+                'updatedByDevice',
+                'serverUpdatedAt'
+              ])
+            )
+            ||
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'tag',
+                'serialNumber',
+                'model',
+                'manufacturer',
+                'category',
+                'status',
+                'location',
+                'assignedUser',
+                'assignedEmail',
+                'department',
+                'purchaseDate',
+                'purchaseCost',
+                'residualValue',
+                'lifespanMonths',
+                'warrantyExpires',
+                'processor',
+                'ram',
+                'storage',
+                'operatingSystem',
+                'macAddress',
+                'ipAddress',
+                'notes',
+                'lastAuditedDate',
+                'maintenanceHistory',
+                'custodyHistory',
+                'reservations',
+                'version',
+                'updatedAt',
+                'updatedByDevice',
+                'deleted',
+                'deletedAt',
+                'conflictCopyOf',
+                'conflictDetectedAt',
+                'serverUpdatedAt'
+              ])
+            )
+          );
+        allow delete: if isOwner(userId) && isValidId(assetId);
+      }
+
+      match /licenses/{licenseId} {
+        allow get: if isOwner(userId) && isValidId(licenseId);
+        allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(licenseId)
+          && isValidLicenseRecord(incoming(), userId, licenseId)
+          && incoming().serverCreatedAt == request.time
+          && incoming().serverUpdatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(licenseId)
+          && isValidLicenseRecord(incoming(), userId, licenseId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().serverCreatedAt == existing().serverCreatedAt
+          && incoming().serverUpdatedAt == request.time
+          && (
+            (
+              incoming().deleted == true
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'deleted',
+                'deletedAt',
+                'version',
+                'updatedAt',
+                'updatedByDevice',
+                'serverUpdatedAt'
+              ])
+            )
+            ||
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name',
+                'vendor',
+                'category',
+                'totalSeats',
+                'usedSeats',
+                'annualCost',
+                'renewalDate',
+                'licenseKey',
+                'assignedUsers',
+                'version',
+                'updatedAt',
+                'updatedByDevice',
+                'deleted',
+                'deletedAt',
+                'conflictCopyOf',
+                'conflictDetectedAt',
+                'serverUpdatedAt'
+              ])
+            )
+          );
+        allow delete: if isOwner(userId) && isValidId(licenseId);
+      }
+    }
+
+    // ---- Trackora 2.0 (generated from native-android/firestore-check/rules-v2.mjs) ----
+
+  function v2_isValidId(id) {
+    return id is string && id.matches('^[a-zA-Z0-9_-]{1,128}$');
+  }
+  function v2_incoming() { return request.resource.data; }
+  function v2_existing() { return resource.data; }
+  function v2_isOwner(uid) {
+    return request.auth != null && uid != 'local' && request.auth.uid == uid
+      && v2_isValidId(uid) && request.auth.token.email_verified == true
+      && request.auth.token.firebase.sign_in_provider == 'google.com';
+  }
+  function v2_validRow(data, uid, id) {
+    return v2_isValidId(id) && data.id == id && data.ownerUid == uid
+      && v2_isValidId(data.updatedByDevice) && data.version is int && data.version >= 1
+      && data.updatedAt is int && data.updatedAt >= 0 && data.deleted is bool
+      && data.serverCreatedAt is timestamp && data.serverUpdatedAt == request.time;
+  }
+  function v2_nonblank(value, limit) {
+    return value is string && value.trim().size() > 0 && value.size() <= limit;
+  }
+  function v2_isValidAssetRecord(data, uid, id) {
+    return v2_validRow(data, uid, id)
+      && data.keys().hasOnly(['id','ownerUid','tag','serialNumber','model','manufacturer',
+        'category','status','location','purchaseDate','purchaseCost','residualValue',
+        'lifespanMonths','warrantyExpires','maintenanceHistory','custodyHistory','version',
+        'updatedAt','updatedByDevice','deleted','deletedAt','serverCreatedAt','serverUpdatedAt'])
+      && v2_nonblank(data.tag, 80) && v2_nonblank(data.model, 160) && v2_nonblank(data.manufacturer, 120)
+      && data.serialNumber is string && data.serialNumber.size() <= 128
+      && data.location is string && data.location.size() <= 200
+      && data.category in ['laptop','desktop','server','network','monitor','mobile','peripheral','other']
+      && data.status == 'available' && data.maintenanceHistory == [] && data.custodyHistory == []
+      && data.purchaseDate is string && data.purchaseDate.size() <= 32
+      && data.purchaseCost is number && data.purchaseCost >= 0
+      && data.residualValue is number && data.residualValue >= 0
+      && data.lifespanMonths is int && data.lifespanMonths >= 1 && data.lifespanMonths <= 600
+      && data.warrantyExpires is string && data.warrantyExpires.size() <= 32;
+  }
+  function v2_isValidLicenseRecord(data, uid, id) {
+    return v2_validRow(data, uid, id)
+      && data.keys().hasOnly(['id','ownerUid','name','vendor','category','totalSeats','usedSeats',
+        'annualCost','renewalDate','licenseKey','assignedUsers','version','updatedAt',
+        'updatedByDevice','deleted','deletedAt','serverCreatedAt','serverUpdatedAt'])
+      && v2_nonblank(data.name, 160) && data.vendor is string && data.vendor.size() <= 160
+      && data.category in ['Productivity','Security','DevOps','Design','Infrastructure']
+      && data.totalSeats >= 0 && data.usedSeats >= 0
+      && data.annualCost is number && data.annualCost >= 0
+      && data.renewalDate is string && data.renewalDate.size() <= 32
+      && data.assignedUsers == [];
+  }
+  match /trackoraV2/{userId} {
+    function v2_tagKey(tag) {
+      return hashing.sha256(tag.trim().lower()).toHexString().lower();
+    }
+    function v2_claimPath(uid, tag) {
+      return /databases/$(database)/documents/trackoraV2/$(uid)/tagClaims/$(v2_tagKey(tag));
+    }
+    function v2_claimed(uid, id, tag) {
+      return tag.trim().size() > 0 && tag == tag.trim()
+        && getAfter(v2_claimPath(uid, tag)).data.assetId == id;
+    }
+    function v2_bound(uid, id, key) {
+      let asset = getAfter(/databases/$(database)/documents/trackoraV2/$(uid)/assets/$(id)).data;
+      return asset.ownerUid == uid && asset.id == id && !asset.deleted && v2_tagKey(asset.tag) == key;
+    }
+    match /tagClaims/{key} {
+      allow get: if v2_isOwner(userId);
+      allow create: if v2_isOwner(userId) && v2_incoming().keys().hasOnly(['assetId'])
+        && v2_isValidId(v2_incoming().assetId) && v2_bound(userId, v2_incoming().assetId, key);
+      allow delete: if v2_isOwner(userId) && !v2_bound(userId, v2_existing().assetId, key);
+      allow update, list: if false;
+    }
+    match /assets/{assetId} {
+      function v2_validWrite(data) {
+        return v2_isOwner(userId) && v2_isValidAssetRecord(data, userId, assetId)
+          && data.deleted == false && !('deletedAt' in data)
+          && data.version is int && data.version <= 9007199254740991
+          && data.updatedAt is int && data.updatedAt <= 9007199254740991
+          && data.serverUpdatedAt == request.time && v2_claimed(userId, assetId, data.tag);
+      }
+      function v2_validEdit(old, data) {
+        return old.ownerUid == userId && old.id == assetId && old.deleted == false
+          // A clean Room restore advances only when both version and time increase.
+          && data.version == old.version + 1 && data.updatedAt > old.updatedAt
+          && data.diff(old).affectedKeys().hasOnly(['tag', 'serialNumber', 'manufacturer',
+              'model', 'location', 'category', 'version', 'updatedAt', 'updatedByDevice', 'serverUpdatedAt'])
+          && (v2_tagKey(old.tag) == v2_tagKey(data.tag)
+            || (get(v2_claimPath(userId, old.tag)).data.assetId == assetId
+              && !existsAfter(v2_claimPath(userId, old.tag))));
+      }
+      // A deletion retains the record and its history. Only its own tag can be released.
+      function v2_validRemoval(old, data) {
+        return v2_isOwner(userId) && old.ownerUid == userId && old.id == assetId
+          && !old.deleted && old.status == 'available' && old.custodyHistory.size() == 0
+          && data.deleted == true && data.version is int && data.version == old.version + 1
+          && data.version <= 9007199254740991 && data.updatedAt is int
+          && data.updatedAt > old.updatedAt && data.updatedAt <= 9007199254740991
+          && data.deletedAt is int && data.deletedAt == data.updatedAt
+          && data.serverUpdatedAt == request.time
+          && data.diff(old).affectedKeys().hasOnly(['deleted','deletedAt','updatedAt',
+              'updatedByDevice','serverUpdatedAt','version'])
+          && get(v2_claimPath(userId, old.tag)).data.assetId == assetId
+          && !existsAfter(v2_claimPath(userId, old.tag))
+          && v2_isValidAssetRecord(data, userId, assetId);
+      }
+      allow get: if v2_isOwner(userId) && v2_isValidId(assetId);
+      allow list: if v2_isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+      allow create: if v2_validWrite(v2_incoming()) && v2_incoming().version == 1
+        && v2_incoming().status == 'available' && v2_incoming().custodyHistory.size() == 0
+        && v2_incoming().serverCreatedAt == request.time;
+      allow update: if v2_incoming().deleted == true
+        ? v2_validRemoval(v2_existing(), v2_incoming())
+        : v2_validEdit(v2_existing(), v2_incoming()) && v2_validWrite(v2_incoming());
+      allow delete: if false;
+    }
+
+    // Feature records (repairs, licenses' seats, reservations, loans, stock, purchase details,
+    // specifications, ...). One document per local row, keyed by table and a hash of its key.
+    // Rows are opaque JSON; a removal is a tombstone and documents are never deleted.
+    match /records/{recordId} {
+      function v2_validRecord(data) {
+        return v2_isOwner(userId) && v2_isValidId(recordId)
+          && data.keys().hasOnly(['id','ownerUid','table','json','deleted','updatedAt','updatedByDevice','serverUpdatedAt'])
+          && data.keys().hasAll(['id','ownerUid','table','json','deleted','updatedAt','updatedByDevice','serverUpdatedAt'])
+          && data.id == recordId && data.ownerUid == userId
+          && data.table in ['repair_tickets','repair_events','software_licenses','license_seats',
+            'asset_reservations','custody_loans','consumables','stock_movements','asset_financials',
+            'asset_specs','locations','asset_transfer_events','people','custody_events',
+            'active_custody','company_branding']
+          && recordId.matches(data.table + '-[a-f0-9]{64}')
+          && data.json is string && data.json.size() <= 262144
+          && data.deleted is bool && (data.deleted == false || data.json == '')
+          && (data.deleted == true || data.json.size() > 1)
+          && data.updatedAt is int && data.updatedAt >= 0 && data.updatedAt <= 9007199254740991
+          && v2_isValidId(data.updatedByDevice)
+          && data.serverUpdatedAt == request.time;
+      }
+      allow get: if v2_isOwner(userId) && v2_isValidId(recordId);
+      allow list: if v2_isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+      allow create: if v2_validRecord(v2_incoming());
+      allow update: if v2_validRecord(v2_incoming()) && v2_existing().ownerUid == userId
+        && v2_existing().table == v2_incoming().table;
+      allow delete: if false;
+    }
+
+    match /licenses/{licenseId} {
+      function v2_validLicense(data) {
+        return v2_isOwner(userId) && v2_isValidLicenseRecord(data, userId, licenseId)
+          && data.version is int && data.version <= 9007199254740991
+          && data.updatedAt is int && data.updatedAt <= 9007199254740991
+          && data.usedSeats is int && data.totalSeats is int && data.usedSeats <= data.totalSeats
+          && data.serverUpdatedAt == request.time && data.licenseKey == '';
+      }
+      function v2_validChange(old, data) {
+        return old.ownerUid == userId && old.id == licenseId && old.deleted == false
+          && data.version == old.version + 1 && data.updatedAt >= old.updatedAt
+          && data.serverCreatedAt == old.serverCreatedAt
+          && ((!data.deleted && !('deletedAt' in data))
+            || (data.deleted && data.deletedAt is int && data.deletedAt == data.updatedAt
+              && data.diff(old).affectedKeys().hasOnly(['deleted','deletedAt','updatedAt',
+                  'updatedByDevice','serverUpdatedAt','version'])));
+      }
+      allow get: if v2_isOwner(userId) && v2_isValidId(licenseId);
+      allow list: if v2_isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+      allow create: if v2_validLicense(v2_incoming()) && v2_incoming().version == 1
+        && v2_incoming().serverCreatedAt == request.time
+        && !v2_incoming().deleted && !('deletedAt' in v2_incoming());
+      allow update: if v2_validLicense(v2_incoming()) && v2_validChange(v2_existing(), v2_incoming());
+      allow delete: if false;
+    }
+  }
+  }
+}
