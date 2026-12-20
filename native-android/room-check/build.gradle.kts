@@ -49,7 +49,7 @@ val syncCheckSources = tasks.register<Sync>("syncCheckSources") {
     from("../app/src/test/java") {
         include("com/example/AuthWorkspaceRobolectricTest.kt", "com/example/data/WorkspaceMigrationTest.kt",
             "com/example/data/LegacyAssetReaderTest.kt", "com/example/data/Build43GuestBridgeTest.kt",
-            "com/example/data/DeviceArchiveTest.kt")
+            "com/example/data/DeviceArchiveTest.kt", "com/example/data/BackupRestoreTest.kt")
         filteringCharset = "UTF-8"
         filter { line: String -> line.replace("@Config(sdk = [36])", "@Config(sdk = [35])") }
     }
