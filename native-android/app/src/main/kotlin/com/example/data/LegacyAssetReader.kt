@@ -20,6 +20,7 @@ data class LegacyDocument(
 class LegacyAssetReader(
     private val accountRestore: AccountRestore,
     private val currentSession: () -> OutboxSession?,
+    private val financials: FinancialsRepository? = null,
     private val reader: suspend (OutboxSession) -> LegacyAssetBatch?
 ) {
     companion object {
@@ -52,6 +53,7 @@ class LegacyAssetReader(
         val parsedAssets = mutableListOf<AssetEntity>()
         val seenIds = mutableSetOf<String>()
         val seenNormTags = mutableSetOf<String>()
+        val remoteFinancials = hashMapOf<String, RemoteFinancials>()
 
         for (doc in batch.documents) {
             currentCoroutineContext().ensureActive()
@@ -103,6 +105,7 @@ class LegacyAssetReader(
                 else -> return RestoreResult.Failed.INVALID
             }
 
+            FinancialCloud.fromDocument(fields)?.let { remoteFinancials[docId] = it }
             parsedAssets.add(
                 AssetEntity(
                     id = docId,
@@ -137,7 +140,14 @@ class LegacyAssetReader(
             legacyDerivedCreationTime = true
         )
 
-        return accountRestore.restore(session, snapshot)
+        val result = accountRestore.restore(session, snapshot)
+        if (financials != null && session === currentSession() &&
+            (result is RestoreResult.Success || result is RestoreResult.NeedsReview)) {
+            // Purchase details are best effort: a failure here never changes the restore result.
+            try { financials.applyRemote(workspaceId, remoteFinancials) }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
+        return result
     }
 }
 

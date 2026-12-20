@@ -198,10 +198,62 @@ class FinancialsRepository(
         }
     }
 
+    /**
+     * Imports purchase details from a verified account snapshot (Trackora 1.x devices keep them in
+     * the synced device document). Only fills devices that have no local purchase details yet, so a
+     * local edit is never replaced and empty remote defaults never create records.
+     */
+    suspend fun applyRemote(workspaceId: String, remote: Map<String, RemoteFinancials>): Int = FinancialsWriteLock.lock {
+        db.withTransaction {
+            val pending = db.assetDao().pendingByVersion(workspaceId).mapTo(hashSetOf()) { it.entityId }
+            var applied = 0
+            for ((assetId, r) in remote) {
+                if (assetId in pending || !r.meaningful) continue
+                if (db.assetDao().deviceRow(workspaceId, assetId) == null) continue
+                if (dao.get(workspaceId, assetId) != null) continue
+                dao.insert(AssetFinancials(workspaceId, assetId, r.purchaseDate, r.warrantyExpires, r.costMilli,
+                    r.residualMilli, r.lifespanMonths, 1, maxOf(0L, clock())))
+                applied++
+            }
+            applied
+        }
+    }
+
     private class Abort(val result: FinancialsResult) : RuntimeException()
 }
 
-object FinancialsWriteLock {
-    private val mutex = Mutex()
-    suspend fun <T> lock(block: suspend () -> T): T = mutex.withLock { block() }
+data class RemoteFinancials(
+    val purchaseDate: String,
+    val warrantyExpires: String,
+    val costMilli: Long,
+    val residualMilli: Long,
+    val lifespanMonths: Int
+) {
+    /** 2.0-created devices carry empty defaults (cost 0, no warranty); those are not purchase details. */
+    val meaningful: Boolean get() = costMilli > 0 || residualMilli > 0 || warrantyExpires.isNotEmpty()
+}
+
+/** Conversion between local purchase details and the 1.x-compatible device document fields. */
+object FinancialCloud {
+    private fun date(value: Any?): String {
+        val text = (value as? String)?.trim().orEmpty()
+        if (text.length < 10) return ""
+        return LicenseRules.normalizeDate(text.substring(0, 10)) ?: ""
+    }
+
+    private fun milli(value: Any?): Long? {
+        val n = (value as? Number)?.toDouble() ?: return null
+        if (n.isNaN() || n < 0 || n > AssetFinancials.MAX_AMOUNT_MILLI / 1000.0) return null
+        return Math.round(n * 1000)
+    }
+
+    /** Reads the five fields from a remote document; null when the document has unusable values. */
+    fun fromDocument(fields: Map<String, Any?>): RemoteFinancials? {
+        val cost = milli(fields["purchaseCost"]) ?: return null
+        val residual = milli(fields["residualValue"]) ?: return null
+        val lifespan = (fields["lifespanMonths"] as? Number)?.toLong()?.takeIf { it in 1..AssetFinancials.MAX_LIFESPAN.toLong() }
+            ?: AssetFinancials.DEFAULT_LIFESPAN.toLong()
+        return RemoteFinancials(date(fields["purchaseDate"]), date(fields["warrantyExpires"]), cost,
+            minOf(residual, cost.takeIf { it > 0 } ?: residual), lifespan.toInt())
+    }
 }

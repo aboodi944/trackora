@@ -114,7 +114,7 @@ internal class LegacyFirestoreSource(
                 }
             }
             val source = LegacyFirestoreSource({ identity().project }, { identity().uid }, verified, fetch)
-            return LegacyAssetReader(AccountRestore(db, verified), verified) { expected ->
+            return LegacyAssetReader(AccountRestore(db, verified), verified, FinancialsRepository(db)) { expected ->
                 currentCoroutineContext().ensureActive()
                 if (verified() !== expected) return@LegacyAssetReader null
                 val proof = refresh(expected)
