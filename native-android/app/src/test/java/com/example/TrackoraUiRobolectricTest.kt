@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.data.SyncOutcome
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import android.content.res.Configuration
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -31,6 +32,7 @@ import org.junit.Before
 import org.junit.Rule
 import com.example.data.AssetDraft
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Job
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,6 +48,7 @@ class TrackoraUiRobolectricTest {
 
     private lateinit var db: AppDatabase
     private val store = ViewModelStore()
+    private val fixtureJobs = mutableListOf<Job>()
     private lateinit var viewModel: AssetViewModel
 
     @Before
@@ -53,6 +56,7 @@ class TrackoraUiRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = AppDatabase.createInMemory(context)
         viewModel = ViewModelProvider(store, AssetViewModel.provideFactory(AssetRepository(db.assetDao()), FakeAuthGateway()))[AssetViewModel::class.java]
+        fixtureJobs += checkNotNull(viewModel.viewModelScope.coroutineContext[Job])
     }
 
     private fun checkSyncLabels(running: String, pending: String, off: String, outcome: SyncOutcome = SyncOutcome.RETRY) {
@@ -60,6 +64,7 @@ class TrackoraUiRobolectricTest {
         val gateway = FakeAuthGateway("test_owner")
         val factory = AssetViewModel.provideFactory(AssetRepository(db.assetDao()), gateway) { _, _ -> response.await() }
         val account = ViewModelProvider(store, factory)["sync", AssetViewModel::class.java]
+        fixtureJobs += checkNotNull(account.viewModelScope.coroutineContext[Job])
         composeRule.setContent {
             MyApplicationTheme { com.example.ui.screens.SettingsScreen(account) }
         }
@@ -93,8 +98,12 @@ class TrackoraUiRobolectricTest {
 
     @After
     fun tearDown() {
-        store.clear()
-        db.close()
+        // Clearing cancels the ViewModel scopes, but Room queries may still be unwinding.
+        // Wait for both the default and any additional account scope to finish before
+        // closing the fixture; otherwise the next Compose test can receive a late exception.
+        composeRule.runOnIdle { store.clear() }
+        composeRule.waitUntil(timeoutMillis = 5_000) { fixtureJobs.all { it.isCompleted } }
+        if (::db.isInitialized) db.close()
     }
 
     @Test @Config(qualifiers = "en")
