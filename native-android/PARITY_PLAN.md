@@ -234,3 +234,86 @@ src/i18n/translations.ts, src/services. All references are source code only.
   tests, and an actual Compose navigation/reopen regression. Full gate pending
   before integration. Build 50 is active on existing Internal Testing; this
   candidate is not part of build 50.
+
+### Workspace company branding — candidate
+
+- Adds workspace-scoped company name and safely normalized logo settings for
+  new signed custody PDFs. Default branding remains Trackora until explicitly
+  customized; settings are stored only in the isolated 2.0 inventory database.
+- Each handover or return transaction copies the exact company name and logo
+  into every immutable custody event. Later edits therefore affect only future
+  documents, and mixed-brand batch documents are rejected.
+- Logo input is bounded before decode, normalized to PNG, size-limited and
+  rendered from the immutable event snapshot. Scope, revision and generation
+  checks fail closed. No cloud branding sync or legacy data access is claimed.
+- This first branding increment covers individual and consolidated custody
+  documents. Audit and other future document types, physical print review and
+  cloud organization propagation remain pending until separately implemented
+  and verified. Build 51 remains the active Internal release; this candidate is
+  not published.
+
+### Repairs and maintenance tickets — build 54 candidate
+
+- Rebuilds Trackora 1.x "Repairs & RMA" natively: per-device tickets with issue, technician,
+  total cost (up to three decimals; Western or Arabic-Indic digits) and Open → In progress →
+  Resolved status, plus "Log completed work" for past repairs that never changes the device.
+- Same rules as 1.x: one active ticket per device; tickets open only from stock (available or
+  under maintenance, not archived, no custody); starting work needs a technician; resolving needs
+  a work note; In progress cannot return to Open; at most 100 tickets per device. Resolving returns
+  the device to stock only when "tested and ready" is chosen and no other ticket is active.
+- Every change appends an immutable activity row. Tickets update only at the exact revision and
+  the device moves between AVAILABLE and MAINTENANCE through the normal versioned asset update and
+  ASSET outbox mutation in the same transaction. Workspace scope and session changes fail closed.
+- Asset Details shows "Repairs (n)" with history, activity and actions; More → Repair tickets
+  lists Active, Needs review (maintenance without a ticket) and Resolved, with search.
+- Schema v8 adds `repair_tickets` and `repair_events` only; existing rows are untouched.
+  Repair records are local to the device; cloud repair sync, cost reports and printing remain pending.
+
+### Software licenses — build 55 candidate
+
+- Rebuilds the 1.x Licenses tab natively under More → Software licenses: name, vendor, the five
+  original categories, purchased and used seats (used ≤ purchased), annual cost and renewal date,
+  with a seats-in-use and annual-cost summary and per-license utilization bar.
+- Goes beyond 1.x add-only: exact-revision edit, archive/restore, notes, and renewal warnings
+  (expired, or due within 30 days) counted in the summary. Dates are strict yyyy-MM-dd and stored
+  with Western digits; Arabic-Indic input is accepted.
+- Schema v9 adds `software_licenses` only. License keys are deliberately not stored until a
+  protected design exists; seat assignment to people, renewal notifications and cloud sync remain
+  pending. Legacy 1.x license records are never read.
+
+## Build 56 (2.0.0-alpha13): reservations
+
+- More → Reservations: book an available device for an employee or department with inclusive pickup/return dates.
+- Overlapping bookings for the same device are flagged in the form and rejected by the repository.
+- Devices must be in stock with no custody, archive or open repair. A booking never changes the asset.
+- Reschedule and cancel use exact revisions. "Mark handed over" requires the device to be in signed custody inside the booking window.
+- Upcoming/History tabs, search, and a pickup-window-open count. Stored locally (Room v10, `asset_reservations`); cloud sync not enabled.
+- Next: loans (return-by dates, extensions, signed return) integrated with custody.
+
+## Build 57 (2.0.0-alpha14): loans
+
+- More → Loans: every device out on signed custody, with an optional return-by date (quick +7/+14/+30 days).
+- Extending a date later counts as an extension (limit 20); the first agreed date is kept. Exact-revision writes.
+- Overdue and due-within-3-days counts. Overdue devices are listed first.
+- Devices go out and come back only through Custody with signatures; a loan never changes the asset or custody lock.
+- Returned tab compares the signed RETURN event with the due date (on time / N days late). Stored locally (Room v11, `custody_loans`).
+
+## Build 58 (2.0.0-alpha15): consumables and reminders
+
+- More → Consumables: items per location with minimum stock, stock in/out (never below zero), change minimum, low-stock filter and immutable movement history (Room v12: `consumables`, `stock_movements`).
+- More → Reminders: one read-only list of pickups within 7 days, overdue/due-soon loans, license renewals and low stock, sorted by urgency, each opening its screen.
+- Warranty reminders need asset purchase/warranty fields, which come with the asset financials increment.
+
+## Build 59 (in progress, not published)
+
+- Device purchase details (local `asset_financials`, Room v13): purchase date, warranty, cost, residual value, lifespan; straight-line book value on device details; warranty reminders (60 days ahead, 30 days after expiry); dashboard value and warranty card.
+- More → Data and backup: CSV export (formula-safe, UTF-8 BOM), template, CSV import with full preview and row-level problems, existing tags skipped, assigned devices refused (custody first), financials imported with devices.
+- Workspace backup file (JSON, all 2.0 tables for the workspace from inventory, people and audit databases; outbox excluded) and restore into an empty workspace only, devices re-created through the sync outbox.
+- More menu regrouped into Operations and Data and backup rows with descriptions.
+
+## Build 60 work (not published)
+
+- License seats assigned to named people (`license_seats`, Room v14); assigning moves used seats in the same transaction; the license form cannot drop used seats below named assignments.
+- Inventory "Warranty ending" filter chip (expiring within 60 days or expired).
+- Hardware specifications and notes per device (`asset_specs`, Room v15): processor, RAM, storage, OS, MAC, IP, department, notes, with MAC/IP validation; included in CSV export/import and backups.
+- Getting-started guide card on an empty home screen with a shortcut to CSV import.

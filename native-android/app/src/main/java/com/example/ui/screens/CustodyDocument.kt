@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.CustodyEvent
 import com.example.data.CustodyRepository
+import com.example.data.CompanyBranding
+import com.example.data.CompanyBrandingValidation
 import com.example.data.WorkspaceScope
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.*
@@ -57,7 +59,9 @@ object CustodyDocument {
             event.custodianSignature, event.issuerName, event.issuerSignature,
             event.createdAt.toString(), event.assignmentEventId.orEmpty()
         )
-        (fields + listOfNotNull(event.batchId)).forEach { field ->
+        val branding = if (event.brandingName != CompanyBranding.DEFAULT_NAME || event.brandingLogoPngBase64 != null)
+            listOf("branding-v1", event.brandingName, event.brandingLogoPngBase64.orEmpty()) else emptyList()
+        (fields + listOfNotNull(event.batchId) + branding).forEach { field ->
             val bytes = field.toByteArray(StandardCharsets.UTF_8)
             val size = bytes.size
             digest.update(byteArrayOf(
@@ -72,6 +76,8 @@ object CustodyDocument {
 
     fun write(event: CustodyEvent, output: OutputStream, locale: Locale = Locale.ENGLISH) {
         require(event.workspaceId.isNotBlank() && event.id.isNotBlank())
+        require(CompanyBrandingValidation.validName(event.brandingName) &&
+            CompanyBrandingValidation.validLogo(event.brandingLogoPngBase64))
         val pdf = PdfDocument()
         try {
             val page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
@@ -83,7 +89,8 @@ object CustodyDocument {
                     ink.textSize = size; ink.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                     canvas.drawText(safe(value), x, y, ink)
                 }
-                text("Trackora", 40f, 48f, 22f, true)
+                val hasLogo = PdfBranding.drawLogo(canvas, event.brandingLogoPngBase64, 40f, 20f, 48f)
+                text(event.brandingName, if (hasLogo) 100f else 40f, 48f, 22f, true)
                 text(if (event.kind == CustodyEvent.ASSIGN) "Equipment handover" else "Equipment return", 40f, 78f, 18f, true)
                 text("Document ${event.id}", 40f, 102f, 9f)
                 text("Record code ${recordCode(event)}", 40f, 118f, 9f)
@@ -131,6 +138,20 @@ object CustodyDocument {
             } finally { pdf.finishPage(page) }
             pdf.writeTo(output)
         } finally { pdf.close() }
+    }
+}
+
+internal object PdfBranding {
+    fun drawLogo(canvas: android.graphics.Canvas, encoded: String?, left: Float, top: Float, size: Float): Boolean {
+        val bitmap = CompanyBrandingValidation.decodeLogo(encoded) ?: return false
+        return try {
+            val scale = minOf(size / bitmap.width, size / bitmap.height)
+            val width = bitmap.width * scale
+            val height = bitmap.height * scale
+            canvas.drawBitmap(bitmap, null, RectF(left, top, left + width, top + height),
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            true
+        } finally { bitmap.recycle() }
     }
 }
 

@@ -183,6 +183,7 @@
     <string name="saved_views_limit">يمكنك حفظ 30 طريقة عرض.</string>
     <string name="saved_views_invalid">أدخل اسمًا واستخدم بحثًا لا يتجاوز 256 حرفًا.</string>
     <string name="saved_views_storage_error">تعذرت قراءة طرق العرض أو حفظها على هذا الجهاز.</string>
+    <string name="saved_views_retry">حاول مرة أخرى</string>
     <string name="saved_views_close">إغلاق</string>
 
     <string name="nav_audits">التدقيق</string>

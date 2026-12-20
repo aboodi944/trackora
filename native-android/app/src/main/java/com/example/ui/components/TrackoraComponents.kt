@@ -29,6 +29,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -66,10 +70,10 @@ import com.example.ui.theme.StatusMissingBgLight
 import com.example.ui.theme.StatusMissingFgDark
 import com.example.ui.theme.StatusMissingFgLight
 import com.example.ui.theme.TrackoraBlue
-import com.example.ui.theme.TrackoraCyan
 
 /**
- * Geometric Barcode "T" monogram drawn cleanly in Canvas using Trackora blue and cyan bars.
+ * Original Trackora cobalt barcode T with cyan scanner corner, scaled from the
+ * owner's 32 × 32 header artwork. No external image or network dependency.
  */
 @Composable
 fun TrackoraBarcodeTLogo(
@@ -87,45 +91,35 @@ fun TrackoraBarcodeTLogo(
     Canvas(modifier = semanticsModifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val pad = w * 0.12f
-        val innerW = w - pad * 2f
-        val innerH = h - pad * 2f
-
-        // Rounded dark badge backdrop for crisp contrast in both light and dark modes
+        val unit = minOf(w, h) / 32f
         drawRoundRect(
-            color = Color(0xFF08172C),
+            color = TrackoraBlue,
             topLeft = Offset.Zero,
             size = Size(w, h),
-            cornerRadius = CornerRadius(w * 0.24f, w * 0.24f)
+            cornerRadius = CornerRadius(12f * unit, 12f * unit)
         )
-
-        // Vertical barcode bars forming a bold geometric "T"
-        // Pair(relativeX, relativeWidth), Pair(isStemBar, isCyan)
-        data class BarSpec(val x: Float, val width: Float, val isStem: Boolean, val isCyan: Boolean)
-        val bars = listOf(
-            BarSpec(0.00f, 0.085f, false, false),
-            BarSpec(0.125f, 0.055f, false, true),
-            BarSpec(0.22f, 0.085f, false, false),
-            BarSpec(0.35f, 0.085f, true, false),
-            BarSpec(0.475f, 0.055f, true, true),
-            BarSpec(0.57f, 0.085f, true, true),
-            BarSpec(0.70f, 0.055f, false, false),
-            BarSpec(0.795f, 0.085f, false, true),
-            BarSpec(0.92f, 0.08f, false, true)
-        )
-
-        val topBarHeight = innerH * 0.30f
-        val corner = CornerRadius(w * 0.025f, w * 0.025f)
-
-        bars.forEach { bar ->
-            val barH = if (bar.isStem) innerH else topBarHeight
+        fun whiteBar(x: Float, y: Float, width: Float, height: Float, radius: Float) {
             drawRoundRect(
-                color = if (bar.isCyan) TrackoraCyan else TrackoraBlue,
-                topLeft = Offset(pad + innerW * bar.x, pad),
-                size = Size(innerW * bar.width, barH),
-                cornerRadius = corner
+                color = Color.White,
+                topLeft = Offset(x * unit, y * unit),
+                size = Size(width * unit, height * unit),
+                cornerRadius = CornerRadius(radius * unit)
             )
         }
+        whiteBar(6.5f, 7.5f, 16.5f, 3.2f, 1.2f)
+        whiteBar(12.6f, 12.2f, 2.1f, 12.5f, 1f)
+        whiteBar(16f, 12.2f, 2.9f, 12.5f, 1f)
+        val scannerCorner = Path().apply {
+            moveTo(21f * unit, 5.5f * unit)
+            lineTo(25f * unit, 5.5f * unit)
+            quadraticBezierTo(26.5f * unit, 5.5f * unit, 26.5f * unit, 7f * unit)
+            lineTo(26.5f * unit, 11f * unit)
+        }
+        drawPath(
+            path = scannerCorner,
+            color = Color(0xFF22D3EE),
+            style = Stroke(width = 2.3f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
     }
 }
 

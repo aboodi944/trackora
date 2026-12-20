@@ -31,7 +31,9 @@ data class CustodyEvent(
     val issuerSignature: String,
     val createdAt: Long,
     val assignmentEventId: String? = null,
-    val batchId: String? = null
+    val batchId: String? = null,
+    @ColumnInfo(defaultValue = "'Trackora'") val brandingName: String = CompanyBranding.DEFAULT_NAME,
+    val brandingLogoPngBase64: String? = null
 ) {
     companion object { const val ASSIGN = "ASSIGN"; const val RETURN = "RETURN" }
 }
@@ -168,6 +170,9 @@ class CustodyRepository(
             return@lock CustodyResult.Stale
         atomic {
             if (!isCurrent()) return@atomic CustodyResult.WorkspaceChanged
+            val branding = db.brandingDao().current(scope.id)?.let {
+                CompanyBrandingSnapshot(it.companyName, it.logoPngBase64)
+            } ?: CompanyBrandingSnapshot()
             val events = mutableListOf<CustodyEvent>()
             val batchId = if (selection.size > 1) UUID.randomUUID().toString() else null
             for (item in selection) {
@@ -186,7 +191,8 @@ class CustodyRepository(
                     personId = person.id, personName = person.name, employeeId = person.employeeId,
                     condition = d.condition, notes = d.notes,
                     custodianSignature = d.custodianSignature, issuerName = d.issuerName,
-                    issuerSignature = d.issuerSignature, createdAt = now, batchId = batchId
+                    issuerSignature = d.issuerSignature, createdAt = now, batchId = batchId,
+                    brandingName = branding.companyName, brandingLogoPngBase64 = branding.logoPngBase64
                 )
             }
             if (!isCurrent()) return@atomic CustodyResult.WorkspaceChanged
@@ -218,6 +224,9 @@ class CustodyRepository(
             selection.map { it.assignmentEventId }.distinct().size != selection.size) return@lock CustodyResult.Invalid
         atomic {
             if (!isCurrent()) return@atomic CustodyResult.WorkspaceChanged
+            val branding = db.brandingDao().current(scope.id)?.let {
+                CompanyBrandingSnapshot(it.companyName, it.logoPngBase64)
+            } ?: CompanyBrandingSnapshot()
             val events = mutableListOf<CustodyEvent>()
             val batchId = if (selection.size > 1) UUID.randomUUID().toString() else null
             var personId: String? = null
@@ -243,7 +252,8 @@ class CustodyRepository(
                     condition = d.condition, notes = d.notes,
                     custodianSignature = d.custodianSignature, issuerName = d.issuerName,
                     issuerSignature = d.issuerSignature, createdAt = now,
-                    assignmentEventId = assignment.id, batchId = batchId
+                    assignmentEventId = assignment.id, batchId = batchId,
+                    brandingName = branding.companyName, brandingLogoPngBase64 = branding.logoPngBase64
                 )
             }
             if (!isCurrent()) return@atomic CustodyResult.WorkspaceChanged

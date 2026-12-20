@@ -10,15 +10,27 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         AssetEntity::class, SyncMutationEntity::class, CustodyEvent::class, ActiveCustody::class,
-        LocationEntity::class, AssetTransferEvent::class
+        LocationEntity::class, AssetTransferEvent::class, CompanyBranding::class,
+        RepairTicket::class, RepairEvent::class, SoftwareLicense::class, AssetReservation::class,
+        CustodyLoan::class, Consumable::class, StockMovement::class,
+        AssetFinancials::class, LicenseSeat::class, AssetSpecs::class
     ],
-    version = 6,
+    version = 15,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun assetDao(): AssetDao
     abstract fun custodyDao(): CustodyDao
     abstract fun locationTransferDao(): LocationTransferDao
+    abstract fun brandingDao(): CompanyBrandingDao
+    abstract fun repairDao(): RepairDao
+    abstract fun licenseDao(): LicenseDao
+    abstract fun reservationDao(): ReservationDao
+    abstract fun loanDao(): LoanDao
+    abstract fun consumableDao(): ConsumableDao
+    abstract fun financialsDao(): FinancialsDao
+    abstract fun licenseSeatDao(): LicenseSeatDao
+    abstract fun specsDao(): SpecsDao
 
     companion object {
         const val DATABASE_NAME = "trackora_2_inventory.db"
@@ -146,6 +158,128 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Branding is 2.0 workspace-local. Custody rows keep the exact name/logo snapshot used
+        // when signed so later settings edits cannot rewrite historical documents.
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS company_branding (
+                    workspaceId TEXT NOT NULL, companyName TEXT NOT NULL,
+                    logoPngBase64 TEXT, revision INTEGER NOT NULL, updatedAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId))""")
+                db.execSQL("ALTER TABLE custody_events ADD COLUMN brandingName TEXT NOT NULL DEFAULT 'Trackora'")
+                db.execSQL("ALTER TABLE custody_events ADD COLUMN brandingLogoPngBase64 TEXT")
+            }
+        }
+
+        // Repair tickets and their immutable activity log are 2.0-only local records. Existing
+        // MAINTENANCE assets are left as they are (shown as "needs review" until a ticket exists).
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS repair_tickets (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, assetId TEXT NOT NULL,
+                    assetTag TEXT NOT NULL, serialNumber TEXT NOT NULL, issue TEXT NOT NULL,
+                    technician TEXT NOT NULL, costMilli INTEGER NOT NULL, status TEXT NOT NULL,
+                    loggedComplete INTEGER NOT NULL, revision INTEGER NOT NULL,
+                    createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, resolvedAt INTEGER,
+                    PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_repair_tickets_workspaceId_assetId_createdAt ON repair_tickets(workspaceId, assetId, createdAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_repair_tickets_workspaceId_status_updatedAt ON repair_tickets(workspaceId, status, updatedAt)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS repair_events (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, ticketId TEXT NOT NULL,
+                    assetId TEXT NOT NULL, status TEXT NOT NULL, technician TEXT NOT NULL,
+                    costMilli INTEGER NOT NULL, note TEXT NOT NULL, createdAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_repair_events_workspaceId_ticketId_createdAt ON repair_events(workspaceId, ticketId, createdAt)")
+            }
+        }
+
+        // Software licenses are 2.0-only local records; no license keys and no legacy import.
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS software_licenses (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL,
+                    vendor TEXT NOT NULL, category TEXT NOT NULL, totalSeats INTEGER NOT NULL,
+                    usedSeats INTEGER NOT NULL, annualCostMilli INTEGER NOT NULL,
+                    renewalDate TEXT NOT NULL, notes TEXT NOT NULL, archived INTEGER NOT NULL,
+                    revision INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_software_licenses_workspaceId_archived_name ON software_licenses(workspaceId, archived, name)")
+            }
+        }
+
+        // Equipment reservations are 2.0-only local records and never change asset rows.
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS asset_reservations (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, assetId TEXT NOT NULL,
+                    assetTag TEXT NOT NULL, serialNumber TEXT NOT NULL, kind TEXT NOT NULL,
+                    recipient TEXT NOT NULL, pickupDate TEXT NOT NULL, dueDate TEXT NOT NULL,
+                    state TEXT NOT NULL, revision INTEGER NOT NULL, createdAt INTEGER NOT NULL,
+                    updatedAt INTEGER NOT NULL, PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_asset_reservations_workspaceId_assetId_pickupDate ON asset_reservations(workspaceId, assetId, pickupDate)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_asset_reservations_workspaceId_state_pickupDate ON asset_reservations(workspaceId, state, pickupDate)")
+            }
+        }
+
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS custody_loans (
+                    workspaceId TEXT NOT NULL, assignmentEventId TEXT NOT NULL, assetId TEXT NOT NULL,
+                    assetTag TEXT NOT NULL, personName TEXT NOT NULL, dueDate TEXT NOT NULL,
+                    originalDueDate TEXT NOT NULL, extensions INTEGER NOT NULL, revision INTEGER NOT NULL,
+                    createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId, assignmentEventId))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_custody_loans_workspaceId_dueDate ON custody_loans(workspaceId, dueDate)")
+            }
+        }
+
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS consumables (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, location TEXT NOT NULL,
+                    nameKey TEXT NOT NULL, locationKey TEXT NOT NULL, minimum INTEGER NOT NULL,
+                    quantity INTEGER NOT NULL, revision INTEGER NOT NULL, createdAt INTEGER NOT NULL,
+                    updatedAt INTEGER NOT NULL, PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_consumables_workspaceId_name ON consumables(workspaceId, nameKey, locationKey)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS stock_movements (
+                    workspaceId TEXT NOT NULL, id TEXT NOT NULL, consumableId TEXT NOT NULL,
+                    change INTEGER NOT NULL, quantityAfter INTEGER NOT NULL, createdAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId, id))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_stock_movements_workspaceId_consumableId_createdAt ON stock_movements(workspaceId, consumableId, createdAt)")
+            }
+        }
+
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS asset_financials (
+                    workspaceId TEXT NOT NULL, assetId TEXT NOT NULL, purchaseDate TEXT NOT NULL,
+                    warrantyExpires TEXT NOT NULL, purchaseCostMilli INTEGER NOT NULL,
+                    residualValueMilli INTEGER NOT NULL, lifespanMonths INTEGER NOT NULL,
+                    revision INTEGER NOT NULL, updatedAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId, assetId))""")
+            }
+        }
+
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS license_seats (
+                    workspaceId TEXT NOT NULL, licenseId TEXT NOT NULL, personId TEXT NOT NULL,
+                    personName TEXT NOT NULL, assignedAt INTEGER NOT NULL,
+                    PRIMARY KEY(workspaceId, licenseId, personId))""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_license_seats_workspaceId_personId ON license_seats(workspaceId, personId)")
+            }
+        }
+
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS asset_specs (
+                    workspaceId TEXT NOT NULL, assetId TEXT NOT NULL, processor TEXT NOT NULL, ram TEXT NOT NULL,
+                    storage TEXT NOT NULL, operatingSystem TEXT NOT NULL, macAddress TEXT NOT NULL,
+                    ipAddress TEXT NOT NULL, department TEXT NOT NULL, notes TEXT NOT NULL,
+                    revision INTEGER NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(workspaceId, assetId))""")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -153,7 +287,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                     // Intentionally NO fallbackToDestructiveMigration: schema upgrades must use explicit migrations.
                     .build()
                 INSTANCE = instance
@@ -166,7 +300,7 @@ abstract class AppDatabase : RoomDatabase() {
                 context.applicationContext,
                 AppDatabase::class.java
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                 .allowMainThreadQueries()
                 .build()
         }

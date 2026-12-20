@@ -68,6 +68,7 @@ class LocationsUiRobolectricTest {
             ui.waitUntil(10_000) { model.inventoryState.value.assets.any { it.id == asset.id } }
 
             click("nav_settings")
+            ui.onNodeWithTag("open_locations").performScrollTo()
             click("open_locations")
             click("locations_add")
             ui.onNodeWithTag("location_name").performTextInput("North Clinic")
@@ -172,6 +173,7 @@ class LocationsUiRobolectricTest {
                 }
             }
             click("nav_settings")
+            ui.onNodeWithTag("open_locations").performScrollTo()
             click("open_locations")
             val defaultLocation = runBlocking {
                 locations.locations(WorkspaceScope.DEFAULT).first().single()
@@ -188,6 +190,7 @@ class LocationsUiRobolectricTest {
             model.setWorkspace(WorkspaceScope.GUEST)
             ui.waitUntil(10_000) { model.inventoryState.value.scope == WorkspaceScope.GUEST }
             click("nav_settings")
+            ui.onNodeWithTag("open_locations").performScrollTo()
             click("open_locations")
             ui.onNodeWithText("Default-only site").assertDoesNotExist()
             assertTrue(runBlocking { locations.locations(WorkspaceScope.GUEST).first().isEmpty() })

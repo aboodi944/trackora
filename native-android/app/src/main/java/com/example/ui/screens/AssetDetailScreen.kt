@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -53,7 +55,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.AssetAvailability
@@ -62,7 +66,6 @@ import com.example.data.AssetWriteResult
 import com.example.data.WorkspaceScope
 import com.example.ui.AssetViewModel
 import com.example.ui.components.AvailabilityBadge
-import com.example.ui.components.TrackoraBarcodeTLogo
 import com.example.ui.components.labelRes
 import com.example.ui.components.nameRes
 import com.example.ui.theme.TrackoraMonoFontFamily
@@ -86,9 +89,8 @@ fun AssetDetailScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = asset?.assetTag ?: stringResource(R.string.asset_details),
+                        text = stringResource(R.string.asset_details),
                         style = MaterialTheme.typography.titleLarge,
-                        fontFamily = if (asset != null) TrackoraMonoFontFamily else null,
                         fontWeight = FontWeight.Bold
                     )
                 },
@@ -107,7 +109,10 @@ fun AssetDetailScreen(
                     if (asset != null) {
                         IconButton(
                             onClick = { onNavigateToEdit(assetId) },
-                            modifier = Modifier.testTag("edit_asset_button")
+                            // Material's IconButton clickable area is 40dp; its 48dp
+                            // padding sits outside the merged button node. Size the
+                            // button itself so the actual target is 48dp.
+                            modifier = Modifier.size(48.dp).testTag("edit_asset_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
@@ -174,8 +179,8 @@ fun AssetDetailScreen(
                     }
 
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("detail_identity_card"),
+                        shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
@@ -185,64 +190,87 @@ fun AssetDetailScreen(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.Top
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(44.dp)
                                 ) {
-                                    TrackoraBarcodeTLogo(size = 34.dp, decorative = true)
-                                    Column {
-                                        Text(
-                                            text = currentAsset.assetTag,
-                                            modifier = Modifier.testTag("detail_asset_tag_value"),
-                                            style = MaterialTheme.typography.headlineSmall,
-                                            fontFamily = TrackoraMonoFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        Text(
-                                            text = "${currentAsset.manufacturer} ${currentAsset.model}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocalOffer,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(22.dp)
                                         )
                                     }
                                 }
-                                AvailabilityBadge(availability = availability)
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer
+                                    ) {
+                                        SelectionContainer {
+                                            Text(
+                                                text = currentAsset.assetTag,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    .testTag("detail_asset_tag_value"),
+                                                style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Ltr),
+                                                fontFamily = TrackoraMonoFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
+                                    }
+                                    AvailabilityBadge(availability = availability, modifier = Modifier.testTag("detail_status_badge"))
+                                    SelectionContainer {
+                                        Text(
+                                            text = "${currentAsset.manufacturer} ${currentAsset.model}",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.testTag("detail_equipment_title")
+                                        )
+                                    }
+                                }
                             }
 
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                            DetailRow(
-                                label = stringResource(R.string.manufacturer),
-                                value = currentAsset.manufacturer
-                            )
-                            DetailRow(
-                                label = stringResource(R.string.model),
-                                value = currentAsset.model
-                            )
-                            DetailRow(
-                                label = stringResource(R.string.serial_number),
-                                value = currentAsset.serialNumber.ifEmpty { stringResource(R.string.not_specified) },
-                                valueFontFamily = if (currentAsset.serialNumber.isNotEmpty()) TrackoraMonoFontFamily else null,
-                                valueTag = "detail_serial_value"
-                            )
-                            DetailRow(
-                                label = stringResource(R.string.location),
-                                value = currentAsset.location.ifEmpty { stringResource(R.string.not_specified) }
-                            )
-                            DetailRow(
-                                label = stringResource(R.string.category),
-                                value = stringResource(category.labelRes())
-                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    AssetInfoRow(stringResource(R.string.manufacturer), currentAsset.manufacturer)
+                                    AssetInfoRow(stringResource(R.string.model), currentAsset.model)
+                                    AssetInfoRow(
+                                        label = stringResource(R.string.serial_number),
+                                        value = currentAsset.serialNumber.ifEmpty { stringResource(R.string.not_specified) },
+                                        identifier = currentAsset.serialNumber.isNotEmpty(),
+                                        valueTag = "detail_serial_value"
+                                    )
+                                    AssetInfoRow(
+                                        stringResource(R.string.location),
+                                        currentAsset.location.ifEmpty { stringResource(R.string.not_specified) },
+                                        valueTag = "detail_location_value"
+                                    )
+                                    AssetInfoRow(stringResource(R.string.category), stringResource(category.labelRes()))
+                                }
+                            }
                         }
                     }
 
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
@@ -284,6 +312,9 @@ fun AssetDetailScreen(
 
                     LabelButton(currentAsset)
                     AssetTransferHistoryButton(viewModel, currentAsset)
+                    AssetRepairsButton(viewModel, currentAsset)
+                    AssetFinancialsCard(viewModel, currentAsset)
+                    AssetSpecsCard(viewModel, currentAsset)
                     OutlinedButton(
                         onClick = { showArchiveDialog = true },
                         shape = RoundedCornerShape(10.dp),
@@ -388,6 +419,41 @@ fun AssetDetailScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun AssetInfoRow(
+    label: String,
+    value: String,
+    identifier: Boolean = false,
+    valueTag: String? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.9f)
+        )
+        SelectionContainer(modifier = Modifier.weight(1.1f)) {
+            Text(
+                text = value,
+                style = if (identifier) {
+                    MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr)
+                } else {
+                    MaterialTheme.typography.bodyMedium
+                },
+                fontFamily = if (identifier) TrackoraMonoFontFamily else null,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = (if (valueTag == null) Modifier else Modifier.testTag(valueTag)).fillMaxWidth()
+            )
+        }
     }
 }
 

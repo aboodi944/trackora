@@ -405,6 +405,18 @@ class AssetViewModel(
         }.distinctUntilChanged()
     }
 
+    /** Creates one imported device in the workspace that was open when the import was reviewed. */
+    suspend fun createImported(opened: WorkspaceInventoryState, draft: AssetDraft): AssetWriteResult? {
+        if (!stillOpen(opened)) return null
+        val result = repository.createAsset(opened.scope.id, draft)
+        return result.takeIf { stillOpen(opened) }
+    }
+
+    fun isStillOpen(opened: WorkspaceInventoryState): Boolean = stillOpen(opened)
+
+    fun workspaceRestorer(inventory: com.example.data.AppDatabase, others: Map<String, androidx.sqlite.db.SupportSQLiteDatabase>) =
+        com.example.data.WorkspaceRestorer(inventory, repository, others)
+
     suspend fun loadAsset(assetId: String): AssetEntity? {
         val opened = _inventoryState.value
         val asset = repository.getAssetById(opened.scope.id, assetId)

@@ -183,6 +183,7 @@
     <string name="saved_views_limit">You can save up to 30 views.</string>
     <string name="saved_views_invalid">Enter a name and use a search of at most 256 characters.</string>
     <string name="saved_views_storage_error">Could not read or save views on this device.</string>
+    <string name="saved_views_retry">Try again</string>
     <string name="saved_views_close">Close</string>
 
     <string name="nav_audits">Audits</string>

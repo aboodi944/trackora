@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.ref == 'refs/heads/native-2.0' || github.ref == 'refs/heads/native-2.0-parity'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/native-2.0' || github.ref == 'refs/heads/native-2.0-parity'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -67,6 +67,11 @@ jobs:
                           print('  assertion:', problem.get('message', '').splitlines()[0][:300] if problem.get('message') else '')
                   elif status != 'PASS':
                       print(f"{status}: {cls}.{t.get('name','')}")
+                  if status == 'FAIL':
+                      problem = t.find('failure')
+                      if problem is None: problem = t.find('error')
+                      trace = (problem.text or '').strip().splitlines()
+                      print('\n'.join('    ' + line for line in trace[:60]))
           print('Totals:', totals)
           print('Scanner cases:', scan_count)
           assert scan_count >= 9, 'Scanner suite missing expected test cases'

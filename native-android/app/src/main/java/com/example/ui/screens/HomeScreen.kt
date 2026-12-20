@@ -66,6 +66,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.WorkspaceScope
@@ -99,7 +100,8 @@ fun HomeScreen(
     onNavigateToAssets: () -> Unit,
     onNavigateToAdd: () -> Unit,
     onNavigateToScan: () -> Unit,
-    onNavigateToDetail: (String) -> Unit
+    onNavigateToDetail: (String) -> Unit,
+    onNavigateToImport: (() -> Unit)? = null
 ) {
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val currentWorkspace = state.scope
@@ -123,45 +125,50 @@ fun HomeScreen(
 
     Scaffold(
         topBar = {
+            Column {
             TopAppBar(
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        TrackoraBarcodeTLogo(size = 32.dp)
-                        Column {
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.app_tagline),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        TrackoraBarcodeTLogo(size = 32.dp, decorative = true)
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 18.sp,
+                                letterSpacing = (-0.4).sp
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("home_brand_title")
+                        )
                     }
                 },
                 actions = {
                     Surface(
                         onClick = { showWorkspaceDialog = true },
                         shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .padding(end = 12.dp)
                             .testTag("workspace_switcher_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
                                 text = stringResource(currentWorkspace.nameRes()),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Icon(
                                 imageVector = Icons.Default.SwapHoriz,
@@ -176,6 +183,8 @@ fun HomeScreen(
                     containerColor = MaterialTheme.colorScheme.background
                 )
             )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
@@ -347,6 +356,9 @@ fun HomeScreen(
             }
 
             if (recentAssets.isNotEmpty()) {
+                item(key = "home_value_card") {
+                    HomeValueCard(viewModel)
+                }
                 item(key = "recent_assets") {
                     Column(
                         modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp),
@@ -451,6 +463,26 @@ fun HomeScreen(
                                         .padding(top = 2.dp)
                                         .testTag("home_pending_mutations_text")
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+            if (summary.activeCount == 0 && summary.archivedCount == 0) item(key = "home_getting_started") {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp).testTag("home_getting_started"),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.guide_title), fontWeight = FontWeight.SemiBold)
+                        listOf(R.string.guide_step_1, R.string.guide_step_2, R.string.guide_step_3, R.string.guide_step_4)
+                            .forEach { Text(stringResource(it), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        if (onNavigateToImport != null) {
+                            TextButton(onClick = onNavigateToImport, modifier = Modifier.testTag("home_import_button")) {
+                                Text(stringResource(R.string.guide_import))
                             }
                         }
                     }

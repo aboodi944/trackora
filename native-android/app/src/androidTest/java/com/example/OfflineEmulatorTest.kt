@@ -169,14 +169,43 @@ class OfflineEmulatorTest {
         } finally {
             screen.recycle()
         }
+        val focusBeforeCopy = ui.runOnIdle { ui.activity.hasWindowFocus() }
         serial.performSemanticsAction(SemanticsActions.CopyText) {
             assertTrue("Copy action was rejected", it())
         }
         // On a real Android device the clipboard notification is asynchronous.
         // Observe the actual clipboard written by the long-press selection, never seed it.
         val clipboard = ui.activity.getSystemService(android.content.ClipboardManager::class.java)
-        ui.waitUntil(8000) {
-            ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == "000719" }
+        var observedWindowFocus = false
+        var lastWindowFocus = false
+        var lastClipPresent = false
+        var lastClipMatches = false
+        try {
+            ui.waitUntil(8000) {
+                ui.runOnIdle {
+                    lastWindowFocus = ui.activity.hasWindowFocus()
+                    observedWindowFocus = observedWindowFocus || lastWindowFocus
+                    val clip = clipboard.primaryClip
+                    lastClipPresent = clip != null
+                    lastClipMatches = clip?.getItemAt(0)?.text?.toString() == "000719"
+                    lastClipMatches
+                }
+            }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            // Booleans only: no clipboard contents, asset identifiers or user data in logs.
+            val selection = runCatching {
+                val config = serial.fetchSemanticsNode().config
+                val range = if (config.contains(SemanticsProperties.TextSelectionRange))
+                    config[SemanticsProperties.TextSelectionRange] else null
+                val focused = config.contains(SemanticsProperties.Focused) && config[SemanticsProperties.Focused]
+                "fieldFocused=$focused selectionFull=${range != null && range.min == 0 && range.max == 6}"
+            }.getOrDefault("selectionStateUnavailable")
+            throw AssertionError(
+                "Clipboard exact match timed out: focusBeforeCopy=$focusBeforeCopy " +
+                    "observedWindowFocus=$observedWindowFocus lastWindowFocus=$lastWindowFocus " +
+                    "lastClipPresent=$lastClipPresent lastClipMatches=$lastClipMatches $selection",
+                failure
+            )
         }
         val location = node("input_location")
         location.performScrollTo().performClick()
@@ -201,6 +230,29 @@ class OfflineEmulatorTest {
 
     @Test fun savedViewLoadsAndRestoresOnRealAndroid() {
         isolated()
+        try {
+            exerciseSavedViews()
+        } catch (failure: AssertionError) {
+            throw savedViewsFailureWithTrace(failure)
+        } catch (failure: Exception) {
+            throw savedViewsFailureWithTrace(failure)
+        }
+    }
+
+    private fun savedViewsFailureWithTrace(failure: Throwable): AssertionError {
+        val trace = try {
+            val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("logcat -d -s TrackoraSavedViews:D '*:S'")
+            ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use {
+                it.readLines().takeLast(80).joinToString("\n")
+            }
+        } catch (_: Exception) {
+            "Phase trace unavailable"
+        }
+        return AssertionError("Saved Views runtime failure; debug-only phase trace:\n$trace", failure)
+    }
+
+    private fun exerciseSavedViews() {
         waitForTag("home_overview_card")
         node("nav_assets").performClick()
         waitForTag("asset_item_EMU-701")
@@ -214,10 +266,43 @@ class OfflineEmulatorTest {
             ui.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
         }
         openViews()
-        ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().size == 1 }
-        node("saved_view_name").performScrollTo().performTextReplacement(name)
-        node("saved_view_save").performScrollTo().performClick()
-        ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_apply_$name") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        try {
+            ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            val dialogCount = ui.onAllNodesWithTag("saved_views_dialog", useUnmergedTree = true).fetchSemanticsNodes().size
+            val inputCount = ui.onAllNodesWithTag("saved_view_name", useUnmergedTree = true).fetchSemanticsNodes().size
+            val enabledCount = ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled(), useUnmergedTree = true).fetchSemanticsNodes().size
+            val loadingText = ui.activity.getString(R.string.saved_views_loading)
+            val loadingCount = ui.onAllNodesWithText(loadingText, useUnmergedTree = true).fetchSemanticsNodes().size
+            val storageErrorCount = ui.onAllNodesWithTag("saved_view_error", useUnmergedTree = true).fetchSemanticsNodes().size
+            throw AssertionError("Saved Views initial load timed out: dialog=$dialogCount input=$inputCount enabled=$enabledCount loading=$loadingCount error=$storageErrorCount", failure)
+        }
+        val nameField = node("saved_view_name")
+        nameField.performScrollTo().assertIsDisplayed().performTextReplacement(name)
+        // Wait for the actual text and enabled Save action, not just the dialog's initial load.
+        ui.waitUntil(20000) {
+            nameField.fetchSemanticsNode().config[SemanticsProperties.EditableText].text == name &&
+                ui.onAllNodes(hasTestTag("saved_view_save") and isEnabled()).fetchSemanticsNodes().size == 1
+        }
+        val save = node("saved_view_save")
+        save.performScrollTo().assertIsDisplayed().assertIsEnabled()
+        assertEquals(name, nameField.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        save.performSemanticsAction(SemanticsActions.OnClick) { action ->
+            assertTrue("Saved Views Save action must be handled", action())
+        }
+        try {
+            ui.waitUntil(20000) {
+                if (ui.onAllNodesWithTag("saved_view_error").fetchSemanticsNodes().isNotEmpty()) {
+                    throw AssertionError("Saved Views returned an error after the enabled Save action")
+                }
+                ui.onAllNodes(hasTestTag("saved_view_apply_$name") and isEnabled()).fetchSemanticsNodes().size == 1
+            }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            val inputEnabled = ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().size
+            val saveEnabled = ui.onAllNodes(hasTestTag("saved_view_save") and isEnabled()).fetchSemanticsNodes().size
+            val savedPresent = ui.onAllNodesWithTag("saved_view_apply_$name").fetchSemanticsNodes().size
+            throw AssertionError("Saved Views Save timed out: inputEnabled=$inputEnabled saveEnabled=$saveEnabled savedPresent=$savedPresent", failure)
+        }
         ui.onNodeWithText(ui.activity.getString(R.string.saved_views_close)).performClick()
         search.performTextReplacement("not-present-fixture")
         ui.waitUntil(20000) { ui.onAllNodesWithTag("asset_item_EMU-701").fetchSemanticsNodes().isEmpty() }
@@ -237,9 +322,14 @@ class OfflineEmulatorTest {
     @Test fun signedCustodyDocumentProducesReadablePdf() {
         isolated()
         val signature = "0.1,0.2;0.3,0.4;0.8,0.7"
+        val brandBitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLUE) }
+        val brandBytes = ByteArrayOutputStream().also { brandBitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        brandBitmap.recycle()
+        val brand = android.util.Base64.encodeToString(brandBytes, android.util.Base64.NO_WRAP)
         val event = CustodyEvent("account_fixture", "event-1", CustodyEvent.ASSIGN,
             "asset-1", "LT-0007", "00007", "person-1", "Fixture Employee", "E-01",
-            "Good", "Charger included", signature, "IT Supervisor", signature, 1_800_000_000_000)
+            "Good", "Charger included", signature, "IT Supervisor", signature, 1_800_000_000_000,
+            brandingName = "Fixture Business", brandingLogoPngBase64 = brand)
         val output = ByteArrayOutputStream()
         CustodyDocument.write(event, output)
         val bytes = output.toByteArray()

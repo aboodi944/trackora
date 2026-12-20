@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stock_title">Consumables</string>
+    <string name="stock_back">Back</string>
+    <string name="stock_needs_attention">Needs attention · %1$d low stock</string>
+    <string name="stock_local_notice">Stock and movement history are saved on this device for this workspace.</string>
+    <string name="stock_add">Add consumable</string>
+    <string name="stock_name">Item name *</string>
+    <string name="stock_location">Location *</string>
+    <string name="stock_opening">Starting quantity *</string>
+    <string name="stock_minimum">Minimum stock *</string>
+    <string name="stock_save_item">Save item</string>
+    <string name="stock_cancel">Cancel</string>
+    <string name="stock_search">Item or location</string>
+    <string name="stock_on_hand">On hand %1$d · Minimum %2$d</string>
+    <string name="stock_low">Low stock</string>
+    <string name="stock_in">Stock in</string>
+    <string name="stock_out">Stock out</string>
+    <string name="stock_edit_minimum">Change minimum</string>
+    <string name="stock_amount">Quantity *</string>
+    <string name="stock_confirm">Confirm movement</string>
+    <string name="stock_save_minimum">Save minimum</string>
+    <string name="stock_history">Movement history · %1$d</string>
+    <string name="stock_hide_history">Hide history</string>
+    <string name="stock_movement">%1$s · on hand %2$d · %3$s</string>
+    <string name="stock_saved">Stock saved.</string>
+    <string name="stock_empty">No consumables yet.</string>
+    <string name="stock_empty_low">No items below minimum stock.</string>
+    <string name="stock_no_matches">No matches.</string>
+    <string name="stock_error_name">Enter an item name.</string>
+    <string name="stock_error_location">Enter a location.</string>
+    <string name="stock_error_long">The name or location is too long.</string>
+    <string name="stock_error_number">Enter a whole number, 0 or more.</string>
+    <string name="stock_error_duplicate">That item already exists at this location.</string>
+    <string name="stock_error_insufficient">Stock out exceeds the current quantity.</string>
+    <string name="stock_error_full">This item has reached its movement history limit.</string>
+    <string name="stock_error_stale">The item changed. Refresh the list.</string>
+    <string name="stock_error_workspace">The workspace changed. Nothing was saved.</string>
+    <string name="stock_error_storage">Stock records could not be loaded or saved.</string>
+</resources>

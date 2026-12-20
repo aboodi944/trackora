@@ -92,6 +92,31 @@ class AssetRepository(
         }
     }
 
+    /**
+     * Re-creates a device from a backup with its original id and fields. It goes through the same
+     * atomic insert and create mutation as a new device, so account workspaces sync it normally.
+     */
+    suspend fun restoreAsset(workspaceId: String, source: AssetEntity): AssetWriteResult {
+        val now = maxOf(0L, clock())
+        val entity = source.copy(workspaceId = workspaceId, version = 1L, updatedAt = maxOf(now, source.updatedAt))
+        val mutation = SyncMutationEntity(
+            mutationId = idGenerator(),
+            workspaceId = workspaceId,
+            entityId = entity.id,
+            operation = SyncMutationEntity.OP_CREATE,
+            baseVersion = 0L,
+            targetVersion = 1L,
+            payloadJson = serializeAssetPayload(entity),
+            status = SyncMutationEntity.STATUS_PENDING,
+            createdAt = now
+        )
+        return when (assetDao.createAssetAtomic(entity, mutation)) {
+            AssetDao.WRITE_OK -> AssetWriteResult.Success(entity)
+            AssetDao.WRITE_DUPLICATE_TAG -> AssetWriteResult.DuplicateTag
+            else -> AssetWriteResult.NotFound
+        }
+    }
+
     suspend fun updateAsset(
         workspaceId: String,
         assetId: String,
