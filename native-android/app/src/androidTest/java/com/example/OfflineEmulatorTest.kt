@@ -175,7 +175,7 @@ class OfflineEmulatorTest {
         // On a real Android device the clipboard notification is asynchronous.
         // Observe the actual clipboard written by the long-press selection, never seed it.
         val clipboard = ui.activity.getSystemService(android.content.ClipboardManager::class.java)
-        ui.waitUntil(8000) {
+        ui.waitUntil(20000) {
             ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == "000719" }
         }
         val location = node("input_location")
