@@ -10,4 +10,9 @@
     <string name="sync_explainer">تتم مزامنة الأجهزة والأشخاص والعهد والصيانة والتراخيص والحجوزات والإعارات والمخزون وبيانات الشراء مع حسابك في Google. تبقى الأرشفة ورفع الأجهزة المسندة على هذا الهاتف حاليًا.</string>
     <string name="sync_resume">تشغيل المزامنة</string>
     <string name="sync_pause">إيقاف المزامنة مؤقتًا</string>
+    <string name="sync_status_conflict">تعارض في المزامنة</string>
+    <string name="sync_status_local">أصول محلية فقط</string>
+    <string name="sync_status_retry">بانتظار إعادة المحاولة</string>
+    <string name="sync_status_pending">تغييرات معلّقة</string>
+    <string name="sync_status_checked">تم فحص الأصول</string>
 </resources>

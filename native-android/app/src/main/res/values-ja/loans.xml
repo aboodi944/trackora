@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loans_title">貸出</string>
+    <string name="loans_back">戻る</string>
+    <string name="loans_overdue_count">延滞 · %1$d</string>
+    <string name="loans_due_soon_count">3 日以内に期限 · %1$d</string>
+    <string name="loans_tab_out">貸出中 · %1$d</string>
+    <string name="loans_tab_returned">返却済み</string>
+    <string name="loans_search">デバイスまたは人員</string>
+    <string name="loans_hint">デバイスの貸し出しと返却は、署名付きの貸与管理でのみ行います。貸出では返却期限を追加します。</string>
+    <string name="loans_no_date">返却期限なし</string>
+    <string name="loans_return_by">返却期限 %1$s</string>
+    <string name="loans_days_left">残り %1$d 日</string>
+    <string name="loans_due_today">本日期限</string>
+    <string name="loans_overdue_by">%1$d 日延滞</string>
+    <string name="loans_extended">延長 %1$d 回</string>
+    <string name="loans_set_date">返却期限を設定</string>
+    <string name="loans_change_date">延長または変更</string>
+    <string name="loans_remove_date">期限を削除</string>
+    <string name="loans_editor_title">返却期限</string>
+    <string name="loans_due_field">返却期限 (YYYY-MM-DD) *</string>
+    <string name="loans_plus_7">+7 日</string>
+    <string name="loans_plus_14">+14 日</string>
+    <string name="loans_plus_30">+30 日</string>
+    <string name="loans_save">期限を保存</string>
+    <string name="loans_cancel">キャンセル</string>
+    <string name="loans_saved">返却期限を保存しました。</string>
+    <string name="loans_removed">返却期限を削除しました。</string>
+    <string name="loans_returned_on_time">期限内に返却 · %1$s</string>
+    <string name="loans_returned_late">%1$d 日遅れて返却 · %2$s</string>
+    <string name="loans_returned_unknown">返却済み</string>
+    <string name="loans_was_due">期限は %1$s でした</string>
+    <string name="loans_empty_out">貸出中のデバイスはありません。先に貸与管理で機器を引き渡してください。</string>
+    <string name="loans_empty_returned">返却済みの貸出はまだありません。</string>
+    <string name="loans_no_matches">一致するものはありません。</string>
+    <string name="loans_local_notice">貸出はこの端末に保存され、クラウド同期がオンのとき Google アカウントと同期されます。</string>
+    <string name="loans_error_date">今日以降の有効な日付を入力してください。</string>
+    <string name="loans_error_not_out">このデバイスは貸出中ではなくなりました。一覧を更新してください。</string>
+    <string name="loans_error_extensions">この貸出は延長回数の上限に達しました。</string>
+    <string name="loans_error_same">すでにその日付が返却期限です。</string>
+    <string name="loans_error_stale">貸出が変更されました。一覧を更新してください。</string>
+    <string name="loans_error_workspace">ワークスペースが変更されました。何も保存されていません。</string>
+    <string name="loans_error_storage">貸出を読み込みまたは保存できませんでした。</string>
+</resources>

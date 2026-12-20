@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_title">人員</string>
+    <string name="people_back">戻る</string>
+    <string name="people_add">従業員を追加</string>
+    <string name="people_local_only">従業員記録はこの端末に保存され、クラウド同期がオンのとき Google アカウントと同期されます。資産の割り当ては変更されません。</string>
+    <string name="people_search">名前、ID、メール、部署で検索</string>
+    <string name="people_active">在籍</string>
+    <string name="people_archived">アーカイブ済み</string>
+    <string name="people_empty">一致する従業員はいません</string>
+    <string name="people_name">氏名 (必須)</string>
+    <string name="people_id">従業員 ID</string>
+    <string name="people_id_value">従業員 ID: %1$s</string>
+    <string name="people_email">勤務先メール</string>
+    <string name="people_department">部署</string>
+    <string name="people_notes">メモ</string>
+    <string name="people_edit">編集</string>
+    <string name="people_archive">アーカイブ</string>
+    <string name="people_restore">復元</string>
+    <string name="people_archive_confirm">%1$s をアーカイブしますか？記録はアーカイブ済みに残ります。</string>
+    <string name="people_restore_confirm">%1$s を在籍名簿に戻しますか？</string>
+    <string name="people_save">保存</string>
+    <string name="people_cancel">キャンセル</string>
+    <string name="people_retry">再読み込み</string>
+    <string name="people_invalid">名前と、入力する場合は有効なメールアドレスを入力してください。各項目の長さを確認してください。</string>
+    <string name="people_duplicate">この従業員 ID またはメールアドレスは、アーカイブ済みを含めすでに存在します。</string>
+    <string name="people_stale">この記録は変更されました。開き直してもう一度お試しください。</string>
+    <string name="people_storage_error">従業員名簿にアクセスできません。もう一度お試しください。</string>
+    <string name="people_in_custody">この人員にはまだ貸与中の機器があります。アーカイブする前に返却してください。</string>
+</resources>

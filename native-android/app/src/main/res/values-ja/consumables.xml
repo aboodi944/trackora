@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stock_title">消耗品</string>
+    <string name="stock_back">戻る</string>
+    <string name="stock_needs_attention">要確認 · 在庫僅少 %1$d 件</string>
+    <string name="stock_local_notice">在庫と入出庫履歴は、このワークスペース用にこの端末に保存されます。</string>
+    <string name="stock_add">消耗品を追加</string>
+    <string name="stock_name">品目名 *</string>
+    <string name="stock_location">場所 *</string>
+    <string name="stock_opening">初期数量 *</string>
+    <string name="stock_minimum">最小在庫 *</string>
+    <string name="stock_save_item">品目を保存</string>
+    <string name="stock_cancel">キャンセル</string>
+    <string name="stock_search">品目または場所</string>
+    <string name="stock_on_hand">在庫 %1$d · 最小 %2$d</string>
+    <string name="stock_low">在庫僅少</string>
+    <string name="stock_in">入庫</string>
+    <string name="stock_out">出庫</string>
+    <string name="stock_edit_minimum">最小在庫を変更</string>
+    <string name="stock_amount">数量 *</string>
+    <string name="stock_confirm">入出庫を確定</string>
+    <string name="stock_save_minimum">最小在庫を保存</string>
+    <string name="stock_history">入出庫履歴 · %1$d</string>
+    <string name="stock_hide_history">履歴を隠す</string>
+    <string name="stock_movement">%1$s · 在庫 %2$d · %3$s</string>
+    <string name="stock_saved">在庫を保存しました。</string>
+    <string name="stock_empty">消耗品はまだありません。</string>
+    <string name="stock_empty_low">最小在庫を下回る品目はありません。</string>
+    <string name="stock_no_matches">一致するものはありません。</string>
+    <string name="stock_error_name">品目名を入力してください。</string>
+    <string name="stock_error_location">場所を入力してください。</string>
+    <string name="stock_error_long">品目名または場所が長すぎます。</string>
+    <string name="stock_error_number">0 以上の整数を入力してください。</string>
+    <string name="stock_error_duplicate">この品目はこの場所にすでに存在します。</string>
+    <string name="stock_error_insufficient">出庫数が現在の数量を超えています。</string>
+    <string name="stock_error_full">この品目の入出庫履歴が上限に達しました。</string>
+    <string name="stock_error_stale">品目が変更されました。一覧を更新してください。</string>
+    <string name="stock_error_workspace">ワークスペースが変更されました。何も保存されていません。</string>
+    <string name="stock_error_storage">在庫記録を読み込みまたは保存できませんでした。</string>
+</resources>

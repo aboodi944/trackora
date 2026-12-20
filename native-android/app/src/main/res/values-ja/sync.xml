@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_title">クラウド同期</string>
+    <string name="sync_running">同期中…</string>
+    <string name="sync_conflict">同期の競合が発生しました。編集内容はこの端末に保護されています。</string>
+    <string name="sync_local_only">一部のデバイスはこのスマートフォンにのみあります。再インストールする前に確認してください。</string>
+    <string name="sync_pending">アップロード待ちの変更</string>
+    <string name="sync_checked">すべて同期済み</string>
+    <string name="sync_incomplete">同期が完了しませんでした。変更はこのスマートフォンに保存されており、再試行されます。</string>
+    <string name="sync_explainer">デバイス、人員、貸与、修理、ライセンス、予約、貸出、在庫、購入情報は Google アカウントと同期されます。アーカイブと貸与中デバイスのアップロードは、現時点ではこのスマートフォンに残ります。</string>
+    <string name="sync_resume">同期をオンにする</string>
+    <string name="sync_pause">同期を一時停止</string>
+    <string name="sync_status_conflict">同期の競合</string>
+    <string name="sync_status_local">ローカルのみの資産</string>
+    <string name="sync_status_retry">再試行待ち</string>
+    <string name="sync_status_pending">保留中の変更</string>
+    <string name="sync_status_checked">資産を確認済み</string>
+</resources>

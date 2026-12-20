@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_asset_tag">Scanner l\'étiquette de l\'actif</string>
+    <string name="scan_serial">Scanner le numéro de série</string>
+    <string name="scan_to_find">Scanner pour trouver</string>
+    <string name="scan_unavailable">Scanner indisponible. Saisissez la valeur manuellement ou vérifiez les services Google Play.</string>
+    <string name="scan_invalid">Code non valide ou trop long. Vérifiez l\'étiquette et réessayez.</string>
+    <string name="scan_use">Utiliser la valeur</string>
+    <string name="scan_cancel">Annuler</string>
+    <string name="scan_no_match">Aucun actif ne correspond au code scanné.</string>
+    <string name="scan_multiple_matches">Plusieurs actifs correspondent à ce code. Choisissez-en un :</string>
+    <string name="asset_length_limit">%1$d caractères maximum</string>
+    <string name="label_print_title">Imprimer l\'étiquette</string>
+    <string name="label_print_failed">Impression indisponible. Essayez Enregistrer le PDF.</string>
+    <string name="label_saved">Étiquette enregistrée</string>
+    <string name="label_save_failed">Impossible d\'enregistrer l\'étiquette</string>
+    <string name="label_size_mm">Taille de l\'étiquette en mm</string>
+    <string name="label_copies">Copies</string>
+    <string name="label_picker_failed">Impossible d\'ouvrir le sélecteur de fichiers</string>
+    <string name="label_save_pdf">Enregistrer le PDF</string>
+    <string name="label_print_action">Imprimer</string>
+</resources>

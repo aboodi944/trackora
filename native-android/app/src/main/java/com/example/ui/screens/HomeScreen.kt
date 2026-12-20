@@ -421,7 +421,6 @@ fun HomeScreen(
                             val sync by viewModel.testSync.collectAsStateWithLifecycle()
                             val testing = currentWorkspace is WorkspaceScope.Account &&
                                 androidx.compose.ui.platform.LocalContext.current.packageName == "com.trackora.itassets.debug"
-                            val ar = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
                             val off = !testing || sync == AssetViewModel.TestSync.OFF
                             Text(
                                 text = if (off) stringResource(R.string.offline_local_title)

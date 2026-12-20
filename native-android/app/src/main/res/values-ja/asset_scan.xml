@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_asset_tag">資産タグをスキャン</string>
+    <string name="scan_serial">シリアル番号をスキャン</string>
+    <string name="scan_to_find">スキャンして検索</string>
+    <string name="scan_unavailable">スキャナーを使用できません。値を手動で入力するか、Google Play 開発者サービスを確認してください。</string>
+    <string name="scan_invalid">コードが無効か長すぎます。ラベルを確認してもう一度お試しください。</string>
+    <string name="scan_use">この値を使用</string>
+    <string name="scan_cancel">キャンセル</string>
+    <string name="scan_no_match">スキャンしたコードに一致する資産が見つかりません。</string>
+    <string name="scan_multiple_matches">このコードに一致する資産が複数あります。1つ選択してください:</string>
+    <string name="asset_length_limit">最大 %1$d 文字</string>
+    <string name="label_print_title">ラベルを印刷</string>
+    <string name="label_print_failed">印刷できません。PDF 保存をお試しください。</string>
+    <string name="label_saved">ラベルを保存しました</string>
+    <string name="label_save_failed">ラベルを保存できませんでした</string>
+    <string name="label_size_mm">ラベルサイズ (mm)</string>
+    <string name="label_copies">部数</string>
+    <string name="label_picker_failed">ファイル選択画面を開けませんでした</string>
+    <string name="label_save_pdf">PDF を保存</string>
+    <string name="label_print_action">印刷</string>
+</resources>

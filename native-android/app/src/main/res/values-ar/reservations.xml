@@ -37,7 +37,7 @@
     <string name="reservations_empty_history">لا توجد حجوزات سابقة.</string>
     <string name="reservations_empty_devices">لا توجد أجهزة متاحة. تحقق من البحث أو استرجع الأجهزة المسلّمة أولًا.</string>
     <string name="reservations_no_matches">لا توجد نتائج.</string>
-    <string name="reservations_local_notice">تُحفظ الحجوزات على هذا الجهاز. مزامنة الحجوزات السحابية غير مفعّلة.</string>
+    <string name="reservations_local_notice">تُحفظ الحجوزات على هذا الجهاز وتتم مزامنتها مع حساب Google عند تشغيل المزامنة السحابية.</string>
     <string name="reservations_error_recipient">أدخل الاسم.</string>
     <string name="reservations_error_long">الاسم طويل جدًا.</string>
     <string name="reservations_error_dates">تحقق من تاريخي الاستلام والإرجاع. يجب أن يكون الاستلام اليوم أو بعده، والإرجاع في يوم الاستلام أو بعده.</string>

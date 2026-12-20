@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminders_title">Recordatorios</string>
+    <string name="reminders_back">Atrás</string>
+    <string name="reminders_summary">Requiere acción · %1$d · Próximos · %2$d</string>
+    <string name="reminders_all">Todos</string>
+    <string name="reminders_kind_pickup">Recogidas</string>
+    <string name="reminders_kind_loan">Préstamos</string>
+    <string name="reminders_kind_license">Renovaciones</string>
+    <string name="reminders_kind_stock">Stock</string>
+    <string name="reminders_pickup_today">Recogida disponible desde %1$s</string>
+    <string name="reminders_pickup_in">Recogida en %1$d días · %2$s</string>
+    <string name="reminders_loan_overdue">Devolución atrasada %1$d días · %2$s</string>
+    <string name="reminders_loan_due">Devolución en %1$d días · %2$s</string>
+    <string name="reminders_license_expired">La renovación pasó hace %1$d días · %2$s</string>
+    <string name="reminders_license_due">Se renueva en %1$d días · %2$s</string>
+    <string name="reminders_stock_out">Sin stock</string>
+    <string name="reminders_stock_low">%1$d por debajo del mínimo</string>
+    <string name="reminders_open">Abrir</string>
+    <string name="reminders_empty">Nada requiere atención ahora mismo.</string>
+    <string name="reminders_local_notice">Basado en los registros guardados en este dispositivo.</string>
+</resources>

@@ -1,0 +1,759 @@
+scan_asset_tag	اسکن برچسب دارایی
+scan_serial	اسکن شماره سریال
+scan_to_find	اسکن برای یافتن
+scan_unavailable	اسکنر در دسترس نیست. مقدار را دستی وارد کنید یا خدمات Google Play را بررسی کنید.
+scan_invalid	کد نامعتبر یا بیش از حد طولانی است. برچسب را بررسی و دوباره تلاش کنید.
+scan_use	استفاده از مقدار
+scan_cancel	لغو
+scan_no_match	هیچ دارایی با کد اسکن‌شده پیدا نشد.
+scan_multiple_matches	چند دارایی با این کد مطابقت دارند. یکی را انتخاب کنید:
+asset_length_limit	حداکثر %1$d نویسه
+label_print_title	چاپ برچسب
+label_print_failed	چاپ در دسترس نیست. ذخیره PDF را امتحان کنید.
+label_saved	برچسب ذخیره شد
+label_save_failed	ذخیره برچسب ممکن نشد
+label_size_mm	اندازه برچسب به میلی‌متر
+label_copies	تعداد نسخه
+label_picker_failed	باز کردن انتخابگر فایل ممکن نشد
+label_save_pdf	ذخیره PDF
+label_print_action	چاپ
+branding_title	هویت شرکت
+branding_notice	در فایل‌های PDF امضاشده جدید تحویل در این فضای کاری استفاده می‌شود. هر سند امضاشده هویت اصلی خود را حفظ می‌کند. وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شود.
+branding_company_name	نام شرکت
+branding_choose_logo	انتخاب لوگو
+branding_replace_logo	جایگزینی لوگو
+branding_remove_logo	حذف لوگو
+branding_logo_preview	پیش‌نمایش لوگوی شرکت
+branding_save	ذخیره هویت
+branding_saved	هویت شرکت برای این فضای کاری ذخیره شد.
+branding_invalid	یک نام شرکت معتبر وارد کنید.
+branding_logo_invalid	یک لوگوی PNG یا JPEG معتبر تا ۲ مگابایت و ۲۰۴۸ × ۲۰۴۸ پیکسل انتخاب کنید.
+branding_stale	هویت تغییر کرده است. مقادیر فعلی را بررسی و دوباره تلاش کنید.
+branding_workspace_changed	فضای کاری تغییر کرد. هویت ذخیره نشد.
+stock_title	اقلام مصرفی
+stock_back	بازگشت
+stock_needs_attention	نیازمند توجه · %1$d با موجودی کم
+stock_local_notice	موجودی و تاریخچه جابه‌جایی برای این فضای کاری روی این دستگاه ذخیره می‌شود.
+stock_add	افزودن قلم مصرفی
+stock_name	نام قلم *
+stock_location	مکان *
+stock_opening	موجودی اولیه *
+stock_minimum	حداقل موجودی *
+stock_save_item	ذخیره قلم
+stock_cancel	لغو
+stock_search	قلم یا مکان
+stock_on_hand	موجودی %1$d · حداقل %2$d
+stock_low	موجودی کم
+stock_in	ورود به انبار
+stock_out	خروج از انبار
+stock_edit_minimum	تغییر حداقل
+stock_amount	تعداد *
+stock_confirm	تأیید جابه‌جایی
+stock_save_minimum	ذخیره حداقل
+stock_history	تاریخچه جابه‌جایی · %1$d
+stock_hide_history	پنهان کردن تاریخچه
+stock_movement	%1$s · موجودی %2$d · %3$s
+stock_saved	موجودی ذخیره شد.
+stock_empty	هنوز قلم مصرفی وجود ندارد.
+stock_empty_low	هیچ قلمی زیر حداقل موجودی نیست.
+stock_no_matches	موردی یافت نشد.
+stock_error_name	نام قلم را وارد کنید.
+stock_error_location	مکان را وارد کنید.
+stock_error_long	نام یا مکان بیش از حد طولانی است.
+stock_error_number	یک عدد صحیح، ۰ یا بیشتر، وارد کنید.
+stock_error_duplicate	این قلم در این مکان از قبل وجود دارد.
+stock_error_insufficient	خروج از موجودی فعلی بیشتر است.
+stock_error_full	این قلم به سقف تاریخچه جابه‌جایی رسیده است.
+stock_error_stale	قلم تغییر کرده است. فهرست را تازه کنید.
+stock_error_workspace	فضای کاری تغییر کرد. چیزی ذخیره نشد.
+stock_error_storage	بارگذاری یا ذخیره سوابق موجودی ممکن نشد.
+custody_title	تحویل امانی
+custody_back	بازگشت
+custody_local_notice	سوابق امضاشده تحویل و بازگشت روی این دستگاه ذخیره می‌شوند و وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شوند.
+custody_new_handover	تحویل امضاشده جدید
+custody_return	بازگشت امضاشده
+custody_active	در اختیار فعلی
+custody_active_empty	در حال حاضر هیچ تجهیزاتی واگذار نشده است.
+custody_history	تاریخچه تغییرناپذیر
+custody_history_empty	هنوز سند تحویلی وجود ندارد.
+custody_need_person	پیش از ایجاد تحویل، یک فرد فعال اضافه کنید.
+custody_need_asset	هیچ دارایی در دسترسی برای تحویل وجود ندارد.
+custody_choose_asset	یک دارایی در دسترس انتخاب کنید
+custody_choose_person	یک فرد انتخاب کنید
+custody_condition	وضعیت تجهیزات *
+custody_notes	اقلام همراه و یادداشت‌ها
+custody_custodian_signature	امضای تحویل‌گیرنده *
+custody_issuer_name	تحویل‌دهنده یا دریافت‌کننده *
+custody_issuer_signature	امضای تحویل‌دهنده / دریافت‌کننده *
+custody_clear_signature	پاک کردن امضا
+custody_confirm	ذخیره سند امضاشده
+custody_handover	تحویل تجهیزات
+custody_record_code	کد سند: %1$s
+custody_handover_reference	شماره مرجع تحویل: %1$s
+custody_save_pdf	ذخیره PDF
+custody_pdf_saved	PDF تحویل ذخیره شد.
+custody_pdf_failed	ذخیره PDF تحویل ممکن نشد.
+custody_storage_error	انجام عملیات تحویل ممکن نشد. دوباره تلاش کنید.
+custody_invalid	وضعیت، هر دو امضا و نام تحویل‌دهنده را کامل کنید.
+custody_person_unavailable	فرد انتخاب‌شده دیگر در دسترس نیست.
+custody_asset_unavailable	دارایی انتخاب‌شده دیگر در دسترس نیست.
+custody_already_assigned	این دارایی از قبل واگذار شده است.
+custody_stale	سند تحویل تغییر کرده است. دوباره بارگذاری و تلاش کنید.
+custody_workspace_changed	فضای کاری تغییر کرد. عملیات تحویل متوقف شد.
+custody_choose_assets	تجهیزات را انتخاب کنید (یک یا چند مورد)
+custody_selected_count	انتخاب‌شده: %1$d از حداکثر %2$d
+custody_batch_reference	شماره مرجع دسته: %1$s
+custody_shared_signature_notice	هر دو امضا و وضعیت/یادداشت‌ها برای همه اقلام انتخاب‌شده اعمال می‌شوند. برای وضعیت‌های متفاوت از سندهای جداگانه استفاده کنید.
+custody_remove_unavailable	حذف قلم ناموجود: %1$s
+custody_save_batch_pdf	ذخیره PDF دسته (%1$d قلم)
+custody_batch_unavailable	دسته در دسترس نیست یا فضای کاری تغییر کرده است. هیچ سندی ایجاد نشد.
+data_title	داده‌ها و پشتیبان
+data_back	بازگشت
+data_export_title	خروجی گرفتن از دستگاه‌ها
+data_export_body	همه دستگاه‌های فعال را همراه با اطلاعات خرید در یک فایل CSV ذخیره کنید که Excel و Google Sheets می‌توانند آن را باز کنند.
+data_export	خروجی CSV
+data_exported	%1$d دستگاه خروجی گرفته شد.
+data_import_title	وارد کردن دستگاه‌ها
+data_import_body	از ستون‌های الگو استفاده کنید. حداکثر ۲٬۰۰۰ ردیف و ۵ مگابایت. برچسب‌های موجود نادیده گرفته می‌شوند و هرگز بازنویسی نمی‌شوند. دستگاه‌های واگذارشده باید از طریق تحویل امانی تحویل شوند.
+data_template	دانلود الگو
+data_choose_file	انتخاب فایل CSV
+data_preview	%1$d جدید · %2$d موجود · %3$d مشکل
+data_import_confirm	وارد کردن %1$d دستگاه
+data_import_cancel	کنار گذاشتن فایل
+data_importing	در حال وارد کردن %1$d از %2$d…
+data_imported	%1$d دستگاه وارد شد · %2$d رد شد · %3$d ناموفق
+data_import_interrupted	فضای کاری تغییر کرد. پیش از توقف %1$d دستگاه وارد شد.
+data_problem_line	ردیف %1$d · %2$s %3$s
+data_more_problems	و %1$d مورد دیگر
+data_file_too_big	حجم فایل بیش از ۵ مگابایت است.
+data_file_failed	خواندن یا ذخیره فایل ممکن نشد.
+data_problem_file_empty	فایل هیچ ردیفی ندارد.
+data_problem_too_many	بیش از ۲٬۰۰۰ ردیف.
+data_problem_columns	ستون Asset Tag، Manufacturer یا Model وجود ندارد.
+data_problem_extra	ستون‌های اضافی.
+data_problem_unreadable	خواندن CSV ممکن نشد.
+data_problem_tag	برچسب دارایی الزامی است.
+data_problem_manufacturer	سازنده الزامی است.
+data_problem_model	مدل الزامی است.
+data_problem_long	یک مقدار بیش از حد طولانی است.
+data_problem_status	وضعیت ناشناخته.
+data_problem_assigned	دستگاه‌های واگذارشده باید از طریق تحویل امانی تحویل شوند.
+data_problem_date	تاریخ نامعتبر (از YYYY-MM-DD استفاده کنید).
+data_problem_number	هزینه، ارزش اسقاط یا عمر مفید نامعتبر است.
+data_problem_duplicate	برچسب در این فایل تکرار شده است.
+backup_title	پشتیبان
+backup_body	همه چیز در این فضای کاری (دستگاه‌ها، افراد، تحویل‌ها، ممیزی‌ها، تعمیرات، مجوزها، رزروها، امانت‌ها، موجودی و اطلاعات خرید) را در یک فایل ذخیره کنید و نگه دارید، مثلاً در Google Drive.
+backup_create	ایجاد فایل پشتیبان
+backup_saved	پشتیبان ذخیره شد · %1$d رکورد.
+menu_operations	عملیات
+menu_data	داده‌ها و پشتیبان
+menu_people_sub	فهرست کارکنان
+menu_custody_sub	تحویل و بازگشت امضاشده
+menu_reminders_sub	تحویل‌ها، بازگشت‌ها، ضمانت‌ها، تمدیدها و موجودی
+menu_loans_sub	تاریخ‌های بازگشت و دستگاه‌های دیرکرد
+menu_reservations_sub	دسترسی، تاریخ‌های تحویل و واگذاری‌ها
+menu_repairs_sub	مشکلات، تکنسین‌ها و هزینه تعمیر
+menu_locations_sub	شعبه‌ها، اتاق‌ها و جابه‌جایی تجهیزات
+menu_stock_sub	سطح موجودی و جابه‌جایی‌ها
+menu_licenses_sub	جایگاه‌ها، هزینه‌ها و تمدیدها
+menu_data_sub	خروجی، ورود و پشتیبان
+restore_choose	بازیابی از فایل پشتیبان
+restore_body	بازیابی فقط یک فضای کاری خالی را پر می‌کند. هیچ چیز موجودی جایگزین نمی‌شود.
+restore_summary	این پشتیبان %1$d رکورد دارد، شامل %2$d دستگاه.
+restore_confirm	بازیابی در این فضای کاری
+restore_done	%1$d رکورد بازیابی شد.
+restore_not_backup	این فایل پشتیبان Trackora 2.0 نیست.
+restore_newer	این پشتیبان با نسخه جدیدتری از Trackora ساخته شده است. ابتدا برنامه را به‌روز کنید.
+restore_not_empty	این فضای کاری از قبل رکورد دارد. در یک فضای کاری خالی بازیابی کنید.
+restore_workspace_changed	فضای کاری تغییر کرد. بازیابی متوقف شد.
+restore_failed	بازیابی ناموفق بود. هیچ تغییری در فهرست دستگاه‌ها ایجاد نشد.
+guide_title	شروع کار
+guide_step_1	۱. اولین دستگاه خود را اضافه یا اسکن کنید، یا یک فهرست CSV وارد کنید.
+guide_step_2	۲. کارکنان را در بخش افراد اضافه کنید.
+guide_step_3	۳. دستگاه‌ها را با امضا در بخش تحویل امانی تحویل دهید.
+guide_step_4	۴. از بخش داده‌ها و پشتیبان یک فایل پشتیبان بسازید.
+guide_import	وارد کردن دستگاه‌ها از CSV
+data_problem_spec	مشخصات نامعتبر (نشانی MAC یا IP، یا مقداری بیش از حد طولانی).
+fin_title	ارزش و ضمانت
+fin_empty	هنوز اطلاعات خرید وجود ندارد.
+fin_add	افزودن اطلاعات خرید
+fin_edit	ویرایش اطلاعات خرید
+fin_purchase_date	تاریخ خرید (YYYY-MM-DD)
+fin_warranty	پایان ضمانت (YYYY-MM-DD)
+fin_cost	هزینه خرید
+fin_residual	ارزش اسقاط
+fin_lifespan	عمر مفید (ماه)
+fin_save	ذخیره
+fin_cancel	لغو
+fin_purchased	خرید در %1$s · هزینه %2$s
+fin_book_value	ارزش دفتری %1$s · %2$d%% مستهلک شده
+fin_fully_depreciated	کاملاً مستهلک شده · ارزش اسقاط %1$s
+fin_monthly	%1$s در ماه طی %2$d ماه
+fin_warranty_active	ضمانت تا %1$s
+fin_warranty_expiring	ضمانت %1$d روز دیگر تمام می‌شود · %2$s
+fin_warranty_expired	ضمانت در %1$s تمام شد
+fin_no_warranty	بدون تاریخ ضمانت
+fin_saved	اطلاعات خرید ذخیره شد.
+fin_local_notice	روی این دستگاه ذخیره شده است.
+fin_error_purchase	یک تاریخ خرید معتبر وارد کنید یا آن را خالی بگذارید.
+fin_error_warranty	یک تاریخ ضمانت معتبر وارد کنید یا آن را خالی بگذارید.
+fin_error_cost	یک هزینه معتبر با حداکثر ۳ رقم اعشار وارد کنید.
+fin_error_residual	یک ارزش اسقاط معتبر با حداکثر ۳ رقم اعشار وارد کنید.
+fin_error_residual_above	ارزش اسقاط نمی‌تواند بیشتر از هزینه باشد.
+fin_error_lifespan	عمر مفید باید بین ۱ تا ۶۰۰ ماه باشد.
+fin_error_stale	دستگاه تغییر کرده است. آن را ببندید و دوباره باز کنید.
+fin_error_workspace	فضای کاری تغییر کرد. چیزی ذخیره نشد.
+fin_error_storage	ذخیره اطلاعات خرید ممکن نشد.
+reminders_kind_warranty	ضمانت‌ها
+reminders_warranty_expired	ضمانت %1$d روز پیش تمام شد · %2$s
+reminders_warranty_due	ضمانت %1$d روز دیگر تمام می‌شود · %2$s
+home_value_totals	ارزش دفتری %1$s از %2$s هزینه خرید
+home_value_warranty	ضمانت‌هایی که تا ۶۰ روز تمام می‌شوند · %1$d · تمام‌شده · %2$d
+filter_warranty	ضمانت رو به پایان · %1$d
+specs_title	مشخصات
+specs_empty	هنوز مشخصاتی وجود ندارد.
+specs_edit	ویرایش مشخصات
+specs_processor	پردازنده
+specs_ram	RAM
+specs_storage	حافظه ذخیره‌سازی
+specs_os	سیستم‌عامل
+specs_mac	نشانی MAC
+specs_ip	نشانی IP
+specs_department	واحد
+specs_notes	یادداشت‌ها
+specs_error_long	یک مقدار بیش از حد طولانی است.
+specs_error_mac	از نشانی MAC مانند AA:BB:CC:DD:EE:FF استفاده کنید.
+specs_error_ip	یک نشانی IPv4 یا IPv6 معتبر وارد کنید.
+language_section	زبان
+language_system	زبان گوشی
+licenses_title	مجوزهای نرم‌افزار
+licenses_back	بازگشت
+licenses_add	افزودن مجوز
+licenses_edit	ویرایش مجوز
+licenses_seats_summary	%1$d / %2$d جایگاه در حال استفاده
+licenses_annual_spend	هزینه سالانه: %1$s
+licenses_attention	%1$d مورد نیازمند توجه برای تمدید
+licenses_empty_title	هنوز مجوز نرم‌افزاری وجود ندارد
+licenses_empty_body	اشتراک‌ها و قراردادها را اضافه کنید تا جایگاه‌ها، هزینه سالانه و تاریخ‌های تمدید را پیگیری کنید.
+licenses_show_archived	نمایش بایگانی‌شده‌ها
+licenses_name	نام نرم‌افزار *
+licenses_vendor	فروشنده
+licenses_category	دسته *
+licenses_total_seats	جایگاه‌های خریداری‌شده *
+licenses_used_seats	جایگاه‌های استفاده‌شده
+licenses_annual_cost	هزینه سالانه
+licenses_renewal_date	تاریخ تمدید (YYYY-MM-DD)
+licenses_notes	یادداشت‌ها
+licenses_save	ذخیره مجوز
+licenses_cancel	لغو
+licenses_archive	بایگانی
+licenses_restore	بازیابی
+licenses_saved	مجوز ذخیره شد.
+licenses_archived_label	بایگانی‌شده
+licenses_seats	%1$d / %2$d جایگاه
+licenses_per_year	%1$s / سال
+licenses_renews	تمدید در %1$s
+licenses_due_in	تمدید تا %1$d روز دیگر
+licenses_due_today	تمدید امروز
+licenses_expired	%1$d روز پیش منقضی شد
+licenses_no_renewal	بدون تاریخ تمدید
+licenses_local_notice	سوابق مجوز روی این دستگاه ذخیره می‌شوند و وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شوند. کلیدهای مجوز هرگز ذخیره نمی‌شوند.
+licenses_category_productivity	بهره‌وری
+licenses_category_security	امنیت
+licenses_category_devops	DevOps
+licenses_category_design	طراحی
+licenses_category_infrastructure	زیرساخت
+licenses_error_name	نام نرم‌افزار را وارد کنید.
+licenses_error_category	یک دسته انتخاب کنید.
+licenses_error_total	تعداد جایگاه‌های خریداری‌شده را از ۱ تا ۱٬۰۰۰٬۰۰۰ وارد کنید.
+licenses_error_used	جایگاه‌های استفاده‌شده باید بین ۰ و تعداد خریداری‌شده باشد.
+licenses_error_cost	یک هزینه نامنفی با حداکثر سه رقم اعشار وارد کنید.
+licenses_error_date	یک تاریخ تمدید واقعی به شکل YYYY-MM-DD وارد کنید یا آن را خالی بگذارید.
+licenses_error_long	بخشی از متن بیش از حد طولانی است. آن را کوتاه و دوباره تلاش کنید.
+licenses_error_stale	این مجوز تغییر کرده است. آن را بررسی و دوباره تلاش کنید.
+licenses_error_workspace	فضای کاری تغییر کرد. مجوز ذخیره نشد.
+licenses_error_storage	بارگذاری یا ذخیره مجوزها ممکن نشد.
+seats_button	افراد واگذارشده · %1$d
+seats_hint	هر فرد واگذارشده یک جایگاه استفاده می‌کند. جایگاه‌های بدون نام همچنان در فرم مجوز قابل شمارش هستند.
+seats_assigned	واگذارشده · %1$d
+seats_none	هنوز کسی واگذار نشده است.
+seats_remove	حذف
+seats_add	واگذاری به یک فرد
+seats_search	جستجوی افراد
+seats_no_people	فردی مطابق نیست. افراد را در فهرست افراد اضافه کنید.
+seats_close	تمام
+seats_error_full	همه جایگاه‌ها در حال استفاده‌اند. ابتدا در فرم مجوز جایگاه اضافه کنید.
+seats_error_assigned	این فرد از قبل یک جایگاه دارد.
+seats_error_person	این فرد دیگر در دسترس نیست.
+seats_error_stale	مجوز تغییر کرده است. دوباره تلاش کنید.
+seats_error_workspace	فضای کاری تغییر کرد. چیزی ذخیره نشد.
+seats_error_storage	ذخیره جایگاه‌ها ممکن نشد.
+loans_title	امانت‌ها
+loans_back	بازگشت
+loans_overdue_count	دیرکرد · %1$d
+loans_due_soon_count	سررسید تا ۳ روز · %1$d
+loans_tab_out	در امانت · %1$d
+loans_tab_returned	بازگشته
+loans_search	دستگاه یا فرد
+loans_hint	دستگاه‌ها فقط از طریق تحویل امانی و با امضا خارج و بازگردانده می‌شوند. امانت‌ها یک تاریخ بازگشت اضافه می‌کنند.
+loans_no_date	بدون تاریخ بازگشت
+loans_return_by	بازگشت تا %1$s
+loans_days_left	%1$d روز باقی مانده
+loans_due_today	سررسید امروز
+loans_overdue_by	%1$d روز دیرکرد
+loans_extended	%1$d× تمدید شده
+loans_set_date	تعیین تاریخ بازگشت
+loans_change_date	تمدید یا تغییر
+loans_remove_date	حذف تاریخ
+loans_editor_title	تاریخ بازگشت
+loans_due_field	بازگشت تا (YYYY-MM-DD) *
+loans_plus_7	+۷ روز
+loans_plus_14	+۱۴ روز
+loans_plus_30	+۳۰ روز
+loans_save	ذخیره تاریخ
+loans_cancel	لغو
+loans_saved	تاریخ بازگشت ذخیره شد.
+loans_removed	تاریخ بازگشت حذف شد.
+loans_returned_on_time	به‌موقع بازگشت · %1$s
+loans_returned_late	با %1$d روز تأخیر بازگشت · %2$s
+loans_returned_unknown	بازگشته
+loans_was_due	سررسید %1$s بود
+loans_empty_out	هیچ دستگاهی در امانت نیست. ابتدا تجهیزات را در تحویل امانی تحویل دهید.
+loans_empty_returned	هنوز امانت بازگشته‌ای وجود ندارد.
+loans_no_matches	موردی یافت نشد.
+loans_local_notice	امانت‌ها روی این دستگاه ذخیره می‌شوند و وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شوند.
+loans_error_date	یک تاریخ معتبر، امروز یا بعد از آن، وارد کنید.
+loans_error_not_out	این دستگاه دیگر در امانت نیست. فهرست را تازه کنید.
+loans_error_extensions	این امانت به سقف تمدید رسیده است.
+loans_error_same	این همان تاریخ بازگشت فعلی است.
+loans_error_stale	امانت تغییر کرده است. فهرست را تازه کنید.
+loans_error_workspace	فضای کاری تغییر کرد. چیزی ذخیره نشد.
+loans_error_storage	بارگذاری یا ذخیره امانت‌ها ممکن نشد.
+people_title	افراد
+people_back	بازگشت
+people_add	افزودن کارمند
+people_local_only	سوابق کارکنان روی این دستگاه ذخیره می‌شوند و وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شوند. این سوابق واگذاری دارایی‌ها را تغییر نمی‌دهند.
+people_search	جستجوی نام، شناسه، ایمیل یا واحد
+people_active	فعال
+people_archived	بایگانی‌شده
+people_empty	کارمندی مطابق نیست
+people_name	نام کامل (الزامی)
+people_id	شناسه کارمند
+people_id_value	شناسه کارمند: %1$s
+people_email	ایمیل کاری
+people_department	واحد
+people_notes	یادداشت‌ها
+people_edit	ویرایش
+people_archive	بایگانی
+people_restore	بازیابی
+people_archive_confirm	%1$s بایگانی شود؟ سابقه او در بایگانی‌شده‌ها باقی می‌ماند.
+people_restore_confirm	%1$s به فهرست فعال بازگردانده شود؟
+people_save	ذخیره
+people_cancel	لغو
+people_retry	بارگذاری دوباره
+people_invalid	یک نام و در صورت وارد کردن، یک ایمیل معتبر وارد کنید. طول فیلدها را بررسی کنید.
+people_duplicate	این شناسه کارمند یا ایمیل از قبل وجود دارد، از جمله در سوابق بایگانی‌شده.
+people_stale	این سابقه تغییر کرده است. دوباره بازش کنید و تلاش کنید.
+people_storage_error	دسترسی به فهرست کارکنان ممکن نیست. دوباره تلاش کنید.
+people_in_custody	این فرد هنوز تجهیزات واگذارشده دارد. پیش از بایگانی، آن‌ها را بازپس بگیرید.
+reminders_title	یادآورها
+reminders_back	بازگشت
+reminders_summary	نیازمند اقدام · %1$d · پیش رو · %2$d
+reminders_all	همه
+reminders_kind_pickup	تحویل‌ها
+reminders_kind_loan	امانت‌ها
+reminders_kind_license	تمدیدها
+reminders_kind_stock	موجودی
+reminders_pickup_today	مهلت تحویل از %1$s باز است
+reminders_pickup_in	تحویل تا %1$d روز دیگر · %2$s
+reminders_loan_overdue	بازگشت %1$d روز دیرکرد دارد · %2$s
+reminders_loan_due	بازگشت تا %1$d روز دیگر · %2$s
+reminders_license_expired	تمدید %1$d روز پیش گذشته است · %2$s
+reminders_license_due	تمدید تا %1$d روز دیگر · %2$s
+reminders_stock_out	ناموجود
+reminders_stock_low	%1$d زیر حداقل
+reminders_open	باز کردن
+reminders_empty	در حال حاضر چیزی نیازمند توجه نیست.
+reminders_local_notice	بر اساس سوابق ذخیره‌شده روی این دستگاه.
+repairs_title	تعمیرات
+repairs_button	تعمیرات (%1$d)
+repairs_report_title	تیکت‌های تعمیر
+repairs_new_ticket	تیکت جدید
+repairs_update_ticket	به‌روزرسانی تیکت
+repairs_log_completed	ثبت کار انجام‌شده
+repairs_form_new	تیکت تعمیر جدید
+repairs_issue	مشکل *
+repairs_technician	تکنسین
+repairs_technician_required	تکنسین *
+repairs_cost	هزینه کل تعمیر
+repairs_work_notes	یادداشت‌های کار
+repairs_work_completed	کار انجام‌شده *
+repairs_release	آزمایش شده و آماده بازگشت به انبار
+repairs_open_hint	با باز کردن این تیکت، دستگاه در حال تعمیر علامت‌گذاری می‌شود.
+repairs_completed_hint	کار گذشته را ثبت می‌کند. وضعیت دستگاه تغییر نمی‌کند.
+repairs_status_label	وضعیت تیکت
+repairs_status_open	باز
+repairs_status_in_progress	در حال انجام
+repairs_status_resolved	حل‌شده
+repairs_save	ذخیره تعمیر
+repairs_resolve	بستن تیکت
+repairs_cancel	لغو
+repairs_close	بستن
+repairs_saved	تعمیر ذخیره شد.
+repairs_empty	هنوز سابقه تعمیری وجود ندارد.
+repairs_not_eligible	برای باز کردن تیکت، ابتدا دستگاه را به انبار بازگردانید.
+repairs_unassigned	واگذار نشده
+repairs_opened_on	باز شده در %1$s
+repairs_closed_on	بسته شده در %1$s
+repairs_logged_badge	پس از اتمام ثبت شده
+repairs_show_activity	نمایش فعالیت
+repairs_hide_activity	پنهان کردن فعالیت
+repairs_local_notice	سوابق تعمیر روی این دستگاه ذخیره می‌شوند و وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شوند.
+repairs_loading	در حال بارگذاری…
+repairs_error_issue	مشکل را شرح دهید.
+repairs_error_technician	برای شروع کار یک تکنسین تعیین کنید.
+repairs_error_note	تعمیر انجام‌شده را شرح دهید.
+repairs_error_cost	یک هزینه نامنفی با حداکثر سه رقم اعشار وارد کنید.
+repairs_error_status	یک وضعیت تیکت معتبر انتخاب کنید.
+repairs_error_long	بخشی از متن بیش از حد طولانی است. آن را کوتاه و دوباره تلاش کنید.
+repairs_error_unchanged	یک فیلد را تغییر دهید یا یادداشتی اضافه کنید.
+repairs_error_eligible	پیش از شروع تعمیر، دستگاه را به انبار بازگردانید.
+repairs_error_open	این دستگاه از قبل یک تیکت باز دارد.
+repairs_error_full	سابقه تعمیر پر است. سوابق موجود حفظ شدند.
+repairs_error_stale	این تیکت یا دستگاه تغییر کرده است. آن را بررسی و دوباره تلاش کنید.
+repairs_error_workspace	فضای کاری تغییر کرد. تعمیر ذخیره نشد.
+repairs_error_storage	بارگذاری یا ذخیره سوابق تعمیر ممکن نشد.
+repairs_filter_active	فعال
+repairs_filter_review	نیازمند بررسی
+repairs_filter_resolved	حل‌شده
+repairs_search	جستجوی برچسب، سریال، مشکل یا تکنسین
+repairs_review_hint	در حال نگهداری بدون تیکت باز.
+repairs_report_empty	چیزی برای نمایش نیست.
+repairs_back	بازگشت
+reservations_title	رزروها
+reservations_back	بازگشت
+reservations_new	رزرو جدید
+reservations_select_device	یک دستگاه انتخاب کنید
+reservations_reschedule_title	تغییر زمان
+reservations_cancel_title	رزرو لغو شود؟
+reservations_pickup_open	مهلت تحویل باز · %1$d
+reservations_upcoming	پیش رو · %1$d
+reservations_history	تاریخچه
+reservations_search	دستگاه یا دریافت‌کننده
+reservations_search_devices	برچسب، مدل یا مکان
+reservations_employee	کارمند
+reservations_department	واحد
+reservations_employee_name	نام کارمند *
+reservations_department_name	نام واحد *
+reservations_pickup_date	تاریخ تحویل (YYYY-MM-DD) *
+reservations_return_date	تاریخ بازگشت (YYYY-MM-DD) *
+reservations_dates_hint	هر دو روز شامل می‌شوند. بازگشت کل روز را اشغال می‌کند.
+reservations_confirm	تأیید رزرو
+reservations_save_dates	ذخیره تاریخ‌های جدید
+reservations_confirm_cancel	تأیید لغو
+reservations_keep	حفظ رزرو
+reservations_reschedule	تغییر زمان
+reservations_cancel_booking	لغو رزرو
+reservations_mark_handed_over	علامت‌گذاری به‌عنوان تحویل‌شده
+reservations_handover_hint	دستگاه را با امضا در تحویل امانی تحویل دهید، سپس این رزرو را تحویل‌شده علامت بزنید.
+reservations_saved	رزرو روی این دستگاه ذخیره شد.
+reservations_cancelled_notice	رزرو لغو شد.
+reservations_handed_over_notice	رزرو به‌عنوان تحویل‌شده علامت خورد.
+reservations_state_issued	تحویل‌شده
+reservations_state_cancelled	لغوشده
+reservations_state_expired	منقضی‌شده
+reservations_device_bookings	%1$s · %2$d رزرو پیش رو
+reservations_empty_upcoming	رزرو پیش رویی وجود ندارد. برای رزرو دستگاه، رزرو جدید را انتخاب کنید.
+reservations_empty_history	هنوز رزرو گذشته‌ای وجود ندارد.
+reservations_empty_devices	دستگاه در دسترسی وجود ندارد. جستجو را بررسی کنید یا ابتدا تجهیزات واگذارشده را بازپس بگیرید.
+reservations_no_matches	موردی یافت نشد.
+reservations_local_notice	رزروها روی این دستگاه ذخیره می‌شوند و وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شوند.
+reservations_error_recipient	یک نام وارد کنید.
+reservations_error_long	نام بیش از حد طولانی است.
+reservations_error_dates	تاریخ‌ها را بررسی کنید. تحویل باید امروز یا بعد از آن باشد و بازگشت در روز تحویل یا پس از آن.
+reservations_error_conflict	از قبل برای %1$s تا %2$s رزرو شده است.
+reservations_error_unavailable	دستگاه در دسترس نیست. باید در انبار باشد و تحویل امانی یا تعمیر باز نداشته باشد.
+reservations_error_not_handed_over	ابتدا دستگاه را در بازه رزرو از طریق تحویل امانی تحویل دهید.
+reservations_error_full	افزودن رزرو ممکن نیست. تاریخچه حفظ شد.
+reservations_error_stale	رزرو تغییر کرده است. فهرست را تازه کنید.
+reservations_error_workspace	فضای کاری تغییر کرد. چیزی ذخیره نشد.
+reservations_error_storage	بارگذاری یا ذخیره رزروها ممکن نشد.
+app_name	Trackora 2.0
+app_tagline	موجودی دارایی‌های فناوری اطلاعات
+brand_logo_cd	لوگوی T بارکدی Trackora
+nav_home	خانه
+nav_assets	دارایی‌ها
+nav_settings	بیشتر
+cd_navigate_back	بازگشت
+cd_switch_workspace	تغییر فضای کاری
+cd_toggle_filters	نمایش یا پنهان کردن فیلترها
+cd_clear_search	پاک کردن جستجو
+workspace	فضای کاری
+workspace_default_name	فضای کاری اصلی
+workspace_default_desc	موجودی محلی فناوری اطلاعات سازمان
+workspace_guest_name	فضای مهمان
+workspace_guest_desc	موجودی جداگانه روی این دستگاه
+workspace_guest_notice	فضای مهمان روی دستگاه جدا شده و از فضای کاری اصلی شما مستقل است.
+switch_workspace	تغییر فضای کاری
+home_empty_title	فضای کاری آماده است
+home_empty_body	اولین دارایی خود را اضافه کنید تا پیگیری آن روی این دستگاه آغاز شود.
+home_overview_title	موجودی فضای کاری
+stat_active	فعال
+stat_available	در دسترس
+stat_assigned	واگذارشده
+stat_maintenance	نگهداری
+stat_archived	بایگانی‌شده
+offline_local_title	ذخیره‌شده روی این دستگاه
+offline_local_desc	همگام‌سازی ابری خاموش است. تغییرات فقط روی این دستگاه در دسترس است.
+pending_mutations_count	تغییرات همگام‌نشده: %1$d
+search_hint	جستجوی برچسب، مدل، سریال، مکان…
+empty_assets	در این فضای کاری دارایی فعالی وجود ندارد.
+empty_archived_assets	در این فضای کاری دارایی بایگانی‌شده‌ای وجود ندارد.
+empty_search_assets	هیچ دارایی با جستجو یا فیلترهای فعلی مطابقت ندارد.
+filter_active	فعال
+filter_archived	بایگانی‌شده
+filter_all	همه
+filter_category_label	دسته
+filter_availability_label	وضعیت دسترسی
+add_asset	افزودن دارایی
+edit_asset	ویرایش دارایی
+asset_details	جزئیات دارایی
+serial_prefix	سریال
+archived_badge	بایگانی‌شده
+version_badge	v%1$d
+asset_tag	برچسب دارایی
+asset_tag_required	برچسب دارایی *
+asset_tag_supporting	یکتا در هر فضای کاری (بدون حساسیت به حروف بزرگ و کوچک)
+manufacturer	سازنده
+manufacturer_required	سازنده *
+model	مدل
+model_required	مدل *
+serial_number	شماره سریال
+serial_number_supporting	اختیاری • صفرهای ابتدایی دقیقاً حفظ می‌شوند
+location	مکان
+location_supporting	اختیاری • دفتر، رک یا اتاق
+category	دسته
+availability	وضعیت دسترسی
+save	ذخیره دارایی
+save_changes	ذخیره تغییرات
+cancel	لغو
+not_specified	مشخص نشده
+cat_laptop	لپ‌تاپ / ایستگاه کاری
+cat_desktop	رایانه رومیزی
+cat_server	سرور / بلید
+cat_monitor	مانیتور / نمایشگر
+cat_mobile	دستگاه همراه
+cat_network	تجهیزات شبکه
+cat_peripheral	لوازم جانبی
+cat_other	سایر سخت‌افزارها
+status_available	در دسترس
+status_assigned	واگذارشده
+status_maintenance	در حال نگهداری
+status_reserved	رزروشده
+status_retired	از رده خارج
+status_missing	مفقود
+detail_record_metadata	اطلاعات دارایی
+detail_uuid	شناسه دارایی
+detail_version	نسخه سابقه
+detail_status_state	وضعیت سابقه
+state_active	فعال
+state_archived_tombstone	بایگانی‌شده
+archive	بایگانی دارایی
+unarchive	بازیابی دارایی
+confirm_archive_title	این دارایی بایگانی شود؟
+confirm_archive_message	دارایی %1$s به بایگانی منتقل می‌شود. هر زمان می‌توانید آن را بازیابی کنید.
+confirm_restore_title	این دارایی بازیابی شود؟
+confirm_restore_message	دارایی %1$s به موجودی فعال فضای کاری شما بازمی‌گردد.
+confirm_archive_action	بایگانی
+confirm_restore_action	بازیابی
+unsaved_changes_title	تغییرات ذخیره‌نشده کنار گذاشته شوند؟
+unsaved_changes_message	تغییرات ذخیره‌نشده‌ای روی این دارایی دارید. اگر اکنون خارج شوید، از بین می‌روند.
+discard	کنار گذاشتن
+keep_editing	ادامه ویرایش
+error_tag_required	برچسب دارایی الزامی است.
+error_tag_unique	دارایی‌ای با این برچسب در فضای کاری فعلی وجود دارد.
+error_manufacturer_required	سازنده الزامی است.
+error_model_required	مدل الزامی است.
+error_stale_version	این دارایی در جای دیگری به‌روز شده است (اکنون v%1$d). پیش از ذخیره، آخرین داده‌ها را بارگذاری کنید.
+error_asset_not_found	سابقه دارایی در این فضای کاری پیدا نشد.
+error_custody_required	برای واگذاری این دارایی به یک فرد از تحویل امانی استفاده کنید.
+error_custody_locked	پیش از تغییر واگذاری یا بایگانی، این دارایی را از طریق تحویل امانی بازپس بگیرید.
+reload_latest	بارگذاری آخرین نسخه
+settings_title	تنظیمات
+settings_identity_section	جزئیات برنامه
+settings_current_id	شناسه برنامه نصب‌شده
+settings_prod_id	شناسه تولید برنامه‌ریزی‌شده
+settings_debug_id	شناسه اشکال‌زدایی جدا (مستقل)
+settings_storage_section	ذخیره‌سازی و همگام‌سازی
+settings_storage_engine	محل موجودی
+settings_storage_engine_value	این دستگاه
+settings_cloud_status	همگام‌سازی ابری
+settings_cloud_status_value	خاموش
+settings_pending_queue	تغییرات همگام‌نشده
+settings_workspaces_section	فضاهای کاری
+privacy_account_section	حریم خصوصی و حساب
+privacy_account_description	ببینید Trackora چگونه با داده‌ها رفتار می‌کند یا درخواست حذف داده‌های مرتبط با حساب Trackora 2.0 را ثبت کنید.
+privacy_policy_action	سیاست حفظ حریم خصوصی
+account_deletion_action	درخواست حذف حساب یا داده‌ها
+account_deletion_notice	ثبت درخواست به‌طور خودکار داده‌ها را حذف نمی‌کند. پیش از حذف داده‌های مشمول Trackora 2.0، حساب و دامنه داده‌ها را بررسی می‌کنیم.
+privacy_link_error	هیچ مرورگری نتوانست این صفحه را باز کند. مرورگر دستگاه را بررسی و دوباره تلاش کنید.
+sign_in_google	ورود با Google
+signing_in	در حال ورود…
+sign_out	خروج
+account_workspace_name	فضای حساب Google
+account_workspace_desc	موجودی این حساب روی این دستگاه
+auth_status_signed_in	وارد شده با %1$s
+auth_status_signed_out	خارج شده‌اید. موجودی محلی شما در دسترس است.
+auth_unavailable	ورود با Google در این نسخه در دسترس نیست. همچنان می‌توانید به‌صورت آفلاین از موجودی خود استفاده کنید.
+auth_section	حساب Google
+auth_retry_prompt	ورود ناموفق بود. دوباره تلاش کنید.
+auth_retry_action	تلاش دوباره
+debug_guest_scope	فقط برای اشکال‌زدایی. دارایی‌های مهمان نسخه ۴۳ را در این برنامه آزمایشی کپی می‌کند. برنامه Play و سوابق اصلی دست‌نخورده می‌مانند.
+debug_guest_import	وارد کردن دارایی‌های مهمان آزمایشی
+debug_guest_running	در حال بررسی دارایی‌های مهمان…
+debug_guest_count	%1$d دارایی وارد شد. %2$d مورد از قبل وجود داشت.
+debug_guest_review	هیچ دارایی وارد نشد. موجودی مبدأ و انتقال‌های در انتظار را بررسی کنید.
+debug_guest_conflict	سوابق متفاوت‌اند یا هنگام ورود تغییر کردند. ویرایش‌های محلی امن هستند.
+debug_guest_session	فضای کاری یا ورود تغییر کرد. ورود داده‌ها متوقف شد.
+debug_guest_error	تأیید سوابق اصلی ممکن نشد. ورود داده‌ها متوقف شد.
+guest_restore_scope	جزئیات پایه دارایی‌های مهمان Trackora 1.10.7 را روی این دستگاه کپی می‌کند. داده‌های اصلی روی دستگاه باقی می‌مانند. سوابق حساب، تاریخچه و مجوزها کپی نمی‌شوند.
+guest_restore_action	وارد کردن دارایی‌های مهمان
+appearance_section	ظاهر
+theme_system	پیش‌فرض سیستم
+theme_light	روشن
+theme_dark	تیره
+home_active_assets	دارایی‌های فعال
+home_recent_assets	دارایی‌های اخیر
+home_view_all	مشاهده همه
+home_archive_count	دارایی‌های بایگانی‌شده: %1$d
+saved_views_title	نماهای ذخیره‌شده
+saved_views_device_hint	فیلترهای ذخیره‌شده روی این دستگاه، فقط برای این فضای کاری.
+saved_views_loading	در حال بارگذاری نماهای ذخیره‌شده…
+saved_views_empty	هنوز نمای ذخیره‌شده‌ای وجود ندارد.
+saved_views_remove	حذف %1$s
+saved_views_name	نام نما
+saved_views_save	ذخیره فیلترهای فعلی
+saved_views_duplicate	نمایی با این نام از قبل وجود دارد.
+saved_views_limit	حداکثر ۳۰ نما می‌توانید ذخیره کنید.
+saved_views_invalid	یک نام وارد کنید و جستجویی حداکثر ۲۵۶ نویسه‌ای به کار ببرید.
+saved_views_storage_error	خواندن یا ذخیره نماها روی این دستگاه ممکن نشد.
+saved_views_close	بستن
+nav_audits	ممیزی‌ها
+audit_local_notice	پیش‌نویس‌ها و گزارش‌های ممیزی برای فضای کاری فعلی روی این دستگاه ذخیره می‌شوند.
+audit_storage_error	انجام عملیات ممیزی ممکن نشد. دوباره تلاش کنید.
+audit_loading	در حال بارگذاری ممیزی‌ها…
+audit_retry	تلاش دوباره
+audit_new	ممیزی جدید
+audit_choose_location	مکانی را که می‌خواهید بررسی کنید انتخاب کنید.
+audit_all_locations	همه مکان‌ها
+audit_unassigned_location	بدون مکان
+audit_expected_count	%1$d دارایی مورد انتظار
+audit_no_assets	در این مکان دارایی فعالی وجود ندارد.
+audit_start	شروع ممیزی
+audit_draft_saved	پیش‌نویس روی این دستگاه ذخیره شد.
+audit_enter_code	برچسب دارایی یا سریال
+audit_verify	تأیید
+audit_scanned	دارایی تأیید شد
+audit_duplicate	قبلاً تأیید شده
+audit_mismatch	دارایی در مکان دیگری ثبت شده است
+audit_unknown	دارایی فعال مطابقی وجود ندارد
+audit_mismatch_count	مغایرت مکان: %1$d
+audit_unknown_count	کدهای ناشناخته: %1$d
+audit_review	بررسی ممیزی
+audit_discard	کنار گذاشتن پیش‌نویس
+audit_expected_items	مورد انتظار
+audit_verified	تأییدشده
+audit_missing	تأییدنشده
+audit_history	تاریخچه ممیزی
+audit_history_empty	هنوز ممیزی تکمیل‌شده‌ای وجود ندارد.
+audit_history_counts	%1$d از %2$d تأییدشده · %3$d تأییدنشده
+audit_review_hint	دارایی‌های تأییدنشده در این گزارش ثبت می‌شوند. وضعیت آن‌ها در موجودی تغییر نمی‌کند.
+audit_review_changed	موجودی پس از بررسی تغییر کرده است. مجموع‌های به‌روز را بررسی و دوباره تأیید کنید.
+audit_complete	تکمیل ممیزی
+audit_discard_hint	این ممیزی ناقص کنار گذاشته شود؟ گزارش‌ها و سوابق دارایی موجود تغییر نمی‌کنند.
+audit_report	گزارش ممیزی
+audit_comparison	مقایسه با ممیزی قبلی
+audit_comparison_counts	دوباره یافت‌شده: %1$d · همچنان تأییدنشده: %2$d · تازه تأییدنشده: %3$d · افزوده‌شده: %4$d · خارج از دامنه: %5$d
+locations_title	مکان‌ها و انتقال‌ها
+locations_back	بازگشت
+locations_local_only	مکان‌ها و تاریخچه انتقال روی این دستگاه ذخیره می‌شوند و وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شوند.
+locations_add	افزودن مکان
+locations_edit	ویرایش
+locations_save	ذخیره مکان
+locations_name	نام مکان
+locations_code	کد مکان
+locations_code_value	کد: %1$s
+locations_notes	یادداشت‌ها
+locations_active	فعال
+locations_archived	بایگانی‌شده
+locations_empty	هنوز مکانی در این فضای کاری وجود ندارد.
+locations_empty_archived	مکان بایگانی‌شده‌ای وجود ندارد.
+locations_archive	بایگانی
+locations_restore	بازیابی
+locations_archive_confirm	%1$s بایگانی شود؟ تا زمانی که دارایی‌های فعال از آن استفاده می‌کنند امکان‌پذیر نیست.
+locations_restore_confirm	%1$s بازیابی شود؟
+locations_transfer_asset	انتقال دارایی
+locations_transfer_requirements	پیش از شروع انتقال، یک مکان فعال اضافه کنید و یک دارایی در دسترس داشته باشید.
+locations_choose_asset	یک دارایی در دسترس انتخاب کنید
+locations_choose_destination	مقصد را انتخاب کنید
+locations_performed_by	منتقل‌شده توسط
+locations_transfer_notes	یادداشت‌های انتقال
+locations_review_transfer	بررسی انتقال
+locations_confirm_transfer	تأیید انتقال دارایی
+locations_confirm_transfer_message	%1$s به %2$s منتقل شود، با ثبت توسط %3$s؟ دارایی و سابقه در انتظار همگام‌سازی هم‌زمان به‌روز می‌شوند.
+locations_transfer	انتقال
+locations_asset_history_title	تاریخچه انتقال دارایی
+locations_asset_history_local	فقط سوابق ثبت‌شده روی این دستگاه نمایش داده می‌شوند. مرجع محلی یک سابقه ابری را تأیید نمی‌کند.
+locations_history_loading	در حال بارگذاری تاریخچه محلی انتقال…
+locations_asset_history_empty	هیچ انتقالی برای این دارایی روی این دستگاه ثبت نشده است.
+locations_transfer_recorded_at	ثبت‌شده: %1$s
+locations_transfer_reference	مرجع محلی: %1$s
+locations_transfer_versions	نسخه‌های دارایی: %1$d → %2$d
+locations_history_close	بستن
+locations_history	تاریخچه انتقال تغییرناپذیر
+locations_history_empty	هیچ انتقالی در این فضای کاری ثبت نشده است.
+locations_transfer_path	%1$s → %2$s
+locations_transfer_by	ثبت‌شده توسط %1$s
+locations_unassigned	واگذار نشده
+locations_storage_error	خواندن یا به‌روزرسانی مکان‌ها ممکن نشد.
+locations_error_invalid	فیلدهای الزامی را کامل کنید و طول متن را در حد مجاز نگه دارید.
+locations_error_duplicate_name	مکانی با این نام در این فضای کاری وجود دارد.
+locations_error_duplicate_code	مکانی با این کد در این فضای کاری وجود دارد.
+locations_error_not_found	این مکان دیگر در فضای کاری فعلی وجود ندارد.
+locations_error_stale	دارایی یا مکان تغییر کرده است. آخرین سوابق را بررسی و دوباره تلاش کنید.
+locations_error_in_use	دارایی‌های فعال از این مکان استفاده می‌کنند. پیش از تغییر نام یا بایگانی، آن‌ها را منتقل کنید.
+locations_error_workspace	فضای کاری تغییر کرد. هیچ تغییر مکان یا انتقالی ذخیره نشد.
+locations_error_asset_unavailable	این دارایی دیگر برای انتقال در دسترس نیست.
+locations_error_destination_unavailable	این مقصد دیگر فعال نیست.
+locations_error_custody	پیش از تغییر مکان، این دارایی را از طریق تحویل امانی بازپس بگیرید.
+locations_error_already_there	این دارایی از قبل در مکان انتخاب‌شده است.
+locations_search	جستجوی مکان‌ها
+locations_empty_search	هیچ مکانی با این جستجو مطابقت ندارد.
+locations_asset_counts	%1$d دارایی · %2$d در دسترس
+locations_transfer_count	انتقال‌های دریافتی: %1$d
+locations_view_assets	مشاهده دارایی‌ها
+locations_assets_title	دارایی‌های %1$s
+locations_asset_not_available	در حال حاضر در دسترس نیست
+sync_title	همگام‌سازی ابری
+sync_running	در حال همگام‌سازی…
+sync_conflict	تعارض در همگام‌سازی. ویرایش‌های شما روی این دستگاه امن هستند.
+sync_local_only	برخی دستگاه‌ها فقط روی این گوشی هستند. پیش از نصب دوباره آن‌ها را بررسی کنید.
+sync_pending	تغییرات در انتظار بارگذاری
+sync_checked	همه چیز همگام است
+sync_incomplete	همگام‌سازی ناقص ماند. تغییرات روی این گوشی ذخیره شده‌اند و دوباره تلاش می‌شود.
+sync_explainer	دستگاه‌ها، افراد، تحویل‌ها، تعمیرات، مجوزها، رزروها، امانت‌ها، موجودی و اطلاعات خرید با حساب Google شما همگام می‌شوند. فعلاً بایگانی و بارگذاری دستگاه‌های واگذارشده روی این گوشی می‌مانند.
+sync_resume	روشن کردن همگام‌سازی
+sync_pause	توقف همگام‌سازی
+sync_status_conflict	تعارض در همگام‌سازی
+sync_status_local	دارایی‌های فقط محلی
+sync_status_retry	در انتظار تلاش دوباره
+sync_status_pending	تغییرات در انتظار
+sync_status_checked	دارایی‌ها بررسی شدند
+update_available_title	به‌روزرسانی Trackora در دسترس است
+update_available_message	نسخه %1$d برای دستگاه شما در Google Play در دسترس است. پیش از به‌روزرسانی کارهای ناتمام را ذخیره کنید.
+update_open_play	باز کردن Google Play
+update_later	بعداً
+update_open_failed	باز کردن Google Play ممکن نشد. دوباره تلاش کنید یا Play Store را دستی باز کنید.
+update_section	به‌روزرسانی‌های برنامه
+update_installed_version	نسخه نصب‌شده: %1$s (ساخت %2$d)
+update_check_action	بررسی به‌روزرسانی در Google Play

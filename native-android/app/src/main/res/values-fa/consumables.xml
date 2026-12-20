@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stock_title">اقلام مصرفی</string>
+    <string name="stock_back">بازگشت</string>
+    <string name="stock_needs_attention">نیازمند توجه · %1$d با موجودی کم</string>
+    <string name="stock_local_notice">موجودی و تاریخچه جابه‌جایی برای این فضای کاری روی این دستگاه ذخیره می‌شود.</string>
+    <string name="stock_add">افزودن قلم مصرفی</string>
+    <string name="stock_name">نام قلم *</string>
+    <string name="stock_location">مکان *</string>
+    <string name="stock_opening">موجودی اولیه *</string>
+    <string name="stock_minimum">حداقل موجودی *</string>
+    <string name="stock_save_item">ذخیره قلم</string>
+    <string name="stock_cancel">لغو</string>
+    <string name="stock_search">قلم یا مکان</string>
+    <string name="stock_on_hand">موجودی %1$d · حداقل %2$d</string>
+    <string name="stock_low">موجودی کم</string>
+    <string name="stock_in">ورود به انبار</string>
+    <string name="stock_out">خروج از انبار</string>
+    <string name="stock_edit_minimum">تغییر حداقل</string>
+    <string name="stock_amount">تعداد *</string>
+    <string name="stock_confirm">تأیید جابه‌جایی</string>
+    <string name="stock_save_minimum">ذخیره حداقل</string>
+    <string name="stock_history">تاریخچه جابه‌جایی · %1$d</string>
+    <string name="stock_hide_history">پنهان کردن تاریخچه</string>
+    <string name="stock_movement">%1$s · موجودی %2$d · %3$s</string>
+    <string name="stock_saved">موجودی ذخیره شد.</string>
+    <string name="stock_empty">هنوز قلم مصرفی وجود ندارد.</string>
+    <string name="stock_empty_low">هیچ قلمی زیر حداقل موجودی نیست.</string>
+    <string name="stock_no_matches">موردی یافت نشد.</string>
+    <string name="stock_error_name">نام قلم را وارد کنید.</string>
+    <string name="stock_error_location">مکان را وارد کنید.</string>
+    <string name="stock_error_long">نام یا مکان بیش از حد طولانی است.</string>
+    <string name="stock_error_number">یک عدد صحیح، ۰ یا بیشتر، وارد کنید.</string>
+    <string name="stock_error_duplicate">این قلم در این مکان از قبل وجود دارد.</string>
+    <string name="stock_error_insufficient">خروج از موجودی فعلی بیشتر است.</string>
+    <string name="stock_error_full">این قلم به سقف تاریخچه جابه‌جایی رسیده است.</string>
+    <string name="stock_error_stale">قلم تغییر کرده است. فهرست را تازه کنید.</string>
+    <string name="stock_error_workspace">فضای کاری تغییر کرد. چیزی ذخیره نشد.</string>
+    <string name="stock_error_storage">بارگذاری یا ذخیره سوابق موجودی ممکن نشد.</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminders_title">リマインダー</string>
+    <string name="reminders_back">戻る</string>
+    <string name="reminders_summary">要対応 · %1$d · 今後 · %2$d</string>
+    <string name="reminders_all">すべて</string>
+    <string name="reminders_kind_pickup">受け取り</string>
+    <string name="reminders_kind_loan">貸出</string>
+    <string name="reminders_kind_license">更新</string>
+    <string name="reminders_kind_stock">在庫</string>
+    <string name="reminders_pickup_today">%1$s から受け取り可能</string>
+    <string name="reminders_pickup_in">受け取りまであと %1$d 日 · %2$s</string>
+    <string name="reminders_loan_overdue">返却が %1$d 日延滞 · %2$s</string>
+    <string name="reminders_loan_due">返却まであと %1$d 日 · %2$s</string>
+    <string name="reminders_license_expired">更新日を %1$d 日経過 · %2$s</string>
+    <string name="reminders_license_due">更新まであと %1$d 日 · %2$s</string>
+    <string name="reminders_stock_out">在庫切れ</string>
+    <string name="reminders_stock_low">最小在庫を %1$d 下回る</string>
+    <string name="reminders_open">開く</string>
+    <string name="reminders_empty">現在、対応が必要なものはありません。</string>
+    <string name="reminders_local_notice">この端末に保存された記録をもとに作成しています。</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="branding_title">هویت شرکت</string>
+    <string name="branding_notice">در فایل‌های PDF امضاشده جدید تحویل در این فضای کاری استفاده می‌شود. هر سند امضاشده هویت اصلی خود را حفظ می‌کند. وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شود.</string>
+    <string name="branding_company_name">نام شرکت</string>
+    <string name="branding_choose_logo">انتخاب لوگو</string>
+    <string name="branding_replace_logo">جایگزینی لوگو</string>
+    <string name="branding_remove_logo">حذف لوگو</string>
+    <string name="branding_logo_preview">پیش‌نمایش لوگوی شرکت</string>
+    <string name="branding_save">ذخیره هویت</string>
+    <string name="branding_saved">هویت شرکت برای این فضای کاری ذخیره شد.</string>
+    <string name="branding_invalid">یک نام شرکت معتبر وارد کنید.</string>
+    <string name="branding_logo_invalid">یک لوگوی PNG یا JPEG معتبر تا ۲ مگابایت و ۲۰۴۸ × ۲۰۴۸ پیکسل انتخاب کنید.</string>
+    <string name="branding_stale">هویت تغییر کرده است. مقادیر فعلی را بررسی و دوباره تلاش کنید.</string>
+    <string name="branding_workspace_changed">فضای کاری تغییر کرد. هویت ذخیره نشد.</string>
+</resources>

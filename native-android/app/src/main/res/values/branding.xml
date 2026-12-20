@@ -1,6 +1,6 @@
 <resources>
     <string name="branding_title">Company branding</string>
-    <string name="branding_notice">Used on new signed custody PDFs in this workspace. Each signed record keeps its original branding snapshot. Stored on this device; cloud branding sync is not enabled.</string>
+    <string name="branding_notice">Used on new signed custody PDFs in this workspace. Each signed record keeps its original branding snapshot. Syncs to your Google account when cloud sync is on.</string>
     <string name="branding_company_name">Company name</string>
     <string name="branding_choose_logo">Choose logo</string>
     <string name="branding_replace_logo">Replace logo</string>

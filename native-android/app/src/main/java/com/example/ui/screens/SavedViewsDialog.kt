@@ -20,7 +20,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,10 +57,13 @@ internal fun SavedViewsDialog(
     val store = remember(context) { SavedAssetViewStore(context) }
     val ioDispatcher = LocalSavedViewsIoDispatcher.current
     val scope = rememberCoroutineScope()
-    var views by remember(state.scope, state.generation) { mutableStateOf<List<SavedAssetView>>(emptyList()) }
+    // Saved views are one small preferences entry, so the first read happens directly when the
+    // dialog opens; background work is only used for writes. This avoids a stuck "Loading" state.
+    val initial = remember(state.scope, state.generation) { runCatching { store.load(state.scope) } }
+    var views by remember(state.scope, state.generation) { mutableStateOf(initial.getOrDefault(emptyList())) }
     var name by remember(state.scope, state.generation) { mutableStateOf("") }
-    var error by remember(state.scope, state.generation) { mutableStateOf<Int?>(null) }
-    var busy by remember(state.scope, state.generation) { mutableStateOf(true) }
+    var error by remember(state.scope, state.generation) { mutableStateOf<Int?>(if (initial.isFailure) R.string.saved_views_storage_error else null) }
+    var busy by remember(state.scope, state.generation) { mutableStateOf(false) }
     fun isCurrent(): Boolean {
         val current = viewModel.inventoryState.value
         return current.scope == state.scope && current.generation == state.generation
@@ -71,11 +73,6 @@ internal fun SavedViewsDialog(
         val result = withContext(ioDispatcher) { runCatching { store.load(state.scope) } }
         if (!isCurrent()) return
         result.onSuccess { views = it }.onFailure { error = R.string.saved_views_storage_error }
-    }
-
-    LaunchedEffect(state.scope, state.generation) {
-        reload()
-        busy = false
     }
 
     AlertDialog(

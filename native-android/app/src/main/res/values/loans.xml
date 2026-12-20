@@ -33,7 +33,7 @@
     <string name="loans_empty_out">No devices are out. Hand over equipment in Custody first.</string>
     <string name="loans_empty_returned">No returned loans yet.</string>
     <string name="loans_no_matches">No matches.</string>
-    <string name="loans_local_notice">Loans are stored on this device. Cloud loan sync is not enabled.</string>
+    <string name="loans_local_notice">Loans are saved on this device and sync to your Google account when cloud sync is on.</string>
     <string name="loans_error_date">Enter a valid date, today or later.</string>
     <string name="loans_error_not_out">This device is no longer out. Refresh the list.</string>
     <string name="loans_error_extensions">This loan has reached the extension limit.</string>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custody_title">تحویل امانی</string>
+    <string name="custody_back">بازگشت</string>
+    <string name="custody_local_notice">سوابق امضاشده تحویل و بازگشت روی این دستگاه ذخیره می‌شوند و وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شوند.</string>
+    <string name="custody_new_handover">تحویل امضاشده جدید</string>
+    <string name="custody_return">بازگشت امضاشده</string>
+    <string name="custody_active">در اختیار فعلی</string>
+    <string name="custody_active_empty">در حال حاضر هیچ تجهیزاتی واگذار نشده است.</string>
+    <string name="custody_history">تاریخچه تغییرناپذیر</string>
+    <string name="custody_history_empty">هنوز سند تحویلی وجود ندارد.</string>
+    <string name="custody_need_person">پیش از ایجاد تحویل، یک فرد فعال اضافه کنید.</string>
+    <string name="custody_need_asset">هیچ دارایی در دسترسی برای تحویل وجود ندارد.</string>
+    <string name="custody_choose_asset">یک دارایی در دسترس انتخاب کنید</string>
+    <string name="custody_choose_person">یک فرد انتخاب کنید</string>
+    <string name="custody_condition">وضعیت تجهیزات *</string>
+    <string name="custody_notes">اقلام همراه و یادداشت‌ها</string>
+    <string name="custody_custodian_signature">امضای تحویل‌گیرنده *</string>
+    <string name="custody_issuer_name">تحویل‌دهنده یا دریافت‌کننده *</string>
+    <string name="custody_issuer_signature">امضای تحویل‌دهنده / دریافت‌کننده *</string>
+    <string name="custody_clear_signature">پاک کردن امضا</string>
+    <string name="custody_confirm">ذخیره سند امضاشده</string>
+    <string name="custody_handover">تحویل تجهیزات</string>
+    <string name="custody_record_code">کد سند: %1$s</string>
+    <string name="custody_handover_reference">شماره مرجع تحویل: %1$s</string>
+    <string name="custody_save_pdf">ذخیره PDF</string>
+    <string name="custody_pdf_saved">PDF تحویل ذخیره شد.</string>
+    <string name="custody_pdf_failed">ذخیره PDF تحویل ممکن نشد.</string>
+    <string name="custody_storage_error">انجام عملیات تحویل ممکن نشد. دوباره تلاش کنید.</string>
+    <string name="custody_invalid">وضعیت، هر دو امضا و نام تحویل‌دهنده را کامل کنید.</string>
+    <string name="custody_person_unavailable">فرد انتخاب‌شده دیگر در دسترس نیست.</string>
+    <string name="custody_asset_unavailable">دارایی انتخاب‌شده دیگر در دسترس نیست.</string>
+    <string name="custody_already_assigned">این دارایی از قبل واگذار شده است.</string>
+    <string name="custody_stale">سند تحویل تغییر کرده است. دوباره بارگذاری و تلاش کنید.</string>
+    <string name="custody_workspace_changed">فضای کاری تغییر کرد. عملیات تحویل متوقف شد.</string>
+    <string name="custody_choose_assets">تجهیزات را انتخاب کنید (یک یا چند مورد)</string>
+    <string name="custody_selected_count">انتخاب‌شده: %1$d از حداکثر %2$d</string>
+    <string name="custody_batch_reference">شماره مرجع دسته: %1$s</string>
+    <string name="custody_shared_signature_notice">هر دو امضا و وضعیت/یادداشت‌ها برای همه اقلام انتخاب‌شده اعمال می‌شوند. برای وضعیت‌های متفاوت از سندهای جداگانه استفاده کنید.</string>
+    <string name="custody_remove_unavailable">حذف قلم ناموجود: %1$s</string>
+    <string name="custody_save_batch_pdf">ذخیره PDF دسته (%1$d قلم)</string>
+    <string name="custody_batch_unavailable">دسته در دسترس نیست یا فضای کاری تغییر کرده است. هیچ سندی ایجاد نشد.</string>
+</resources>

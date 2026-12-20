@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="branding_title">Identité de l\'entreprise</string>
+    <string name="branding_notice">Utilisée sur les nouveaux PDF de prise en charge signés de cet espace de travail. Chaque document signé conserve son identité d\'origine. Synchronisée avec votre compte Google lorsque la synchronisation cloud est activée.</string>
+    <string name="branding_company_name">Nom de l\'entreprise</string>
+    <string name="branding_choose_logo">Choisir un logo</string>
+    <string name="branding_replace_logo">Remplacer le logo</string>
+    <string name="branding_remove_logo">Supprimer le logo</string>
+    <string name="branding_logo_preview">Aperçu du logo</string>
+    <string name="branding_save">Enregistrer l\'identité</string>
+    <string name="branding_saved">Identité de l\'entreprise enregistrée pour cet espace de travail.</string>
+    <string name="branding_invalid">Saisissez un nom d\'entreprise valide.</string>
+    <string name="branding_logo_invalid">Choisissez un logo PNG ou JPEG valide, de 2 Mo et 2048 × 2048 pixels maximum.</string>
+    <string name="branding_stale">L\'identité a changé. Vérifiez les valeurs actuelles et réessayez.</string>
+    <string name="branding_workspace_changed">L\'espace de travail a changé. L\'identité n\'a pas été enregistrée.</string>
+</resources>

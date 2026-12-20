@@ -37,7 +37,7 @@
     <string name="reservations_empty_history">No past bookings yet.</string>
     <string name="reservations_empty_devices">No available devices. Check your search or return assigned equipment first.</string>
     <string name="reservations_no_matches">No matches.</string>
-    <string name="reservations_local_notice">Reservations are stored on this device. Cloud reservation sync is not enabled.</string>
+    <string name="reservations_local_notice">Reservations are saved on this device and sync to your Google account when cloud sync is on.</string>
     <string name="reservations_error_recipient">Enter a name.</string>
     <string name="reservations_error_long">The name is too long.</string>
     <string name="reservations_error_dates">Check the pickup and return dates. Pickup must be today or later, and return on or after pickup.</string>

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.R
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -161,10 +162,12 @@ private class LabelAdapter(val context: Context, val label: AssetLabel, val erro
 internal fun LabelButton(asset: AssetEntity) {
     val activity = LocalActivity.current
     val context = LocalContext.current
-    val ar = LocalConfiguration.current.locales[0].language == "ar"
+    val labelSaved = stringResource(R.string.label_saved)
+    val labelSaveFailed = stringResource(R.string.label_save_failed)
+    val pickerFailed = stringResource(R.string.label_picker_failed)
     val scope = rememberCoroutineScope()
-    val title = if (ar) "طباعة الملصق" else "Print label"
-    val failed = if (ar) "تعذرت الطباعة. جرّب حفظ ملف PDF." else "Printing unavailable. Try Save PDF."
+    val title = stringResource(R.string.label_print_title)
+    val failed = stringResource(R.string.label_print_failed)
     var open by remember(asset) { mutableStateOf(false) }
     var compact by remember { mutableStateOf(false) }
     var copies by remember { mutableIntStateOf(1) }
@@ -180,10 +183,10 @@ internal fun LabelButton(asset: AssetEntity) {
                     selected.write(context, labelPaper(), bytes)
                     requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { bytes.writeTo(it) }
                 }
-                feedback(if (ar) "تم حفظ الملصق" else "Label saved")
+                feedback(labelSaved)
                 open = false
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { feedback(if (ar) "تعذر حفظ الملصق" else "Could not save label") }
+            catch (_: Exception) { feedback(labelSaveFailed) }
         }
     }
     OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()
@@ -194,13 +197,13 @@ internal fun LabelButton(asset: AssetEntity) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(asset.assetTag, style = MaterialTheme.typography.titleMedium)
-                Text(if (ar) "حجم الملصق بالملليمتر" else "Label size in mm")
+                Text(stringResource(R.string.label_size_mm))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (small in listOf(false, true)) FilterChip(
                         selected = compact == small, onClick = { compact = small },
                         label = { Text(if (small) "51 × 26" else "76 × 51") })
                 }
-                Text(if (ar) "عدد النسخ" else "Copies")
+                Text(stringResource(R.string.label_copies))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (n in listOf(1, 2, 5)) FilterChip(selected = copies == n,
                         onClick = { copies = n }, label = { Text(n.toString()) })
@@ -211,10 +214,10 @@ internal fun LabelButton(asset: AssetEntity) {
                         save.launch("Trackora-label.pdf")
                     } catch (_: Exception) {
                         pending = null
-                        feedback(if (ar) "تعذر فتح الحفظ" else "Could not open the file picker")
+                        feedback(pickerFailed)
                     }
                 }, modifier = Modifier.fillMaxWidth().testTag("save_label_pdf")) {
-                    Text(if (ar) "حفظ PDF" else "Save PDF")
+                    Text(stringResource(R.string.label_save_pdf))
                 }
             }
         },
@@ -226,8 +229,8 @@ internal fun LabelButton(asset: AssetEntity) {
                     requireNotNull(manager?.print("Trackora", adapter, labelPaper()))
                     open = false
                 } catch (_: Exception) { feedback(failed) }
-            }, modifier = Modifier.testTag("confirm_label_print")) { Text(if (ar) "طباعة" else "Print") }
+            }, modifier = Modifier.testTag("confirm_label_print")) { Text(stringResource(R.string.label_print_action)) }
         },
-        dismissButton = { TextButton(onClick = { open = false }) { Text(if (ar) "إلغاء" else "Cancel") } }
+        dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } }
     )
 }

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custody_title">貸与管理</string>
+    <string name="custody_back">戻る</string>
+    <string name="custody_local_notice">署名済みの貸与・返却記録はこの端末に保存され、クラウド同期がオンのとき Google アカウントと同期されます。</string>
+    <string name="custody_new_handover">新しい署名付き貸与</string>
+    <string name="custody_return">署名付き返却</string>
+    <string name="custody_active">現在貸与中</string>
+    <string name="custody_active_empty">現在貸与中の機器はありません。</string>
+    <string name="custody_history">変更不可の履歴</string>
+    <string name="custody_history_empty">貸与書類はまだありません。</string>
+    <string name="custody_need_person">貸与を作成する前に、有効な人員を追加してください。</string>
+    <string name="custody_need_asset">貸与できる利用可能な資産がありません。</string>
+    <string name="custody_choose_asset">利用可能な資産を選択</string>
+    <string name="custody_choose_person">人員を選択</string>
+    <string name="custody_condition">機器の状態 *</string>
+    <string name="custody_notes">付属品とメモ</string>
+    <string name="custody_custodian_signature">受領者の署名 *</string>
+    <string name="custody_issuer_name">貸与者または受取者 *</string>
+    <string name="custody_issuer_signature">貸与者 / 受取者の署名 *</string>
+    <string name="custody_clear_signature">署名をクリア</string>
+    <string name="custody_confirm">署名済み記録を保存</string>
+    <string name="custody_handover">機器の貸与</string>
+    <string name="custody_record_code">記録コード: %1$s</string>
+    <string name="custody_handover_reference">貸与参照番号: %1$s</string>
+    <string name="custody_save_pdf">PDF を保存</string>
+    <string name="custody_pdf_saved">貸与 PDF を保存しました。</string>
+    <string name="custody_pdf_failed">貸与 PDF を保存できませんでした。</string>
+    <string name="custody_storage_error">貸与操作を完了できませんでした。もう一度お試しください。</string>
+    <string name="custody_invalid">状態、両方の署名、貸与者名を入力してください。</string>
+    <string name="custody_person_unavailable">選択した人員は利用できなくなりました。</string>
+    <string name="custody_asset_unavailable">選択した資産は利用できなくなりました。</string>
+    <string name="custody_already_assigned">この資産はすでに貸与されています。</string>
+    <string name="custody_stale">貸与記録が変更されました。再読み込みしてもう一度お試しください。</string>
+    <string name="custody_workspace_changed">ワークスペースが変更されました。貸与操作を中止しました。</string>
+    <string name="custody_choose_assets">機器を選択 (1つ以上)</string>
+    <string name="custody_selected_count">選択済み: %1$d / 最大 %2$d</string>
+    <string name="custody_batch_reference">一括参照番号: %1$s</string>
+    <string name="custody_shared_signature_notice">両方の署名と状態・メモは、選択したすべての品目に適用されます。状態が異なる場合は記録を分けてください。</string>
+    <string name="custody_remove_unavailable">利用できない品目を削除: %1$s</string>
+    <string name="custody_save_batch_pdf">一括 PDF を保存 (%1$d 件)</string>
+    <string name="custody_batch_unavailable">一括処理を利用できないか、ワークスペースが変更されました。書類は作成されていません。</string>
+</resources>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loans_title">Prêts</string>
+    <string name="loans_back">Retour</string>
+    <string name="loans_overdue_count">En retard · %1$d</string>
+    <string name="loans_due_soon_count">À rendre sous 3 jours · %1$d</string>
+    <string name="loans_tab_out">Prêtés · %1$d</string>
+    <string name="loans_tab_returned">Rendus</string>
+    <string name="loans_search">Appareil ou personne</string>
+    <string name="loans_hint">Les appareils sortent et reviennent uniquement via Prise en charge, avec signatures. Les prêts ajoutent une date de retour.</string>
+    <string name="loans_no_date">Pas de date de retour</string>
+    <string name="loans_return_by">À rendre avant le %1$s</string>
+    <string name="loans_days_left">%1$d jours restants</string>
+    <string name="loans_due_today">À rendre aujourd\'hui</string>
+    <string name="loans_overdue_by">En retard de %1$d jours</string>
+    <string name="loans_extended">Prolongé %1$d×</string>
+    <string name="loans_set_date">Fixer la date de retour</string>
+    <string name="loans_change_date">Prolonger ou modifier</string>
+    <string name="loans_remove_date">Supprimer la date</string>
+    <string name="loans_editor_title">Date de retour</string>
+    <string name="loans_due_field">À rendre avant le (AAAA-MM-JJ) *</string>
+    <string name="loans_plus_7">+7 jours</string>
+    <string name="loans_plus_14">+14 jours</string>
+    <string name="loans_plus_30">+30 jours</string>
+    <string name="loans_save">Enregistrer la date</string>
+    <string name="loans_cancel">Annuler</string>
+    <string name="loans_saved">Date de retour enregistrée.</string>
+    <string name="loans_removed">Date de retour supprimée.</string>
+    <string name="loans_returned_on_time">Rendu à temps · %1$s</string>
+    <string name="loans_returned_late">Rendu avec %1$d jours de retard · %2$s</string>
+    <string name="loans_returned_unknown">Rendu</string>
+    <string name="loans_was_due">Était à rendre le %1$s</string>
+    <string name="loans_empty_out">Aucun appareil prêté. Remettez d\'abord du matériel via Prise en charge.</string>
+    <string name="loans_empty_returned">Aucun prêt rendu pour l\'instant.</string>
+    <string name="loans_no_matches">Aucun résultat.</string>
+    <string name="loans_local_notice">Les prêts sont enregistrés sur cet appareil et synchronisés avec votre compte Google lorsque la synchronisation cloud est activée.</string>
+    <string name="loans_error_date">Saisissez une date valide, aujourd\'hui ou plus tard.</string>
+    <string name="loans_error_not_out">Cet appareil n\'est plus prêté. Actualisez la liste.</string>
+    <string name="loans_error_extensions">Ce prêt a atteint la limite de prolongations.</string>
+    <string name="loans_error_same">C\'est déjà la date de retour.</string>
+    <string name="loans_error_stale">Le prêt a changé. Actualisez la liste.</string>
+    <string name="loans_error_workspace">L\'espace de travail a changé. Rien n\'a été enregistré.</string>
+    <string name="loans_error_storage">Impossible de charger ou d\'enregistrer les prêts.</string>
+</resources>

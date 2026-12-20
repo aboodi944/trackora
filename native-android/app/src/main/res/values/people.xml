@@ -3,7 +3,7 @@
     <string name="people_title">People</string>
     <string name="people_back">Back</string>
     <string name="people_add">Add employee</string>
-    <string name="people_local_only">Employee records are stored on this device only. They do not sync or change asset assignments.</string>
+    <string name="people_local_only">Employee records are saved on this device and sync to your Google account when cloud sync is on. They do not change asset assignments.</string>
     <string name="people_search">Search name, ID, email or department</string>
     <string name="people_active">Active</string>
     <string name="people_archived">Archived</string>

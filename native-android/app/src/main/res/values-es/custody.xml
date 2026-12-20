@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custody_title">Custodia</string>
+    <string name="custody_back">Atrás</string>
+    <string name="custody_local_notice">Los registros firmados de entrega y devolución se guardan en este dispositivo y se sincronizan con tu cuenta de Google cuando la sincronización en la nube está activada.</string>
+    <string name="custody_new_handover">Nueva entrega firmada</string>
+    <string name="custody_return">Devolución firmada</string>
+    <string name="custody_active">Asignado actualmente</string>
+    <string name="custody_active_empty">No hay equipos asignados actualmente.</string>
+    <string name="custody_history">Historial inalterable</string>
+    <string name="custody_history_empty">Aún no hay documentos de custodia.</string>
+    <string name="custody_need_person">Añade una persona activa antes de crear una entrega.</string>
+    <string name="custody_need_asset">No hay ningún activo disponible para entregar.</string>
+    <string name="custody_choose_asset">Selecciona un activo disponible</string>
+    <string name="custody_choose_person">Selecciona una persona</string>
+    <string name="custody_condition">Estado del equipo *</string>
+    <string name="custody_notes">Elementos incluidos y notas</string>
+    <string name="custody_custodian_signature">Firma del custodio *</string>
+    <string name="custody_issuer_name">Entregado o recibido por *</string>
+    <string name="custody_issuer_signature">Firma de quien entrega / recibe *</string>
+    <string name="custody_clear_signature">Borrar firma</string>
+    <string name="custody_confirm">Guardar registro firmado</string>
+    <string name="custody_handover">Entrega de equipo</string>
+    <string name="custody_record_code">Código del registro: %1$s</string>
+    <string name="custody_handover_reference">Referencia de entrega: %1$s</string>
+    <string name="custody_save_pdf">Guardar PDF</string>
+    <string name="custody_pdf_saved">PDF de custodia guardado.</string>
+    <string name="custody_pdf_failed">No se pudo guardar el PDF de custodia.</string>
+    <string name="custody_storage_error">No se pudo completar la acción de custodia. Inténtalo de nuevo.</string>
+    <string name="custody_invalid">Completa el estado, ambas firmas y el nombre de quien entrega.</string>
+    <string name="custody_person_unavailable">La persona seleccionada ya no está disponible.</string>
+    <string name="custody_asset_unavailable">El activo seleccionado ya no está disponible.</string>
+    <string name="custody_already_assigned">Este activo ya está asignado.</string>
+    <string name="custody_stale">El registro de custodia cambió. Recarga e inténtalo de nuevo.</string>
+    <string name="custody_workspace_changed">El espacio de trabajo cambió. La acción de custodia se detuvo.</string>
+    <string name="custody_choose_assets">Selecciona equipos (uno o más)</string>
+    <string name="custody_selected_count">Seleccionados: %1$d de %2$d como máximo</string>
+    <string name="custody_batch_reference">Referencia del lote: %1$s</string>
+    <string name="custody_shared_signature_notice">Ambas firmas y el estado/notas se aplican a todos los elementos seleccionados. Usa registros separados para estados distintos.</string>
+    <string name="custody_remove_unavailable">Quitar elemento no disponible: %1$s</string>
+    <string name="custody_save_batch_pdf">Guardar PDF del lote (%1$d elementos)</string>
+    <string name="custody_batch_unavailable">Lote no disponible o el espacio de trabajo cambió. No se generó ningún documento.</string>
+</resources>

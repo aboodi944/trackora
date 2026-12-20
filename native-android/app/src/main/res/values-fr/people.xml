@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_title">Personnes</string>
+    <string name="people_back">Retour</string>
+    <string name="people_add">Ajouter un employé</string>
+    <string name="people_local_only">Les fiches employés sont enregistrées sur cet appareil et synchronisées avec votre compte Google lorsque la synchronisation cloud est activée. Elles ne modifient pas les attributions d\'actifs.</string>
+    <string name="people_search">Rechercher un nom, ID, e-mail ou service</string>
+    <string name="people_active">Actifs</string>
+    <string name="people_archived">Archivés</string>
+    <string name="people_empty">Aucun employé correspondant</string>
+    <string name="people_name">Nom complet (obligatoire)</string>
+    <string name="people_id">ID employé</string>
+    <string name="people_id_value">ID employé : %1$s</string>
+    <string name="people_email">E-mail professionnel</string>
+    <string name="people_department">Service</string>
+    <string name="people_notes">Notes</string>
+    <string name="people_edit">Modifier</string>
+    <string name="people_archive">Archiver</string>
+    <string name="people_restore">Restaurer</string>
+    <string name="people_archive_confirm">Archiver %1$s ? Sa fiche restera dans Archivés.</string>
+    <string name="people_restore_confirm">Restaurer %1$s dans l\'annuaire actif ?</string>
+    <string name="people_save">Enregistrer</string>
+    <string name="people_cancel">Annuler</string>
+    <string name="people_retry">Recharger</string>
+    <string name="people_invalid">Saisissez un nom et, le cas échéant, un e-mail valide. Vérifiez la longueur des champs.</string>
+    <string name="people_duplicate">Cet ID employé ou cet e-mail existe déjà, y compris dans les fiches archivées.</string>
+    <string name="people_stale">Cette fiche a changé. Rouvrez-la et réessayez.</string>
+    <string name="people_storage_error">Impossible d\'accéder à l\'annuaire des employés. Réessayez.</string>
+    <string name="people_in_custody">Cette personne a encore du matériel attribué. Récupérez-le avant d\'archiver la personne.</string>
+</resources>

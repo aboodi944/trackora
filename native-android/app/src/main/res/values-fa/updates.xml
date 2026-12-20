@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_available_title">به‌روزرسانی Trackora در دسترس است</string>
+    <string name="update_available_message">نسخه %1$d برای دستگاه شما در Google Play در دسترس است. پیش از به‌روزرسانی کارهای ناتمام را ذخیره کنید.</string>
+    <string name="update_open_play">باز کردن Google Play</string>
+    <string name="update_later">بعداً</string>
+    <string name="update_open_failed">باز کردن Google Play ممکن نشد. دوباره تلاش کنید یا Play Store را دستی باز کنید.</string>
+    <string name="update_section">به‌روزرسانی‌های برنامه</string>
+    <string name="update_installed_version">نسخه نصب‌شده: %1$s (ساخت %2$d)</string>
+    <string name="update_check_action">بررسی به‌روزرسانی در Google Play</string>
+</resources>

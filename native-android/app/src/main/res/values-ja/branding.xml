@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="branding_title">会社のブランド</string>
+    <string name="branding_notice">このワークスペースの新しい署名済み貸与 PDF に使用されます。署名済みの各記録は元のブランドを保持します。クラウド同期がオンのとき Google アカウントと同期されます。</string>
+    <string name="branding_company_name">会社名</string>
+    <string name="branding_choose_logo">ロゴを選択</string>
+    <string name="branding_replace_logo">ロゴを置き換え</string>
+    <string name="branding_remove_logo">ロゴを削除</string>
+    <string name="branding_logo_preview">会社ロゴのプレビュー</string>
+    <string name="branding_save">ブランドを保存</string>
+    <string name="branding_saved">このワークスペースの会社ブランドを保存しました。</string>
+    <string name="branding_invalid">有効な会社名を入力してください。</string>
+    <string name="branding_logo_invalid">2 MB 以下、2048 × 2048 ピクセル以内の有効な PNG または JPEG ロゴを選択してください。</string>
+    <string name="branding_stale">ブランドが変更されました。現在の値を確認してもう一度お試しください。</string>
+    <string name="branding_workspace_changed">ワークスペースが変更されました。ブランドは保存されませんでした。</string>
+</resources>

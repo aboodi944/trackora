@@ -31,7 +31,7 @@
     <string name="licenses_due_today">التجديد مستحق اليوم</string>
     <string name="licenses_expired">انتهى منذ %1$d يومًا</string>
     <string name="licenses_no_renewal">لا يوجد تاريخ تجديد</string>
-    <string name="licenses_local_notice">تُحفظ سجلات التراخيص على هذا الجهاز. لا يتم حفظ مفاتيح التراخيص، ومزامنة التراخيص السحابية غير مفعّلة.</string>
+    <string name="licenses_local_notice">تُحفظ سجلات التراخيص على هذا الجهاز وتتم مزامنتها مع حساب Google عند تشغيل المزامنة السحابية. لا يتم حفظ مفاتيح التراخيص أبدًا.</string>
     <string name="licenses_category_productivity">الإنتاجية</string>
     <string name="licenses_category_security">الأمن</string>
     <string name="licenses_category_devops">DevOps</string>

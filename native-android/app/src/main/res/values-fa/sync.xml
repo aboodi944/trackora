@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_title">همگام‌سازی ابری</string>
+    <string name="sync_running">در حال همگام‌سازی…</string>
+    <string name="sync_conflict">تعارض در همگام‌سازی. ویرایش‌های شما روی این دستگاه امن هستند.</string>
+    <string name="sync_local_only">برخی دستگاه‌ها فقط روی این گوشی هستند. پیش از نصب دوباره آن‌ها را بررسی کنید.</string>
+    <string name="sync_pending">تغییرات در انتظار بارگذاری</string>
+    <string name="sync_checked">همه چیز همگام است</string>
+    <string name="sync_incomplete">همگام‌سازی ناقص ماند. تغییرات روی این گوشی ذخیره شده‌اند و دوباره تلاش می‌شود.</string>
+    <string name="sync_explainer">دستگاه‌ها، افراد، تحویل‌ها، تعمیرات، مجوزها، رزروها، امانت‌ها، موجودی و اطلاعات خرید با حساب Google شما همگام می‌شوند. فعلاً بایگانی و بارگذاری دستگاه‌های واگذارشده روی این گوشی می‌مانند.</string>
+    <string name="sync_resume">روشن کردن همگام‌سازی</string>
+    <string name="sync_pause">توقف همگام‌سازی</string>
+    <string name="sync_status_conflict">تعارض در همگام‌سازی</string>
+    <string name="sync_status_local">دارایی‌های فقط محلی</string>
+    <string name="sync_status_retry">در انتظار تلاش دوباره</string>
+    <string name="sync_status_pending">تغییرات در انتظار</string>
+    <string name="sync_status_checked">دارایی‌ها بررسی شدند</string>
+</resources>

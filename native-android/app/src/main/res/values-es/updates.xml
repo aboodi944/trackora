@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_available_title">Actualización de Trackora disponible</string>
+    <string name="update_available_message">La versión %1$d está disponible para tu dispositivo en Google Play. Guarda el trabajo pendiente antes de actualizar.</string>
+    <string name="update_open_play">Abrir Google Play</string>
+    <string name="update_later">Más tarde</string>
+    <string name="update_open_failed">No se pudo abrir Google Play. Inténtalo de nuevo o abre Play Store manualmente.</string>
+    <string name="update_section">Actualizaciones de la aplicación</string>
+    <string name="update_installed_version">Versión instalada: %1$s (compilación %2$d)</string>
+    <string name="update_check_action">Buscar actualizaciones en Google Play</string>
+</resources>

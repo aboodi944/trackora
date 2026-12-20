@@ -9,4 +9,13 @@
     <string name="scan_no_match">No asset found matching scanned code.</string>
     <string name="scan_multiple_matches">Multiple assets match this code. Select one:</string>
     <string name="asset_length_limit">Maximum %1$d characters</string>
+    <string name="label_print_title">Print label</string>
+    <string name="label_print_failed">Printing unavailable. Try Save PDF.</string>
+    <string name="label_saved">Label saved</string>
+    <string name="label_save_failed">Could not save label</string>
+    <string name="label_size_mm">Label size in mm</string>
+    <string name="label_copies">Copies</string>
+    <string name="label_picker_failed">Could not open the file picker</string>
+    <string name="label_save_pdf">Save PDF</string>
+    <string name="label_print_action">Print</string>
 </resources>

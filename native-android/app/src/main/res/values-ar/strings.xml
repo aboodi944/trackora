@@ -224,7 +224,7 @@
     <!-- المواقع وعمليات النقل -->
     <string name="locations_title">المواقع وعمليات النقل</string>
     <string name="locations_back">رجوع</string>
-    <string name="locations_local_only">تُحفظ المواقع وسجل النقل على هذا الجهاز لمساحة العمل الحالية. تستخدم تغييرات الأصل قائمة المزامنة المعلقة المعتادة، لكن المواقع وسجل النقل لا تتم مزامنتهما سحابياً بعد.</string>
+    <string name="locations_local_only">تُحفظ المواقع وسجل النقل على هذا الجهاز وتتم مزامنتها مع حساب Google عند تشغيل المزامنة السحابية.</string>
     <string name="locations_add">إضافة موقع</string>
     <string name="locations_edit">تعديل</string>
     <string name="locations_save">حفظ الموقع</string>

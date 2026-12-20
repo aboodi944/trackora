@@ -1,6 +1,6 @@
 <resources>
     <string name="branding_title">هوية الشركة</string>
-    <string name="branding_notice">تُستخدم في ملفات PDF الجديدة والموقعة للحيازة ضمن مساحة العمل هذه. يحتفظ كل سجل موقّع بنسخة الهوية الأصلية. تُحفظ على هذا الجهاز ولم تُفعّل مزامنة الهوية سحابيًا.</string>
+    <string name="branding_notice">تُستخدم في ملفات PDF الجديدة والموقعة للحيازة ضمن مساحة العمل هذه. يحتفظ كل سجل موقّع بنسخة الهوية الأصلية. تتم مزامنتها مع حساب Google عند تشغيل المزامنة السحابية.</string>
     <string name="branding_company_name">اسم الشركة</string>
     <string name="branding_choose_logo">اختيار الشعار</string>
     <string name="branding_replace_logo">استبدال الشعار</string>

@@ -1,0 +1,759 @@
+scan_asset_tag	Escanear etiqueta del activo
+scan_serial	Escanear número de serie
+scan_to_find	Escanear para buscar
+scan_unavailable	Escáner no disponible. Introduce el valor manualmente o revisa los servicios de Google Play.
+scan_invalid	Código no válido o demasiado largo. Revisa la etiqueta e inténtalo de nuevo.
+scan_use	Usar valor
+scan_cancel	Cancelar
+scan_no_match	No se encontró ningún activo con el código escaneado.
+scan_multiple_matches	Varios activos coinciden con este código. Selecciona uno:
+asset_length_limit	Máximo %1$d caracteres
+label_print_title	Imprimir etiqueta
+label_print_failed	No se puede imprimir. Prueba Guardar PDF.
+label_saved	Etiqueta guardada
+label_save_failed	No se pudo guardar la etiqueta
+label_size_mm	Tamaño de etiqueta en mm
+label_copies	Copias
+label_picker_failed	No se pudo abrir el selector de archivos
+label_save_pdf	Guardar PDF
+label_print_action	Imprimir
+branding_title	Marca de la empresa
+branding_notice	Se usa en los nuevos PDF de custodia firmados de este espacio de trabajo. Cada registro firmado conserva su marca original. Se sincroniza con tu cuenta de Google cuando la sincronización en la nube está activada.
+branding_company_name	Nombre de la empresa
+branding_choose_logo	Elegir logotipo
+branding_replace_logo	Reemplazar logotipo
+branding_remove_logo	Quitar logotipo
+branding_logo_preview	Vista previa del logotipo
+branding_save	Guardar marca
+branding_saved	Marca de la empresa guardada para este espacio de trabajo.
+branding_invalid	Introduce un nombre de empresa válido.
+branding_logo_invalid	Elige un logotipo PNG o JPEG válido de hasta 2 MB y 2048 × 2048 píxeles.
+branding_stale	La marca cambió. Revisa los valores actuales e inténtalo de nuevo.
+branding_workspace_changed	El espacio de trabajo cambió. La marca no se guardó.
+stock_title	Consumibles
+stock_back	Atrás
+stock_needs_attention	Requiere atención · %1$d con poco stock
+stock_local_notice	El stock y el historial de movimientos se guardan en este dispositivo para este espacio de trabajo.
+stock_add	Añadir consumible
+stock_name	Nombre del artículo *
+stock_location	Ubicación *
+stock_opening	Cantidad inicial *
+stock_minimum	Stock mínimo *
+stock_save_item	Guardar artículo
+stock_cancel	Cancelar
+stock_search	Artículo o ubicación
+stock_on_hand	Disponible %1$d · Mínimo %2$d
+stock_low	Poco stock
+stock_in	Entrada
+stock_out	Salida
+stock_edit_minimum	Cambiar mínimo
+stock_amount	Cantidad *
+stock_confirm	Confirmar movimiento
+stock_save_minimum	Guardar mínimo
+stock_history	Historial de movimientos · %1$d
+stock_hide_history	Ocultar historial
+stock_movement	%1$s · disponible %2$d · %3$s
+stock_saved	Stock guardado.
+stock_empty	Aún no hay consumibles.
+stock_empty_low	No hay artículos por debajo del stock mínimo.
+stock_no_matches	Sin resultados.
+stock_error_name	Introduce un nombre de artículo.
+stock_error_location	Introduce una ubicación.
+stock_error_long	El nombre o la ubicación es demasiado largo.
+stock_error_number	Introduce un número entero, 0 o mayor.
+stock_error_duplicate	Ese artículo ya existe en esta ubicación.
+stock_error_insufficient	La salida supera la cantidad actual.
+stock_error_full	Este artículo alcanzó el límite de su historial de movimientos.
+stock_error_stale	El artículo cambió. Actualiza la lista.
+stock_error_workspace	El espacio de trabajo cambió. No se guardó nada.
+stock_error_storage	No se pudieron cargar ni guardar los registros de stock.
+custody_title	Custodia
+custody_back	Atrás
+custody_local_notice	Los registros firmados de entrega y devolución se guardan en este dispositivo y se sincronizan con tu cuenta de Google cuando la sincronización en la nube está activada.
+custody_new_handover	Nueva entrega firmada
+custody_return	Devolución firmada
+custody_active	Asignado actualmente
+custody_active_empty	No hay equipos asignados actualmente.
+custody_history	Historial inalterable
+custody_history_empty	Aún no hay documentos de custodia.
+custody_need_person	Añade una persona activa antes de crear una entrega.
+custody_need_asset	No hay ningún activo disponible para entregar.
+custody_choose_asset	Selecciona un activo disponible
+custody_choose_person	Selecciona una persona
+custody_condition	Estado del equipo *
+custody_notes	Elementos incluidos y notas
+custody_custodian_signature	Firma del custodio *
+custody_issuer_name	Entregado o recibido por *
+custody_issuer_signature	Firma de quien entrega / recibe *
+custody_clear_signature	Borrar firma
+custody_confirm	Guardar registro firmado
+custody_handover	Entrega de equipo
+custody_record_code	Código del registro: %1$s
+custody_handover_reference	Referencia de entrega: %1$s
+custody_save_pdf	Guardar PDF
+custody_pdf_saved	PDF de custodia guardado.
+custody_pdf_failed	No se pudo guardar el PDF de custodia.
+custody_storage_error	No se pudo completar la acción de custodia. Inténtalo de nuevo.
+custody_invalid	Completa el estado, ambas firmas y el nombre de quien entrega.
+custody_person_unavailable	La persona seleccionada ya no está disponible.
+custody_asset_unavailable	El activo seleccionado ya no está disponible.
+custody_already_assigned	Este activo ya está asignado.
+custody_stale	El registro de custodia cambió. Recarga e inténtalo de nuevo.
+custody_workspace_changed	El espacio de trabajo cambió. La acción de custodia se detuvo.
+custody_choose_assets	Selecciona equipos (uno o más)
+custody_selected_count	Seleccionados: %1$d de %2$d como máximo
+custody_batch_reference	Referencia del lote: %1$s
+custody_shared_signature_notice	Ambas firmas y el estado/notas se aplican a todos los elementos seleccionados. Usa registros separados para estados distintos.
+custody_remove_unavailable	Quitar elemento no disponible: %1$s
+custody_save_batch_pdf	Guardar PDF del lote (%1$d elementos)
+custody_batch_unavailable	Lote no disponible o el espacio de trabajo cambió. No se generó ningún documento.
+data_title	Datos y copia de seguridad
+data_back	Atrás
+data_export_title	Exportar dispositivos
+data_export_body	Guarda todos los dispositivos activos con sus datos de compra en un archivo CSV que Excel y Google Sheets pueden abrir.
+data_export	Exportar CSV
+data_exported	Se exportaron %1$d dispositivos.
+data_import_title	Importar dispositivos
+data_import_body	Usa las columnas de la plantilla. Hasta 2000 filas y 5 MB. Las etiquetas existentes se omiten, nunca se sobrescriben. Los dispositivos asignados deben entregarse en Custodia.
+data_template	Descargar plantilla
+data_choose_file	Elegir archivo CSV
+data_preview	%1$d nuevos · %2$d ya existen · %3$d problemas
+data_import_confirm	Importar %1$d dispositivos
+data_import_cancel	Descartar archivo
+data_importing	Importando %1$d de %2$d…
+data_imported	Importados %1$d dispositivos · omitidos %2$d · fallidos %3$d
+data_import_interrupted	El espacio de trabajo cambió. Se importaron %1$d dispositivos antes de detenerse.
+data_problem_line	Fila %1$d · %2$s %3$s
+data_more_problems	y %1$d más
+data_file_too_big	El archivo supera los 5 MB.
+data_file_failed	No se pudo leer ni guardar el archivo.
+data_problem_file_empty	El archivo no tiene filas.
+data_problem_too_many	Más de 2000 filas.
+data_problem_columns	Falta la columna Asset Tag, Manufacturer o Model.
+data_problem_extra	Columnas adicionales.
+data_problem_unreadable	No se pudo leer el CSV.
+data_problem_tag	La etiqueta del activo es obligatoria.
+data_problem_manufacturer	El fabricante es obligatorio.
+data_problem_model	El modelo es obligatorio.
+data_problem_long	Un valor es demasiado largo.
+data_problem_status	Estado desconocido.
+data_problem_assigned	Los dispositivos asignados deben entregarse en Custodia.
+data_problem_date	Fecha no válida (usa AAAA-MM-DD).
+data_problem_number	Costo, valor residual o vida útil no válidos.
+data_problem_duplicate	Etiqueta repetida en este archivo.
+backup_title	Copia de seguridad
+backup_body	Guarda todo lo de este espacio de trabajo (dispositivos, personas, custodia, auditorías, reparaciones, licencias, reservas, préstamos, stock y datos de compra) en un archivo que conserves, por ejemplo en Google Drive.
+backup_create	Crear archivo de copia
+backup_saved	Copia guardada · %1$d registros.
+menu_operations	Operaciones
+menu_data	Datos y copia de seguridad
+menu_people_sub	Directorio de empleados
+menu_custody_sub	Entrega y devolución firmadas
+menu_reminders_sub	Recogidas, devoluciones, garantías, renovaciones y stock
+menu_loans_sub	Fechas de devolución y dispositivos atrasados
+menu_reservations_sub	Disponibilidad, fechas de recogida y entregas
+menu_repairs_sub	Incidencias, técnicos y costos de reparación
+menu_locations_sub	Sedes, salas y traslados de equipos
+menu_stock_sub	Niveles de stock y movimientos
+menu_licenses_sub	Puestos, costos y renovaciones
+menu_data_sub	Exportar, importar y copia de seguridad
+restore_choose	Restaurar desde archivo de copia
+restore_body	La restauración solo llena un espacio de trabajo vacío. No se reemplaza nada existente.
+restore_summary	Esta copia tiene %1$d registros, incluidos %2$d dispositivos.
+restore_confirm	Restaurar en este espacio de trabajo
+restore_done	Se restauraron %1$d registros.
+restore_not_backup	Este no es un archivo de copia de Trackora 2.0.
+restore_newer	Esta copia se creó con una versión más reciente de Trackora. Actualiza la aplicación primero.
+restore_not_empty	Este espacio de trabajo ya tiene registros. Restaura en un espacio de trabajo vacío.
+restore_workspace_changed	El espacio de trabajo cambió. La restauración se detuvo.
+restore_failed	La restauración falló. No se cambió nada en la lista de dispositivos.
+guide_title	Primeros pasos
+guide_step_1	1. Añade o escanea tu primer dispositivo, o importa una lista CSV.
+guide_step_2	2. Añade empleados en Personas.
+guide_step_3	3. Entrega dispositivos en Custodia con una firma.
+guide_step_4	4. Crea un archivo de copia desde Datos y copia de seguridad.
+guide_import	Importar dispositivos desde CSV
+data_problem_spec	Especificación no válida (dirección MAC o IP, o un valor demasiado largo).
+fin_title	Valor y garantía
+fin_empty	Aún no hay datos de compra.
+fin_add	Añadir datos de compra
+fin_edit	Editar datos de compra
+fin_purchase_date	Fecha de compra (AAAA-MM-DD)
+fin_warranty	Vencimiento de la garantía (AAAA-MM-DD)
+fin_cost	Costo de compra
+fin_residual	Valor residual
+fin_lifespan	Vida útil (meses)
+fin_save	Guardar
+fin_cancel	Cancelar
+fin_purchased	Comprado %1$s · costo %2$s
+fin_book_value	Valor contable %1$s · %2$d%% depreciado
+fin_fully_depreciated	Totalmente depreciado · residual %1$s
+fin_monthly	%1$s al mes durante %2$d meses
+fin_warranty_active	Garantía hasta %1$s
+fin_warranty_expiring	La garantía vence en %1$d días · %2$s
+fin_warranty_expired	Garantía vencida %1$s
+fin_no_warranty	Sin fecha de garantía
+fin_saved	Datos de compra guardados.
+fin_local_notice	Guardado en este dispositivo.
+fin_error_purchase	Introduce una fecha de compra válida o déjala vacía.
+fin_error_warranty	Introduce una fecha de garantía válida o déjala vacía.
+fin_error_cost	Introduce un costo válido, con hasta 3 decimales.
+fin_error_residual	Introduce un valor residual válido, con hasta 3 decimales.
+fin_error_residual_above	El valor residual no puede superar el costo.
+fin_error_lifespan	La vida útil debe ser de 1 a 600 meses.
+fin_error_stale	El dispositivo cambió. Ciérralo y vuelve a abrirlo.
+fin_error_workspace	El espacio de trabajo cambió. No se guardó nada.
+fin_error_storage	No se pudieron guardar los datos de compra.
+reminders_kind_warranty	Garantías
+reminders_warranty_expired	Garantía vencida hace %1$d días · %2$s
+reminders_warranty_due	La garantía vence en %1$d días · %2$s
+home_value_totals	Valor contable %1$s de %2$s de costo de compra
+home_value_warranty	Garantías que vencen en 60 días · %1$d · vencidas · %2$d
+filter_warranty	Garantía por vencer · %1$d
+specs_title	Especificaciones
+specs_empty	Aún no hay especificaciones.
+specs_edit	Editar especificaciones
+specs_processor	Procesador
+specs_ram	RAM
+specs_storage	Almacenamiento
+specs_os	Sistema operativo
+specs_mac	Dirección MAC
+specs_ip	Dirección IP
+specs_department	Departamento
+specs_notes	Notas
+specs_error_long	Un valor es demasiado largo.
+specs_error_mac	Usa una dirección MAC como AA:BB:CC:DD:EE:FF.
+specs_error_ip	Introduce una dirección IPv4 o IPv6 válida.
+language_section	Idioma
+language_system	Idioma del teléfono
+licenses_title	Licencias de software
+licenses_back	Atrás
+licenses_add	Añadir licencia
+licenses_edit	Editar licencia
+licenses_seats_summary	%1$d / %2$d puestos en uso
+licenses_annual_spend	Costo anual: %1$s
+licenses_attention	%1$d requieren atención de renovación
+licenses_empty_title	Aún no hay licencias de software
+licenses_empty_body	Añade suscripciones y contratos para controlar puestos, costo anual y fechas de renovación.
+licenses_show_archived	Mostrar archivadas
+licenses_name	Nombre del software *
+licenses_vendor	Proveedor
+licenses_category	Categoría *
+licenses_total_seats	Puestos comprados *
+licenses_used_seats	Puestos usados
+licenses_annual_cost	Costo anual
+licenses_renewal_date	Fecha de renovación (AAAA-MM-DD)
+licenses_notes	Notas
+licenses_save	Guardar licencia
+licenses_cancel	Cancelar
+licenses_archive	Archivar
+licenses_restore	Restaurar
+licenses_saved	Licencia guardada.
+licenses_archived_label	Archivada
+licenses_seats	%1$d / %2$d puestos
+licenses_per_year	%1$s / año
+licenses_renews	Se renueva %1$s
+licenses_due_in	Renovación en %1$d días
+licenses_due_today	Renovación hoy
+licenses_expired	Venció hace %1$d días
+licenses_no_renewal	Sin fecha de renovación
+licenses_local_notice	Los registros de licencias se guardan en este dispositivo y se sincronizan con tu cuenta de Google cuando la sincronización en la nube está activada. Las claves de licencia nunca se guardan.
+licenses_category_productivity	Productividad
+licenses_category_security	Seguridad
+licenses_category_devops	DevOps
+licenses_category_design	Diseño
+licenses_category_infrastructure	Infraestructura
+licenses_error_name	Introduce el nombre del software.
+licenses_error_category	Elige una categoría.
+licenses_error_total	Introduce de 1 a 1.000.000 puestos comprados.
+licenses_error_used	Los puestos usados deben estar entre 0 y los puestos comprados.
+licenses_error_cost	Introduce un costo no negativo con hasta tres decimales.
+licenses_error_date	Introduce una fecha de renovación real como AAAA-MM-DD o déjala vacía.
+licenses_error_long	Algún texto es demasiado largo. Acórtalo e inténtalo de nuevo.
+licenses_error_stale	Esta licencia cambió. Revísala e inténtalo de nuevo.
+licenses_error_workspace	El espacio de trabajo cambió. La licencia no se guardó.
+licenses_error_storage	No se pudieron cargar ni guardar las licencias.
+seats_button	Personas asignadas · %1$d
+seats_hint	Cada persona asignada usa un puesto. Los puestos sin nombre aún pueden contarse en el formulario de la licencia.
+seats_assigned	Asignadas · %1$d
+seats_none	Aún no hay nadie asignado.
+seats_remove	Quitar
+seats_add	Asignar una persona
+seats_search	Buscar personas
+seats_no_people	No hay personas que coincidan. Añádelas en el directorio de Personas.
+seats_close	Listo
+seats_error_full	Todos los puestos están en uso. Primero añade puestos en el formulario de la licencia.
+seats_error_assigned	Esta persona ya tiene un puesto.
+seats_error_person	Esta persona ya no está disponible.
+seats_error_stale	La licencia cambió. Inténtalo de nuevo.
+seats_error_workspace	El espacio de trabajo cambió. No se guardó nada.
+seats_error_storage	No se pudieron guardar los puestos.
+loans_title	Préstamos
+loans_back	Atrás
+loans_overdue_count	Atrasados · %1$d
+loans_due_soon_count	Vencen en 3 días · %1$d
+loans_tab_out	Prestados · %1$d
+loans_tab_returned	Devueltos
+loans_search	Dispositivo o persona
+loans_hint	Los dispositivos salen y vuelven solo mediante Custodia, con firmas. Los préstamos añaden una fecha de devolución.
+loans_no_date	Sin fecha de devolución
+loans_return_by	Devolver antes del %1$s
+loans_days_left	Quedan %1$d días
+loans_due_today	Vence hoy
+loans_overdue_by	Atrasado %1$d días
+loans_extended	Extendido %1$d×
+loans_set_date	Fijar fecha de devolución
+loans_change_date	Extender o cambiar
+loans_remove_date	Quitar fecha
+loans_editor_title	Fecha de devolución
+loans_due_field	Devolver antes del (AAAA-MM-DD) *
+loans_plus_7	+7 días
+loans_plus_14	+14 días
+loans_plus_30	+30 días
+loans_save	Guardar fecha
+loans_cancel	Cancelar
+loans_saved	Fecha de devolución guardada.
+loans_removed	Fecha de devolución eliminada.
+loans_returned_on_time	Devuelto a tiempo · %1$s
+loans_returned_late	Devuelto con %1$d días de retraso · %2$s
+loans_returned_unknown	Devuelto
+loans_was_due	Vencía el %1$s
+loans_empty_out	No hay dispositivos prestados. Primero entrega equipos en Custodia.
+loans_empty_returned	Aún no hay préstamos devueltos.
+loans_no_matches	Sin resultados.
+loans_local_notice	Los préstamos se guardan en este dispositivo y se sincronizan con tu cuenta de Google cuando la sincronización en la nube está activada.
+loans_error_date	Introduce una fecha válida, hoy o posterior.
+loans_error_not_out	Este dispositivo ya no está prestado. Actualiza la lista.
+loans_error_extensions	Este préstamo alcanzó el límite de extensiones.
+loans_error_same	Esa ya es la fecha de devolución.
+loans_error_stale	El préstamo cambió. Actualiza la lista.
+loans_error_workspace	El espacio de trabajo cambió. No se guardó nada.
+loans_error_storage	No se pudieron cargar ni guardar los préstamos.
+people_title	Personas
+people_back	Atrás
+people_add	Añadir empleado
+people_local_only	Los registros de empleados se guardan en este dispositivo y se sincronizan con tu cuenta de Google cuando la sincronización en la nube está activada. No cambian las asignaciones de activos.
+people_search	Buscar nombre, ID, correo o departamento
+people_active	Activos
+people_archived	Archivados
+people_empty	No hay empleados que coincidan
+people_name	Nombre completo (obligatorio)
+people_id	ID de empleado
+people_id_value	ID de empleado: %1$s
+people_email	Correo de trabajo
+people_department	Departamento
+people_notes	Notas
+people_edit	Editar
+people_archive	Archivar
+people_restore	Restaurar
+people_archive_confirm	¿Archivar a %1$s? Su registro quedará en Archivados.
+people_restore_confirm	¿Restaurar a %1$s al directorio activo?
+people_save	Guardar
+people_cancel	Cancelar
+people_retry	Recargar
+people_invalid	Introduce un nombre y un correo válido si lo indicas. Revisa la longitud de los campos.
+people_duplicate	Este ID de empleado o correo ya existe, incluidos los registros archivados.
+people_stale	Este registro cambió. Vuelve a abrirlo e inténtalo de nuevo.
+people_storage_error	No se puede acceder al directorio de empleados. Inténtalo de nuevo.
+people_in_custody	Esta persona aún tiene equipos asignados. Devuélvelos antes de archivarla.
+reminders_title	Recordatorios
+reminders_back	Atrás
+reminders_summary	Requiere acción · %1$d · Próximos · %2$d
+reminders_all	Todos
+reminders_kind_pickup	Recogidas
+reminders_kind_loan	Préstamos
+reminders_kind_license	Renovaciones
+reminders_kind_stock	Stock
+reminders_pickup_today	Recogida disponible desde %1$s
+reminders_pickup_in	Recogida en %1$d días · %2$s
+reminders_loan_overdue	Devolución atrasada %1$d días · %2$s
+reminders_loan_due	Devolución en %1$d días · %2$s
+reminders_license_expired	La renovación pasó hace %1$d días · %2$s
+reminders_license_due	Se renueva en %1$d días · %2$s
+reminders_stock_out	Sin stock
+reminders_stock_low	%1$d por debajo del mínimo
+reminders_open	Abrir
+reminders_empty	Nada requiere atención ahora mismo.
+reminders_local_notice	Basado en los registros guardados en este dispositivo.
+repairs_title	Reparaciones
+repairs_button	Reparaciones (%1$d)
+repairs_report_title	Tickets de reparación
+repairs_new_ticket	Nuevo ticket
+repairs_update_ticket	Actualizar ticket
+repairs_log_completed	Registrar trabajo realizado
+repairs_form_new	Nuevo ticket de reparación
+repairs_issue	Problema *
+repairs_technician	Técnico
+repairs_technician_required	Técnico *
+repairs_cost	Costo total de reparación
+repairs_work_notes	Notas del trabajo
+repairs_work_completed	Trabajo realizado *
+repairs_release	Probado y listo para volver al stock
+repairs_open_hint	Abrir este ticket marca el dispositivo como en reparación.
+repairs_completed_hint	Registra un trabajo pasado. El estado del dispositivo no cambia.
+repairs_status_label	Estado del ticket
+repairs_status_open	Abierto
+repairs_status_in_progress	En curso
+repairs_status_resolved	Resuelto
+repairs_save	Guardar reparación
+repairs_resolve	Resolver ticket
+repairs_cancel	Cancelar
+repairs_close	Cerrar
+repairs_saved	Reparación guardada.
+repairs_empty	Aún no hay historial de reparaciones.
+repairs_not_eligible	Para abrir un ticket, primero devuelve el dispositivo al stock.
+repairs_unassigned	Sin asignar
+repairs_opened_on	Abierto %1$s
+repairs_closed_on	Cerrado %1$s
+repairs_logged_badge	Registrado tras finalizar
+repairs_show_activity	Mostrar actividad
+repairs_hide_activity	Ocultar actividad
+repairs_local_notice	Los registros de reparación se guardan en este dispositivo y se sincronizan con tu cuenta de Google cuando la sincronización en la nube está activada.
+repairs_loading	Cargando…
+repairs_error_issue	Describe el problema.
+repairs_error_technician	Asigna un técnico para empezar el trabajo.
+repairs_error_note	Describe la reparación realizada.
+repairs_error_cost	Introduce un costo no negativo con hasta tres decimales.
+repairs_error_status	Elige un estado de ticket válido.
+repairs_error_long	Algún texto es demasiado largo. Acórtalo e inténtalo de nuevo.
+repairs_error_unchanged	Cambia un campo o añade una nota.
+repairs_error_eligible	Devuelve el dispositivo al stock antes de iniciar una reparación.
+repairs_error_open	Este dispositivo ya tiene un ticket abierto.
+repairs_error_full	El historial de reparaciones está lleno. Los registros existentes se conservaron.
+repairs_error_stale	Este ticket o dispositivo cambió. Revísalo e inténtalo de nuevo.
+repairs_error_workspace	El espacio de trabajo cambió. La reparación no se guardó.
+repairs_error_storage	No se pudieron cargar ni guardar los registros de reparación.
+repairs_filter_active	Activos
+repairs_filter_review	Por revisar
+repairs_filter_resolved	Resueltos
+repairs_search	Buscar etiqueta, serie, problema o técnico
+repairs_review_hint	En mantenimiento sin ticket abierto.
+repairs_report_empty	Nada que mostrar.
+repairs_back	Atrás
+reservations_title	Reservas
+reservations_back	Atrás
+reservations_new	Nueva reserva
+reservations_select_device	Selecciona un dispositivo
+reservations_reschedule_title	Reprogramar
+reservations_cancel_title	¿Cancelar la reserva?
+reservations_pickup_open	Recogida disponible · %1$d
+reservations_upcoming	Próximas · %1$d
+reservations_history	Historial
+reservations_search	Dispositivo o destinatario
+reservations_search_devices	Etiqueta, modelo o ubicación
+reservations_employee	Empleado
+reservations_department	Departamento
+reservations_employee_name	Nombre del empleado *
+reservations_department_name	Nombre del departamento *
+reservations_pickup_date	Fecha de recogida (AAAA-MM-DD) *
+reservations_return_date	Fecha de devolución (AAAA-MM-DD) *
+reservations_dates_hint	Ambos días están incluidos. Una devolución ocupa el día completo.
+reservations_confirm	Confirmar reserva
+reservations_save_dates	Guardar nuevas fechas
+reservations_confirm_cancel	Confirmar cancelación
+reservations_keep	Mantener reserva
+reservations_reschedule	Reprogramar
+reservations_cancel_booking	Cancelar reserva
+reservations_mark_handed_over	Marcar como entregado
+reservations_handover_hint	Entrega el dispositivo en Custodia con una firma y luego marca esta reserva como entregada.
+reservations_saved	Reserva guardada en este dispositivo.
+reservations_cancelled_notice	Reserva cancelada.
+reservations_handed_over_notice	Reserva marcada como entregada.
+reservations_state_issued	Entregado
+reservations_state_cancelled	Cancelada
+reservations_state_expired	Vencida
+reservations_device_bookings	%1$s · %2$d reservas próximas
+reservations_empty_upcoming	No hay reservas próximas. Elige Nueva reserva para reservar un dispositivo.
+reservations_empty_history	Aún no hay reservas pasadas.
+reservations_empty_devices	No hay dispositivos disponibles. Revisa la búsqueda o devuelve primero los equipos asignados.
+reservations_no_matches	Sin resultados.
+reservations_local_notice	Las reservas se guardan en este dispositivo y se sincronizan con tu cuenta de Google cuando la sincronización en la nube está activada.
+reservations_error_recipient	Introduce un nombre.
+reservations_error_long	El nombre es demasiado largo.
+reservations_error_dates	Revisa las fechas. La recogida debe ser hoy o después, y la devolución el mismo día o después de la recogida.
+reservations_error_conflict	Ya reservado del %1$s al %2$s.
+reservations_error_unavailable	Dispositivo no disponible. Debe estar en stock, sin custodia ni reparación abierta.
+reservations_error_not_handed_over	Primero entrega el dispositivo en Custodia durante el periodo de la reserva.
+reservations_error_full	No se puede añadir la reserva. El historial se conservó.
+reservations_error_stale	La reserva cambió. Actualiza la lista.
+reservations_error_workspace	El espacio de trabajo cambió. No se guardó nada.
+reservations_error_storage	No se pudieron cargar ni guardar las reservas.
+app_name	Trackora 2.0
+app_tagline	Inventario de activos de TI
+brand_logo_cd	Logotipo T de código de barras de Trackora
+nav_home	Inicio
+nav_assets	Activos
+nav_settings	Más
+cd_navigate_back	Volver
+cd_switch_workspace	Cambiar espacio de trabajo
+cd_toggle_filters	Mostrar u ocultar filtros
+cd_clear_search	Borrar búsqueda
+workspace	Espacio de trabajo
+workspace_default_name	Espacio de trabajo principal
+workspace_default_desc	Inventario de TI local de la organización
+workspace_guest_name	Espacio de invitado
+workspace_guest_desc	Inventario separado en este dispositivo
+workspace_guest_notice	El espacio de invitado está aislado en el dispositivo y separado de tu espacio de trabajo principal.
+switch_workspace	Cambiar espacio de trabajo
+home_empty_title	El espacio de trabajo está listo
+home_empty_body	Añade tu primer activo para empezar a controlarlo en este dispositivo.
+home_overview_title	Inventario del espacio de trabajo
+stat_active	Activos
+stat_available	Disponibles
+stat_assigned	Asignados
+stat_maintenance	Mantenimiento
+stat_archived	Archivados
+offline_local_title	Guardado en este dispositivo
+offline_local_desc	La sincronización en la nube está desactivada. Los cambios solo están disponibles en este dispositivo.
+pending_mutations_count	Cambios sin sincronizar: %1$d
+search_hint	Buscar etiqueta, modelo, serie, ubicación…
+empty_assets	No hay activos activos en este espacio de trabajo.
+empty_archived_assets	No hay activos archivados en este espacio de trabajo.
+empty_search_assets	Ningún activo coincide con la búsqueda o los filtros actuales.
+filter_active	Activos
+filter_archived	Archivados
+filter_all	Todos
+filter_category_label	Categoría
+filter_availability_label	Disponibilidad
+add_asset	Añadir activo
+edit_asset	Editar activo
+asset_details	Detalles del activo
+serial_prefix	N/S
+archived_badge	Archivado
+version_badge	v%1$d
+asset_tag	Etiqueta del activo
+asset_tag_required	Etiqueta del activo *
+asset_tag_supporting	Única por espacio de trabajo (sin distinguir mayúsculas)
+manufacturer	Fabricante
+manufacturer_required	Fabricante *
+model	Modelo
+model_required	Modelo *
+serial_number	Número de serie
+serial_number_supporting	Opcional • Los ceros iniciales se conservan exactamente
+location	Ubicación
+location_supporting	Opcional • Oficina, rack o sala
+category	Categoría
+availability	Disponibilidad
+save	Guardar activo
+save_changes	Guardar cambios
+cancel	Cancelar
+not_specified	No especificado
+cat_laptop	Portátil / Estación de trabajo
+cat_desktop	Equipo de escritorio
+cat_server	Servidor / Blade
+cat_monitor	Monitor / Pantalla
+cat_mobile	Dispositivo móvil
+cat_network	Equipo de red
+cat_peripheral	Periférico
+cat_other	Otro hardware
+status_available	Disponible
+status_assigned	Asignado
+status_maintenance	En mantenimiento
+status_reserved	Reservado
+status_retired	Retirado
+status_missing	Extraviado
+detail_record_metadata	Información del activo
+detail_uuid	ID del activo
+detail_version	Versión del registro
+detail_status_state	Estado del registro
+state_active	Activo
+state_archived_tombstone	Archivado
+archive	Archivar activo
+unarchive	Restaurar activo
+confirm_archive_title	¿Archivar este activo?
+confirm_archive_message	El activo %1$s pasará al archivo. Puedes restaurarlo en cualquier momento.
+confirm_restore_title	¿Restaurar este activo?
+confirm_restore_message	El activo %1$s volverá al inventario activo de tu espacio de trabajo.
+confirm_archive_action	Archivar
+confirm_restore_action	Restaurar
+unsaved_changes_title	¿Descartar cambios sin guardar?
+unsaved_changes_message	Tienes cambios sin guardar en este activo. Si sales ahora, se descartarán.
+discard	Descartar
+keep_editing	Seguir editando
+error_tag_required	La etiqueta del activo es obligatoria.
+error_tag_unique	Ya existe un activo con esta etiqueta en el espacio de trabajo actual.
+error_manufacturer_required	El fabricante es obligatorio.
+error_model_required	El modelo es obligatorio.
+error_stale_version	Este activo se actualizó en otro lugar (ahora v%1$d). Recarga los datos más recientes antes de guardar.
+error_asset_not_found	No se encontró el registro del activo en este espacio de trabajo.
+error_custody_required	Usa Custodia para asignar este activo a una persona.
+error_custody_locked	Devuelve este activo mediante Custodia antes de cambiar su asignación o archivarlo.
+reload_latest	Recargar lo más reciente
+settings_title	Ajustes
+settings_identity_section	Detalles de la aplicación
+settings_current_id	ID de la aplicación instalada
+settings_prod_id	ID de producción previsto
+settings_debug_id	ID de depuración aislado (independiente)
+settings_storage_section	Almacenamiento y sincronización
+settings_storage_engine	Ubicación del inventario
+settings_storage_engine_value	Este dispositivo
+settings_cloud_status	Sincronización en la nube
+settings_cloud_status_value	Desactivada
+settings_pending_queue	Cambios sin sincronizar
+settings_workspaces_section	Espacios de trabajo
+privacy_account_section	Privacidad y cuenta
+privacy_account_description	Revisa cómo Trackora gestiona los datos o solicita la eliminación de los datos asociados a la cuenta de Trackora 2.0.
+privacy_policy_action	Política de privacidad
+account_deletion_action	Solicitar eliminación de cuenta o datos
+account_deletion_notice	Enviar una solicitud no elimina los datos automáticamente. Verificamos la cuenta y el alcance de los datos antes de eliminar los datos de Trackora 2.0 que correspondan.
+privacy_link_error	Ningún navegador pudo abrir esta página. Revisa el navegador de tu dispositivo e inténtalo de nuevo.
+sign_in_google	Iniciar sesión con Google
+signing_in	Iniciando sesión…
+sign_out	Cerrar sesión
+account_workspace_name	Espacio de la cuenta de Google
+account_workspace_desc	Inventario de esta cuenta en este dispositivo
+auth_status_signed_in	Sesión iniciada como %1$s
+auth_status_signed_out	Sesión cerrada. Tu inventario local está disponible.
+auth_unavailable	El inicio de sesión con Google no está disponible en esta versión. Puedes seguir usando tu inventario sin conexión.
+auth_section	Cuenta de Google
+auth_retry_prompt	No se pudo iniciar sesión. Inténtalo de nuevo.
+auth_retry_action	Reintentar
+debug_guest_scope	Solo depuración. Copia los activos de invitado de la versión 43 en esta app de prueba. La app de Play y los registros originales no se modifican.
+debug_guest_import	Importar activos de invitado de prueba
+debug_guest_running	Comprobando activos de invitado…
+debug_guest_count	Se importaron %1$d activos. %2$d ya existían.
+debug_guest_review	No se importó ningún activo. Revisa el inventario de origen y las transferencias pendientes.
+debug_guest_conflict	Los registros difieren o cambiaron durante la importación. Las ediciones locales están a salvo.
+debug_guest_session	El espacio de trabajo o la sesión cambió. La importación se detuvo.
+debug_guest_error	No se pudieron verificar los registros originales. La importación se detuvo.
+guest_restore_scope	Copia los datos básicos de los activos de invitado de Trackora 1.10.7 en este dispositivo. Los datos originales permanecen en el dispositivo. No se copian registros de cuenta, historial ni licencias.
+guest_restore_action	Importar activos de invitado
+appearance_section	Apariencia
+theme_system	Predeterminado del sistema
+theme_light	Claro
+theme_dark	Oscuro
+home_active_assets	Activos en uso
+home_recent_assets	Activos recientes
+home_view_all	Ver todo
+home_archive_count	Activos archivados: %1$d
+saved_views_title	Vistas guardadas
+saved_views_device_hint	Filtros guardados en este dispositivo, solo para este espacio de trabajo.
+saved_views_loading	Cargando vistas guardadas…
+saved_views_empty	Aún no hay vistas guardadas.
+saved_views_remove	Quitar %1$s
+saved_views_name	Nombre de la vista
+saved_views_save	Guardar filtros actuales
+saved_views_duplicate	Ya existe una vista con este nombre.
+saved_views_limit	Puedes guardar hasta 30 vistas.
+saved_views_invalid	Introduce un nombre y usa una búsqueda de 256 caracteres como máximo.
+saved_views_storage_error	No se pudieron leer ni guardar las vistas en este dispositivo.
+saved_views_close	Cerrar
+nav_audits	Auditorías
+audit_local_notice	Los borradores y los informes de auditoría se guardan en este dispositivo para el espacio de trabajo actual.
+audit_storage_error	No se pudo completar la acción de auditoría. Inténtalo de nuevo.
+audit_loading	Cargando auditorías…
+audit_retry	Reintentar
+audit_new	Nueva auditoría
+audit_choose_location	Elige la ubicación que vas a verificar.
+audit_all_locations	Todas las ubicaciones
+audit_unassigned_location	Sin ubicación
+audit_expected_count	%1$d activos esperados
+audit_no_assets	No hay activos activos en esta ubicación.
+audit_start	Iniciar auditoría
+audit_draft_saved	Borrador guardado en este dispositivo.
+audit_enter_code	Etiqueta o número de serie
+audit_verify	Verificar
+audit_scanned	Activo verificado
+audit_duplicate	Ya verificado
+audit_mismatch	Activo registrado en otra ubicación
+audit_unknown	Ningún activo activo coincide
+audit_mismatch_count	Ubicaciones no coincidentes: %1$d
+audit_unknown_count	Códigos desconocidos: %1$d
+audit_review	Revisar auditoría
+audit_discard	Descartar borrador
+audit_expected_items	Esperados
+audit_verified	Verificados
+audit_missing	Sin verificar
+audit_history	Historial de auditorías
+audit_history_empty	Aún no hay auditorías completadas.
+audit_history_counts	%1$d de %2$d verificados · %3$d sin verificar
+audit_review_hint	Los activos sin verificar quedan registrados en este informe. Su estado en el inventario no cambiará.
+audit_review_changed	El inventario cambió desde la revisión. Revisa los totales actualizados y vuelve a confirmar.
+audit_complete	Completar auditoría
+audit_discard_hint	¿Descartar esta auditoría incompleta? Los informes y registros de activos existentes no cambiarán.
+audit_report	Informe de auditoría
+audit_comparison	Comparación con la auditoría anterior
+audit_comparison_counts	Encontrados de nuevo: %1$d · Siguen sin verificar: %2$d · Nuevos sin verificar: %3$d · Añadidos: %4$d · Fuera del alcance: %5$d
+locations_title	Ubicaciones y traslados
+locations_back	Atrás
+locations_local_only	Las ubicaciones y el historial de traslados se guardan en este dispositivo y se sincronizan con tu cuenta de Google cuando la sincronización en la nube está activada.
+locations_add	Añadir ubicación
+locations_edit	Editar
+locations_save	Guardar ubicación
+locations_name	Nombre de la ubicación
+locations_code	Código de la ubicación
+locations_code_value	Código: %1$s
+locations_notes	Notas
+locations_active	Activas
+locations_archived	Archivadas
+locations_empty	Aún no hay ubicaciones en este espacio de trabajo.
+locations_empty_archived	No hay ubicaciones archivadas.
+locations_archive	Archivar
+locations_restore	Restaurar
+locations_archive_confirm	¿Archivar %1$s? No es posible mientras haya activos activos que la usen.
+locations_restore_confirm	¿Restaurar %1$s?
+locations_transfer_asset	Trasladar activo
+locations_transfer_requirements	Añade una ubicación activa y ten un activo disponible antes de iniciar un traslado.
+locations_choose_asset	Elige un activo disponible
+locations_choose_destination	Elige el destino
+locations_performed_by	Trasladado por
+locations_transfer_notes	Notas del traslado
+locations_review_transfer	Revisar traslado
+locations_confirm_transfer	Confirmar traslado del activo
+locations_confirm_transfer_message	¿Mover %1$s a %2$s, registrado por %3$s? El activo y el registro pendiente de sincronización se actualizan a la vez.
+locations_transfer	Trasladar
+locations_asset_history_title	Historial de traslados del activo
+locations_asset_history_local	Solo se muestran los registros hechos en este dispositivo. La referencia local no verifica un registro en la nube.
+locations_history_loading	Cargando historial local de traslados…
+locations_asset_history_empty	No hay traslados registrados en este dispositivo para este activo.
+locations_transfer_recorded_at	Registrado: %1$s
+locations_transfer_reference	Referencia local: %1$s
+locations_transfer_versions	Versiones del activo: %1$d → %2$d
+locations_history_close	Cerrar
+locations_history	Historial de traslados inalterable
+locations_history_empty	No hay traslados registrados en este espacio de trabajo.
+locations_transfer_path	%1$s → %2$s
+locations_transfer_by	Registrado por %1$s
+locations_unassigned	Sin asignar
+locations_storage_error	No se pudo leer ni actualizar el almacenamiento de ubicaciones.
+locations_error_invalid	Completa los campos obligatorios y respeta la longitud permitida.
+locations_error_duplicate_name	Ya existe una ubicación con este nombre en este espacio de trabajo.
+locations_error_duplicate_code	Ya existe una ubicación con este código en este espacio de trabajo.
+locations_error_not_found	Esta ubicación ya no existe en el espacio de trabajo actual.
+locations_error_stale	El activo o la ubicación cambió. Revisa los registros más recientes e inténtalo de nuevo.
+locations_error_in_use	Esta ubicación la usan activos activos. Trasládalos antes de renombrarla o archivarla.
+locations_error_workspace	El espacio de trabajo cambió. No se guardó ningún cambio de ubicación ni traslado.
+locations_error_asset_unavailable	Este activo ya no está disponible para traslado.
+locations_error_destination_unavailable	Este destino ya no está activo.
+locations_error_custody	Devuelve este activo mediante Custodia antes de trasladar su ubicación.
+locations_error_already_there	Este activo ya está en la ubicación seleccionada.
+locations_search	Buscar ubicaciones
+locations_empty_search	Ninguna ubicación coincide con esta búsqueda.
+locations_asset_counts	%1$d activos · %2$d disponibles
+locations_transfer_count	Traslados recibidos: %1$d
+locations_view_assets	Ver activos
+locations_assets_title	Activos en %1$s
+locations_asset_not_available	No disponible actualmente
+sync_title	Sincronización en la nube
+sync_running	Sincronizando…
+sync_conflict	Conflicto de sincronización. Tus cambios están a salvo en este dispositivo.
+sync_local_only	Algunos dispositivos solo están en este teléfono. Revísalos antes de reinstalar.
+sync_pending	Cambios pendientes de subir
+sync_checked	Todo está sincronizado
+sync_incomplete	Sincronización incompleta. Los cambios están guardados en este teléfono y se reintentará.
+sync_explainer	Los dispositivos, personas, custodia, reparaciones, licencias, reservas, préstamos, stock y datos de compra se sincronizan con tu cuenta de Google. Por ahora, el archivo y la subida de dispositivos asignados se quedan en este teléfono.
+sync_resume	Activar sincronización
+sync_pause	Pausar sincronización
+sync_status_conflict	Conflicto de sincronización
+sync_status_local	Activos solo locales
+sync_status_retry	Reintento pendiente
+sync_status_pending	Cambios pendientes
+sync_status_checked	Activos comprobados
+update_available_title	Actualización de Trackora disponible
+update_available_message	La versión %1$d está disponible para tu dispositivo en Google Play. Guarda el trabajo pendiente antes de actualizar.
+update_open_play	Abrir Google Play
+update_later	Más tarde
+update_open_failed	No se pudo abrir Google Play. Inténtalo de nuevo o abre Play Store manualmente.
+update_section	Actualizaciones de la aplicación
+update_installed_version	Versión instalada: %1$s (compilación %2$d)
+update_check_action	Buscar actualizaciones en Google Play

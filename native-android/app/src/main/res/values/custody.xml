@@ -1,7 +1,7 @@
 <resources>
     <string name="custody_title">Custody</string>
     <string name="custody_back">Back</string>
-    <string name="custody_local_notice">Signed custody and return records are stored on this device for the current workspace. Cloud custody sync is not enabled yet.</string>
+    <string name="custody_local_notice">Signed custody and return records are saved on this device and sync to your Google account when cloud sync is on.</string>
     <string name="custody_new_handover">New signed handover</string>
     <string name="custody_return">Signed return</string>
     <string name="custody_active">Currently assigned</string>

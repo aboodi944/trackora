@@ -33,7 +33,7 @@
     <string name="loans_empty_out">لا توجد أجهزة خارج المخزون. سلّم الأجهزة من شاشة العهدة أولًا.</string>
     <string name="loans_empty_returned">لا توجد إعارات مُرجعة بعد.</string>
     <string name="loans_no_matches">لا توجد نتائج.</string>
-    <string name="loans_local_notice">تُحفظ الإعارات على هذا الجهاز. مزامنة الإعارات السحابية غير مفعّلة.</string>
+    <string name="loans_local_notice">تُحفظ الإعارات على هذا الجهاز وتتم مزامنتها مع حساب Google عند تشغيل المزامنة السحابية.</string>
     <string name="loans_error_date">أدخل تاريخًا صحيحًا، اليوم أو بعده.</string>
     <string name="loans_error_not_out">لم يعد هذا الجهاز خارج المخزون. حدّث القائمة.</string>
     <string name="loans_error_extensions">وصلت هذه الإعارة إلى الحد الأقصى للتمديد.</string>

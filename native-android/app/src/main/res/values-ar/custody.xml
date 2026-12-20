@@ -1,7 +1,7 @@
 <resources>
     <string name="custody_title">الحيازة</string>
     <string name="custody_back">رجوع</string>
-    <string name="custody_local_notice">تُحفظ سجلات التسليم والإرجاع الموقّعة على هذا الجهاز لمساحة العمل الحالية. مزامنة الحيازة السحابية غير مفعّلة بعد.</string>
+    <string name="custody_local_notice">تُحفظ سجلات التسليم والإرجاع الموقّعة على هذا الجهاز وتتم مزامنتها مع حساب Google عند تشغيل المزامنة السحابية.</string>
     <string name="custody_new_handover">تسليم موقّع جديد</string>
     <string name="custody_return">إرجاع موقّع</string>
     <string name="custody_active">المعدات المسلّمة حاليًا</string>

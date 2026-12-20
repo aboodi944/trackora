@@ -33,7 +33,7 @@
     <string name="repairs_logged_badge">سُجّلت بعد الإنجاز</string>
     <string name="repairs_show_activity">عرض سجل التحديثات</string>
     <string name="repairs_hide_activity">إخفاء سجل التحديثات</string>
-    <string name="repairs_local_notice">تُحفظ سجلات الصيانة على هذا الجهاز. مزامنة الصيانة السحابية غير مفعّلة.</string>
+    <string name="repairs_local_notice">تُحفظ سجلات الصيانة على هذا الجهاز وتتم مزامنتها مع حساب Google عند تشغيل المزامنة السحابية.</string>
     <string name="repairs_loading">جارٍ التحميل…</string>
     <string name="repairs_error_issue">اكتب وصف المشكلة.</string>
     <string name="repairs_error_technician">عيّن فنيًا لبدء العمل.</string>

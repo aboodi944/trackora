@@ -33,7 +33,7 @@
     <string name="repairs_logged_badge">Logged after completion</string>
     <string name="repairs_show_activity">Show activity</string>
     <string name="repairs_hide_activity">Hide activity</string>
-    <string name="repairs_local_notice">Repair records are stored on this device. Cloud repair sync is not enabled.</string>
+    <string name="repairs_local_notice">Repair records are saved on this device and sync to your Google account when cloud sync is on.</string>
     <string name="repairs_loading">Loading…</string>
     <string name="repairs_error_issue">Describe the issue.</string>
     <string name="repairs_error_technician">Assign a technician to start work.</string>

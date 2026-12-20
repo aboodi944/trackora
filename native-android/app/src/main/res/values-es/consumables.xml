@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stock_title">Consumibles</string>
+    <string name="stock_back">Atrás</string>
+    <string name="stock_needs_attention">Requiere atención · %1$d con poco stock</string>
+    <string name="stock_local_notice">El stock y el historial de movimientos se guardan en este dispositivo para este espacio de trabajo.</string>
+    <string name="stock_add">Añadir consumible</string>
+    <string name="stock_name">Nombre del artículo *</string>
+    <string name="stock_location">Ubicación *</string>
+    <string name="stock_opening">Cantidad inicial *</string>
+    <string name="stock_minimum">Stock mínimo *</string>
+    <string name="stock_save_item">Guardar artículo</string>
+    <string name="stock_cancel">Cancelar</string>
+    <string name="stock_search">Artículo o ubicación</string>
+    <string name="stock_on_hand">Disponible %1$d · Mínimo %2$d</string>
+    <string name="stock_low">Poco stock</string>
+    <string name="stock_in">Entrada</string>
+    <string name="stock_out">Salida</string>
+    <string name="stock_edit_minimum">Cambiar mínimo</string>
+    <string name="stock_amount">Cantidad *</string>
+    <string name="stock_confirm">Confirmar movimiento</string>
+    <string name="stock_save_minimum">Guardar mínimo</string>
+    <string name="stock_history">Historial de movimientos · %1$d</string>
+    <string name="stock_hide_history">Ocultar historial</string>
+    <string name="stock_movement">%1$s · disponible %2$d · %3$s</string>
+    <string name="stock_saved">Stock guardado.</string>
+    <string name="stock_empty">Aún no hay consumibles.</string>
+    <string name="stock_empty_low">No hay artículos por debajo del stock mínimo.</string>
+    <string name="stock_no_matches">Sin resultados.</string>
+    <string name="stock_error_name">Introduce un nombre de artículo.</string>
+    <string name="stock_error_location">Introduce una ubicación.</string>
+    <string name="stock_error_long">El nombre o la ubicación es demasiado largo.</string>
+    <string name="stock_error_number">Introduce un número entero, 0 o mayor.</string>
+    <string name="stock_error_duplicate">Ese artículo ya existe en esta ubicación.</string>
+    <string name="stock_error_insufficient">La salida supera la cantidad actual.</string>
+    <string name="stock_error_full">Este artículo alcanzó el límite de su historial de movimientos.</string>
+    <string name="stock_error_stale">El artículo cambió. Actualiza la lista.</string>
+    <string name="stock_error_workspace">El espacio de trabajo cambió. No se guardó nada.</string>
+    <string name="stock_error_storage">No se pudieron cargar ni guardar los registros de stock.</string>
+</resources>

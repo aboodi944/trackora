@@ -9,4 +9,13 @@
     <string name="scan_no_match">لم يتم العثور على أصل يطابق الرمز الممسوح.</string>
     <string name="scan_multiple_matches">توجد عدة أصول تطابق هذا الرمز. اختر واحدًا:</string>
     <string name="asset_length_limit">الحد الأقصى لعدد الأحرف هو %1$d</string>
+    <string name="label_print_title">طباعة الملصق</string>
+    <string name="label_print_failed">تعذرت الطباعة. جرّب حفظ ملف PDF.</string>
+    <string name="label_saved">تم حفظ الملصق</string>
+    <string name="label_save_failed">تعذر حفظ الملصق</string>
+    <string name="label_size_mm">حجم الملصق بالملليمتر</string>
+    <string name="label_copies">عدد النسخ</string>
+    <string name="label_picker_failed">تعذر فتح الحفظ</string>
+    <string name="label_save_pdf">حفظ PDF</string>
+    <string name="label_print_action">طباعة</string>
 </resources>

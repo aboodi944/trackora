@@ -224,7 +224,7 @@
     <!-- Workspace locations and transfers -->
     <string name="locations_title">Locations &amp; transfers</string>
     <string name="locations_back">Back</string>
-    <string name="locations_local_only">Location records and transfer history are stored on this device for the current workspace. Asset changes use the normal pending sync queue; location records and history are not cloud-synced yet.</string>
+    <string name="locations_local_only">Locations and transfer history are saved on this device and sync to your Google account when cloud sync is on.</string>
     <string name="locations_add">Add location</string>
     <string name="locations_edit">Edit</string>
     <string name="locations_save">Save location</string>

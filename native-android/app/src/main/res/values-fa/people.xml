@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_title">افراد</string>
+    <string name="people_back">بازگشت</string>
+    <string name="people_add">افزودن کارمند</string>
+    <string name="people_local_only">سوابق کارکنان روی این دستگاه ذخیره می‌شوند و وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شوند. این سوابق واگذاری دارایی‌ها را تغییر نمی‌دهند.</string>
+    <string name="people_search">جستجوی نام، شناسه، ایمیل یا واحد</string>
+    <string name="people_active">فعال</string>
+    <string name="people_archived">بایگانی‌شده</string>
+    <string name="people_empty">کارمندی مطابق نیست</string>
+    <string name="people_name">نام کامل (الزامی)</string>
+    <string name="people_id">شناسه کارمند</string>
+    <string name="people_id_value">شناسه کارمند: %1$s</string>
+    <string name="people_email">ایمیل کاری</string>
+    <string name="people_department">واحد</string>
+    <string name="people_notes">یادداشت‌ها</string>
+    <string name="people_edit">ویرایش</string>
+    <string name="people_archive">بایگانی</string>
+    <string name="people_restore">بازیابی</string>
+    <string name="people_archive_confirm">%1$s بایگانی شود؟ سابقه او در بایگانی‌شده‌ها باقی می‌ماند.</string>
+    <string name="people_restore_confirm">%1$s به فهرست فعال بازگردانده شود؟</string>
+    <string name="people_save">ذخیره</string>
+    <string name="people_cancel">لغو</string>
+    <string name="people_retry">بارگذاری دوباره</string>
+    <string name="people_invalid">یک نام و در صورت وارد کردن، یک ایمیل معتبر وارد کنید. طول فیلدها را بررسی کنید.</string>
+    <string name="people_duplicate">این شناسه کارمند یا ایمیل از قبل وجود دارد، از جمله در سوابق بایگانی‌شده.</string>
+    <string name="people_stale">این سابقه تغییر کرده است. دوباره بازش کنید و تلاش کنید.</string>
+    <string name="people_storage_error">دسترسی به فهرست کارکنان ممکن نیست. دوباره تلاش کنید.</string>
+    <string name="people_in_custody">این فرد هنوز تجهیزات واگذارشده دارد. پیش از بایگانی، آن‌ها را بازپس بگیرید.</string>
+</resources>

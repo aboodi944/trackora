@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_title">Synchronisation cloud</string>
+    <string name="sync_running">Synchronisation…</string>
+    <string name="sync_conflict">Conflit de synchronisation. Vos modifications sont préservées sur cet appareil.</string>
+    <string name="sync_local_only">Certains appareils ne sont que sur ce téléphone. Vérifiez-les avant de réinstaller.</string>
+    <string name="sync_pending">Modifications en attente d\'envoi</string>
+    <string name="sync_checked">Tout est synchronisé</string>
+    <string name="sync_incomplete">Synchronisation incomplète. Les modifications sont enregistrées sur ce téléphone et une nouvelle tentative aura lieu.</string>
+    <string name="sync_explainer">Les appareils, personnes, prises en charge, réparations, licences, réservations, prêts, stock et données d\'achat sont synchronisés avec votre compte Google. Pour l\'instant, l\'archivage et l\'envoi des appareils attribués restent sur ce téléphone.</string>
+    <string name="sync_resume">Activer la synchronisation</string>
+    <string name="sync_pause">Suspendre la synchronisation</string>
+    <string name="sync_status_conflict">Conflit de synchronisation</string>
+    <string name="sync_status_local">Actifs uniquement locaux</string>
+    <string name="sync_status_retry">Nouvelle tentative en attente</string>
+    <string name="sync_status_pending">Modifications en attente</string>
+    <string name="sync_status_checked">Actifs vérifiés</string>
+</resources>

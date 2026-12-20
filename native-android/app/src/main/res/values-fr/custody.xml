@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custody_title">Prise en charge</string>
+    <string name="custody_back">Retour</string>
+    <string name="custody_local_notice">Les remises et retours signés sont enregistrés sur cet appareil et synchronisés avec votre compte Google lorsque la synchronisation cloud est activée.</string>
+    <string name="custody_new_handover">Nouvelle remise signée</string>
+    <string name="custody_return">Retour signé</string>
+    <string name="custody_active">Attribué actuellement</string>
+    <string name="custody_active_empty">Aucun équipement n\'est attribué actuellement.</string>
+    <string name="custody_history">Historique inaltérable</string>
+    <string name="custody_history_empty">Aucun document de prise en charge pour l\'instant.</string>
+    <string name="custody_need_person">Ajoutez une personne active avant de créer une remise.</string>
+    <string name="custody_need_asset">Aucun actif disponible ne peut être remis.</string>
+    <string name="custody_choose_asset">Sélectionnez un actif disponible</string>
+    <string name="custody_choose_person">Sélectionnez une personne</string>
+    <string name="custody_condition">État de l\'équipement *</string>
+    <string name="custody_notes">Éléments inclus et notes</string>
+    <string name="custody_custodian_signature">Signature du détenteur *</string>
+    <string name="custody_issuer_name">Remis ou reçu par *</string>
+    <string name="custody_issuer_signature">Signature de l\'émetteur / du réceptionnaire *</string>
+    <string name="custody_clear_signature">Effacer la signature</string>
+    <string name="custody_confirm">Enregistrer le document signé</string>
+    <string name="custody_handover">Remise d\'équipement</string>
+    <string name="custody_record_code">Code du document : %1$s</string>
+    <string name="custody_handover_reference">Référence de remise : %1$s</string>
+    <string name="custody_save_pdf">Enregistrer le PDF</string>
+    <string name="custody_pdf_saved">PDF de prise en charge enregistré.</string>
+    <string name="custody_pdf_failed">Impossible d\'enregistrer le PDF de prise en charge.</string>
+    <string name="custody_storage_error">Impossible de terminer l\'action de prise en charge. Réessayez.</string>
+    <string name="custody_invalid">Renseignez l\'état, les deux signatures et le nom de l\'émetteur.</string>
+    <string name="custody_person_unavailable">La personne sélectionnée n\'est plus disponible.</string>
+    <string name="custody_asset_unavailable">L\'actif sélectionné n\'est plus disponible.</string>
+    <string name="custody_already_assigned">Cet actif est déjà attribué.</string>
+    <string name="custody_stale">Le document de prise en charge a changé. Rechargez et réessayez.</string>
+    <string name="custody_workspace_changed">L\'espace de travail a changé. L\'action de prise en charge a été interrompue.</string>
+    <string name="custody_choose_assets">Sélectionnez des équipements (un ou plusieurs)</string>
+    <string name="custody_selected_count">Sélectionnés : %1$d sur %2$d maximum</string>
+    <string name="custody_batch_reference">Référence du lot : %1$s</string>
+    <string name="custody_shared_signature_notice">Les deux signatures et l\'état/les notes s\'appliquent à chaque élément sélectionné. Utilisez des documents séparés pour des états différents.</string>
+    <string name="custody_remove_unavailable">Retirer l\'élément indisponible : %1$s</string>
+    <string name="custody_save_batch_pdf">Enregistrer le PDF du lot (%1$d éléments)</string>
+    <string name="custody_batch_unavailable">Lot indisponible ou espace de travail modifié. Aucun document n\'a été créé.</string>
+</resources>

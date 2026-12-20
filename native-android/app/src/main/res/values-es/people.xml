@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_title">Personas</string>
+    <string name="people_back">Atrás</string>
+    <string name="people_add">Añadir empleado</string>
+    <string name="people_local_only">Los registros de empleados se guardan en este dispositivo y se sincronizan con tu cuenta de Google cuando la sincronización en la nube está activada. No cambian las asignaciones de activos.</string>
+    <string name="people_search">Buscar nombre, ID, correo o departamento</string>
+    <string name="people_active">Activos</string>
+    <string name="people_archived">Archivados</string>
+    <string name="people_empty">No hay empleados que coincidan</string>
+    <string name="people_name">Nombre completo (obligatorio)</string>
+    <string name="people_id">ID de empleado</string>
+    <string name="people_id_value">ID de empleado: %1$s</string>
+    <string name="people_email">Correo de trabajo</string>
+    <string name="people_department">Departamento</string>
+    <string name="people_notes">Notas</string>
+    <string name="people_edit">Editar</string>
+    <string name="people_archive">Archivar</string>
+    <string name="people_restore">Restaurar</string>
+    <string name="people_archive_confirm">¿Archivar a %1$s? Su registro quedará en Archivados.</string>
+    <string name="people_restore_confirm">¿Restaurar a %1$s al directorio activo?</string>
+    <string name="people_save">Guardar</string>
+    <string name="people_cancel">Cancelar</string>
+    <string name="people_retry">Recargar</string>
+    <string name="people_invalid">Introduce un nombre y un correo válido si lo indicas. Revisa la longitud de los campos.</string>
+    <string name="people_duplicate">Este ID de empleado o correo ya existe, incluidos los registros archivados.</string>
+    <string name="people_stale">Este registro cambió. Vuelve a abrirlo e inténtalo de nuevo.</string>
+    <string name="people_storage_error">No se puede acceder al directorio de empleados. Inténtalo de nuevo.</string>
+    <string name="people_in_custody">Esta persona aún tiene equipos asignados. Devuélvelos antes de archivarla.</string>
+</resources>

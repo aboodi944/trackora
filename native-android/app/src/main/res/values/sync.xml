@@ -10,4 +10,9 @@
     <string name="sync_explainer">Devices, people, custody, repairs, licenses, reservations, loans, stock and purchase details sync to your Google account. Archiving and assigned-device uploads stay on this phone for now.</string>
     <string name="sync_resume">Turn on sync</string>
     <string name="sync_pause">Pause sync</string>
+    <string name="sync_status_conflict">Sync conflict</string>
+    <string name="sync_status_local">Local-only assets</string>
+    <string name="sync_status_retry">Retry pending</string>
+    <string name="sync_status_pending">Changes pending</string>
+    <string name="sync_status_checked">Assets checked</string>
 </resources>

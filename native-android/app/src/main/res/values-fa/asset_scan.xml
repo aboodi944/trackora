@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_asset_tag">اسکن برچسب دارایی</string>
+    <string name="scan_serial">اسکن شماره سریال</string>
+    <string name="scan_to_find">اسکن برای یافتن</string>
+    <string name="scan_unavailable">اسکنر در دسترس نیست. مقدار را دستی وارد کنید یا خدمات Google Play را بررسی کنید.</string>
+    <string name="scan_invalid">کد نامعتبر یا بیش از حد طولانی است. برچسب را بررسی و دوباره تلاش کنید.</string>
+    <string name="scan_use">استفاده از مقدار</string>
+    <string name="scan_cancel">لغو</string>
+    <string name="scan_no_match">هیچ دارایی با کد اسکن‌شده پیدا نشد.</string>
+    <string name="scan_multiple_matches">چند دارایی با این کد مطابقت دارند. یکی را انتخاب کنید:</string>
+    <string name="asset_length_limit">حداکثر %1$d نویسه</string>
+    <string name="label_print_title">چاپ برچسب</string>
+    <string name="label_print_failed">چاپ در دسترس نیست. ذخیره PDF را امتحان کنید.</string>
+    <string name="label_saved">برچسب ذخیره شد</string>
+    <string name="label_save_failed">ذخیره برچسب ممکن نشد</string>
+    <string name="label_size_mm">اندازه برچسب به میلی‌متر</string>
+    <string name="label_copies">تعداد نسخه</string>
+    <string name="label_picker_failed">باز کردن انتخابگر فایل ممکن نشد</string>
+    <string name="label_save_pdf">ذخیره PDF</string>
+    <string name="label_print_action">چاپ</string>
+</resources>

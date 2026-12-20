@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="branding_title">Marca de la empresa</string>
+    <string name="branding_notice">Se usa en los nuevos PDF de custodia firmados de este espacio de trabajo. Cada registro firmado conserva su marca original. Se sincroniza con tu cuenta de Google cuando la sincronización en la nube está activada.</string>
+    <string name="branding_company_name">Nombre de la empresa</string>
+    <string name="branding_choose_logo">Elegir logotipo</string>
+    <string name="branding_replace_logo">Reemplazar logotipo</string>
+    <string name="branding_remove_logo">Quitar logotipo</string>
+    <string name="branding_logo_preview">Vista previa del logotipo</string>
+    <string name="branding_save">Guardar marca</string>
+    <string name="branding_saved">Marca de la empresa guardada para este espacio de trabajo.</string>
+    <string name="branding_invalid">Introduce un nombre de empresa válido.</string>
+    <string name="branding_logo_invalid">Elige un logotipo PNG o JPEG válido de hasta 2 MB y 2048 × 2048 píxeles.</string>
+    <string name="branding_stale">La marca cambió. Revisa los valores actuales e inténtalo de nuevo.</string>
+    <string name="branding_workspace_changed">El espacio de trabajo cambió. La marca no se guardó.</string>
+</resources>

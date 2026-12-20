@@ -3,7 +3,7 @@
     <string name="people_title">الموظفون</string>
     <string name="people_back">رجوع</string>
     <string name="people_add">إضافة موظف</string>
-    <string name="people_local_only">يتم حفظ سجلات الموظفين على هذا الجهاز فقط. لا تتم مزامنتها ولا تغيّر تعيين الأصول.</string>
+    <string name="people_local_only">تُحفظ سجلات الموظفين على هذا الجهاز وتتم مزامنتها مع حساب Google عند تشغيل المزامنة السحابية. ولا تغيّر تعيين الأصول.</string>
     <string name="people_search">البحث بالاسم أو الرقم أو البريد أو القسم</string>
     <string name="people_active">نشط</string>
     <string name="people_archived">مؤرشف</string>

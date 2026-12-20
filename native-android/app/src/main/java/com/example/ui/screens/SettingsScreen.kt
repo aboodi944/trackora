@@ -82,7 +82,6 @@ fun SettingsScreen(
     val currentWorkspace = state.scope
     val pendingMutations = state.pendingMutationCount
     val sync by viewModel.testSync.collectAsStateWithLifecycle()
-    val ar = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     val accountSync = if (currentWorkspace is WorkspaceScope.Account) sync else AssetViewModel.TestSync.OFF
     val context = LocalContext.current
     val isGoogleSignInConfigured = remember {
@@ -322,13 +321,13 @@ fun SettingsScreen(
                             label = stringResource(R.string.settings_cloud_status),
                             value = when (accountSync) {
                                 AssetViewModel.TestSync.OFF -> stringResource(R.string.settings_cloud_status_value)
-                                AssetViewModel.TestSync.RUNNING -> if (ar) "جارٍ المزامنة…" else "Syncing…"
-                                AssetViewModel.TestSync.CONFLICT -> if (ar) "تعارض في المزامنة" else "Sync conflict"
-                                AssetViewModel.TestSync.LOCAL_ONLY -> if (ar) "أصول محلية فقط" else "Local-only assets"
-                                AssetViewModel.TestSync.PENDING -> if (ar) "بانتظار إعادة المحاولة" else "Retry pending"
+                                AssetViewModel.TestSync.RUNNING -> stringResource(R.string.sync_running)
+                                AssetViewModel.TestSync.CONFLICT -> stringResource(R.string.sync_status_conflict)
+                                AssetViewModel.TestSync.LOCAL_ONLY -> stringResource(R.string.sync_status_local)
+                                AssetViewModel.TestSync.PENDING -> stringResource(R.string.sync_status_retry)
                                 AssetViewModel.TestSync.CHECKED -> if (pendingMutations > 0) {
-                                    if (ar) "تغييرات معلّقة" else "Changes pending"
-                                } else if (ar) "تم فحص الأصول" else "Assets checked"
+                                    stringResource(R.string.sync_status_pending)
+                                } else stringResource(R.string.sync_status_checked)
                             },
                             valueTag = "settings_sync_status"
                         )
@@ -378,6 +377,8 @@ fun SettingsScreen(
                         }
                     }
                 }
+
+                LanguageCard()
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -495,6 +496,51 @@ private fun MenuGroup(title: String, rows: List<Triple<String, Pair<Int, Int>, (
                     Text(stringResource(labels.first), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(labels.second), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageCard() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val current = androidx.compose.runtime.remember { com.example.ui.AppLanguage.current(context) }
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag("language_card"),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp).selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.language_section),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.semantics { heading() }
+            )
+            val options = listOf("" to stringResource(R.string.language_system)) + com.example.ui.AppLanguage.supported
+            options.forEach { (tag, label) ->
+                val selected = tag == current
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .selectable(selected, role = Role.RadioButton) {
+                            if (!selected && com.example.ui.AppLanguage.set(context, tag)) {
+                                var c = context
+                                while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+                                (c as? android.app.Activity)?.recreate()
+                            }
+                        }
+                        .testTag("language_${tag.ifEmpty { "system" }}")
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = selected, onClick = null)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(label, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

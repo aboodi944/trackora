@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_available_title">Trackora のアップデートがあります</string>
+    <string name="update_available_message">ビルド %1$d が Google Play でお使いの端末向けに公開されています。アップデートの前に作業中の内容を保存してください。</string>
+    <string name="update_open_play">Google Play を開く</string>
+    <string name="update_later">後で</string>
+    <string name="update_open_failed">Google Play を開けませんでした。もう一度お試しいただくか、Play ストアを手動で開いてください。</string>
+    <string name="update_section">アプリのアップデート</string>
+    <string name="update_installed_version">インストール済みバージョン: %1$s (ビルド %2$d)</string>
+    <string name="update_check_action">Google Play でアップデートを確認</string>
+</resources>

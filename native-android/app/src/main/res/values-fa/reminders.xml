@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminders_title">یادآورها</string>
+    <string name="reminders_back">بازگشت</string>
+    <string name="reminders_summary">نیازمند اقدام · %1$d · پیش رو · %2$d</string>
+    <string name="reminders_all">همه</string>
+    <string name="reminders_kind_pickup">تحویل‌ها</string>
+    <string name="reminders_kind_loan">امانت‌ها</string>
+    <string name="reminders_kind_license">تمدیدها</string>
+    <string name="reminders_kind_stock">موجودی</string>
+    <string name="reminders_pickup_today">مهلت تحویل از %1$s باز است</string>
+    <string name="reminders_pickup_in">تحویل تا %1$d روز دیگر · %2$s</string>
+    <string name="reminders_loan_overdue">بازگشت %1$d روز دیرکرد دارد · %2$s</string>
+    <string name="reminders_loan_due">بازگشت تا %1$d روز دیگر · %2$s</string>
+    <string name="reminders_license_expired">تمدید %1$d روز پیش گذشته است · %2$s</string>
+    <string name="reminders_license_due">تمدید تا %1$d روز دیگر · %2$s</string>
+    <string name="reminders_stock_out">ناموجود</string>
+    <string name="reminders_stock_low">%1$d زیر حداقل</string>
+    <string name="reminders_open">باز کردن</string>
+    <string name="reminders_empty">در حال حاضر چیزی نیازمند توجه نیست.</string>
+    <string name="reminders_local_notice">بر اساس سوابق ذخیره‌شده روی این دستگاه.</string>
+</resources>

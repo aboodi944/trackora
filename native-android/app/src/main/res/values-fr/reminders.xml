@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminders_title">Rappels</string>
+    <string name="reminders_back">Retour</string>
+    <string name="reminders_summary">À traiter · %1$d · À venir · %2$d</string>
+    <string name="reminders_all">Tous</string>
+    <string name="reminders_kind_pickup">Retraits</string>
+    <string name="reminders_kind_loan">Prêts</string>
+    <string name="reminders_kind_license">Renouvellements</string>
+    <string name="reminders_kind_stock">Stock</string>
+    <string name="reminders_pickup_today">Retrait possible depuis le %1$s</string>
+    <string name="reminders_pickup_in">Retrait dans %1$d jours · %2$s</string>
+    <string name="reminders_loan_overdue">Retour en retard de %1$d jours · %2$s</string>
+    <string name="reminders_loan_due">Retour dans %1$d jours · %2$s</string>
+    <string name="reminders_license_expired">Renouvellement dépassé depuis %1$d jours · %2$s</string>
+    <string name="reminders_license_due">Renouvellement dans %1$d jours · %2$s</string>
+    <string name="reminders_stock_out">Rupture de stock</string>
+    <string name="reminders_stock_low">%1$d sous le minimum</string>
+    <string name="reminders_open">Ouvrir</string>
+    <string name="reminders_empty">Rien ne nécessite votre attention pour le moment.</string>
+    <string name="reminders_local_notice">Établi à partir des données enregistrées sur cet appareil.</string>
+</resources>

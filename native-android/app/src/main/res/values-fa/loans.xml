@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loans_title">امانت‌ها</string>
+    <string name="loans_back">بازگشت</string>
+    <string name="loans_overdue_count">دیرکرد · %1$d</string>
+    <string name="loans_due_soon_count">سررسید تا ۳ روز · %1$d</string>
+    <string name="loans_tab_out">در امانت · %1$d</string>
+    <string name="loans_tab_returned">بازگشته</string>
+    <string name="loans_search">دستگاه یا فرد</string>
+    <string name="loans_hint">دستگاه‌ها فقط از طریق تحویل امانی و با امضا خارج و بازگردانده می‌شوند. امانت‌ها یک تاریخ بازگشت اضافه می‌کنند.</string>
+    <string name="loans_no_date">بدون تاریخ بازگشت</string>
+    <string name="loans_return_by">بازگشت تا %1$s</string>
+    <string name="loans_days_left">%1$d روز باقی مانده</string>
+    <string name="loans_due_today">سررسید امروز</string>
+    <string name="loans_overdue_by">%1$d روز دیرکرد</string>
+    <string name="loans_extended">%1$d× تمدید شده</string>
+    <string name="loans_set_date">تعیین تاریخ بازگشت</string>
+    <string name="loans_change_date">تمدید یا تغییر</string>
+    <string name="loans_remove_date">حذف تاریخ</string>
+    <string name="loans_editor_title">تاریخ بازگشت</string>
+    <string name="loans_due_field">بازگشت تا (YYYY-MM-DD) *</string>
+    <string name="loans_plus_7">+۷ روز</string>
+    <string name="loans_plus_14">+۱۴ روز</string>
+    <string name="loans_plus_30">+۳۰ روز</string>
+    <string name="loans_save">ذخیره تاریخ</string>
+    <string name="loans_cancel">لغو</string>
+    <string name="loans_saved">تاریخ بازگشت ذخیره شد.</string>
+    <string name="loans_removed">تاریخ بازگشت حذف شد.</string>
+    <string name="loans_returned_on_time">به‌موقع بازگشت · %1$s</string>
+    <string name="loans_returned_late">با %1$d روز تأخیر بازگشت · %2$s</string>
+    <string name="loans_returned_unknown">بازگشته</string>
+    <string name="loans_was_due">سررسید %1$s بود</string>
+    <string name="loans_empty_out">هیچ دستگاهی در امانت نیست. ابتدا تجهیزات را در تحویل امانی تحویل دهید.</string>
+    <string name="loans_empty_returned">هنوز امانت بازگشته‌ای وجود ندارد.</string>
+    <string name="loans_no_matches">موردی یافت نشد.</string>
+    <string name="loans_local_notice">امانت‌ها روی این دستگاه ذخیره می‌شوند و وقتی همگام‌سازی ابری روشن است با حساب Google شما همگام می‌شوند.</string>
+    <string name="loans_error_date">یک تاریخ معتبر، امروز یا بعد از آن، وارد کنید.</string>
+    <string name="loans_error_not_out">این دستگاه دیگر در امانت نیست. فهرست را تازه کنید.</string>
+    <string name="loans_error_extensions">این امانت به سقف تمدید رسیده است.</string>
+    <string name="loans_error_same">این همان تاریخ بازگشت فعلی است.</string>
+    <string name="loans_error_stale">امانت تغییر کرده است. فهرست را تازه کنید.</string>
+    <string name="loans_error_workspace">فضای کاری تغییر کرد. چیزی ذخیره نشد.</string>
+    <string name="loans_error_storage">بارگذاری یا ذخیره امانت‌ها ممکن نشد.</string>
+</resources>

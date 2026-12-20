@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loans_title">Préstamos</string>
+    <string name="loans_back">Atrás</string>
+    <string name="loans_overdue_count">Atrasados · %1$d</string>
+    <string name="loans_due_soon_count">Vencen en 3 días · %1$d</string>
+    <string name="loans_tab_out">Prestados · %1$d</string>
+    <string name="loans_tab_returned">Devueltos</string>
+    <string name="loans_search">Dispositivo o persona</string>
+    <string name="loans_hint">Los dispositivos salen y vuelven solo mediante Custodia, con firmas. Los préstamos añaden una fecha de devolución.</string>
+    <string name="loans_no_date">Sin fecha de devolución</string>
+    <string name="loans_return_by">Devolver antes del %1$s</string>
+    <string name="loans_days_left">Quedan %1$d días</string>
+    <string name="loans_due_today">Vence hoy</string>
+    <string name="loans_overdue_by">Atrasado %1$d días</string>
+    <string name="loans_extended">Extendido %1$d×</string>
+    <string name="loans_set_date">Fijar fecha de devolución</string>
+    <string name="loans_change_date">Extender o cambiar</string>
+    <string name="loans_remove_date">Quitar fecha</string>
+    <string name="loans_editor_title">Fecha de devolución</string>
+    <string name="loans_due_field">Devolver antes del (AAAA-MM-DD) *</string>
+    <string name="loans_plus_7">+7 días</string>
+    <string name="loans_plus_14">+14 días</string>
+    <string name="loans_plus_30">+30 días</string>
+    <string name="loans_save">Guardar fecha</string>
+    <string name="loans_cancel">Cancelar</string>
+    <string name="loans_saved">Fecha de devolución guardada.</string>
+    <string name="loans_removed">Fecha de devolución eliminada.</string>
+    <string name="loans_returned_on_time">Devuelto a tiempo · %1$s</string>
+    <string name="loans_returned_late">Devuelto con %1$d días de retraso · %2$s</string>
+    <string name="loans_returned_unknown">Devuelto</string>
+    <string name="loans_was_due">Vencía el %1$s</string>
+    <string name="loans_empty_out">No hay dispositivos prestados. Primero entrega equipos en Custodia.</string>
+    <string name="loans_empty_returned">Aún no hay préstamos devueltos.</string>
+    <string name="loans_no_matches">Sin resultados.</string>
+    <string name="loans_local_notice">Los préstamos se guardan en este dispositivo y se sincronizan con tu cuenta de Google cuando la sincronización en la nube está activada.</string>
+    <string name="loans_error_date">Introduce una fecha válida, hoy o posterior.</string>
+    <string name="loans_error_not_out">Este dispositivo ya no está prestado. Actualiza la lista.</string>
+    <string name="loans_error_extensions">Este préstamo alcanzó el límite de extensiones.</string>
+    <string name="loans_error_same">Esa ya es la fecha de devolución.</string>
+    <string name="loans_error_stale">El préstamo cambió. Actualiza la lista.</string>
+    <string name="loans_error_workspace">El espacio de trabajo cambió. No se guardó nada.</string>
+    <string name="loans_error_storage">No se pudieron cargar ni guardar los préstamos.</string>
+</resources>

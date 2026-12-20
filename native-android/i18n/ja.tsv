@@ -1,0 +1,759 @@
+scan_asset_tag	資産タグをスキャン
+scan_serial	シリアル番号をスキャン
+scan_to_find	スキャンして検索
+scan_unavailable	スキャナーを使用できません。値を手動で入力するか、Google Play 開発者サービスを確認してください。
+scan_invalid	コードが無効か長すぎます。ラベルを確認してもう一度お試しください。
+scan_use	この値を使用
+scan_cancel	キャンセル
+scan_no_match	スキャンしたコードに一致する資産が見つかりません。
+scan_multiple_matches	このコードに一致する資産が複数あります。1つ選択してください:
+asset_length_limit	最大 %1$d 文字
+label_print_title	ラベルを印刷
+label_print_failed	印刷できません。PDF 保存をお試しください。
+label_saved	ラベルを保存しました
+label_save_failed	ラベルを保存できませんでした
+label_size_mm	ラベルサイズ (mm)
+label_copies	部数
+label_picker_failed	ファイル選択画面を開けませんでした
+label_save_pdf	PDF を保存
+label_print_action	印刷
+branding_title	会社のブランド
+branding_notice	このワークスペースの新しい署名済み貸与 PDF に使用されます。署名済みの各記録は元のブランドを保持します。クラウド同期がオンのとき Google アカウントと同期されます。
+branding_company_name	会社名
+branding_choose_logo	ロゴを選択
+branding_replace_logo	ロゴを置き換え
+branding_remove_logo	ロゴを削除
+branding_logo_preview	会社ロゴのプレビュー
+branding_save	ブランドを保存
+branding_saved	このワークスペースの会社ブランドを保存しました。
+branding_invalid	有効な会社名を入力してください。
+branding_logo_invalid	2 MB 以下、2048 × 2048 ピクセル以内の有効な PNG または JPEG ロゴを選択してください。
+branding_stale	ブランドが変更されました。現在の値を確認してもう一度お試しください。
+branding_workspace_changed	ワークスペースが変更されました。ブランドは保存されませんでした。
+stock_title	消耗品
+stock_back	戻る
+stock_needs_attention	要確認 · 在庫僅少 %1$d 件
+stock_local_notice	在庫と入出庫履歴は、このワークスペース用にこの端末に保存されます。
+stock_add	消耗品を追加
+stock_name	品目名 *
+stock_location	場所 *
+stock_opening	初期数量 *
+stock_minimum	最小在庫 *
+stock_save_item	品目を保存
+stock_cancel	キャンセル
+stock_search	品目または場所
+stock_on_hand	在庫 %1$d · 最小 %2$d
+stock_low	在庫僅少
+stock_in	入庫
+stock_out	出庫
+stock_edit_minimum	最小在庫を変更
+stock_amount	数量 *
+stock_confirm	入出庫を確定
+stock_save_minimum	最小在庫を保存
+stock_history	入出庫履歴 · %1$d
+stock_hide_history	履歴を隠す
+stock_movement	%1$s · 在庫 %2$d · %3$s
+stock_saved	在庫を保存しました。
+stock_empty	消耗品はまだありません。
+stock_empty_low	最小在庫を下回る品目はありません。
+stock_no_matches	一致するものはありません。
+stock_error_name	品目名を入力してください。
+stock_error_location	場所を入力してください。
+stock_error_long	品目名または場所が長すぎます。
+stock_error_number	0 以上の整数を入力してください。
+stock_error_duplicate	この品目はこの場所にすでに存在します。
+stock_error_insufficient	出庫数が現在の数量を超えています。
+stock_error_full	この品目の入出庫履歴が上限に達しました。
+stock_error_stale	品目が変更されました。一覧を更新してください。
+stock_error_workspace	ワークスペースが変更されました。何も保存されていません。
+stock_error_storage	在庫記録を読み込みまたは保存できませんでした。
+custody_title	貸与管理
+custody_back	戻る
+custody_local_notice	署名済みの貸与・返却記録はこの端末に保存され、クラウド同期がオンのとき Google アカウントと同期されます。
+custody_new_handover	新しい署名付き貸与
+custody_return	署名付き返却
+custody_active	現在貸与中
+custody_active_empty	現在貸与中の機器はありません。
+custody_history	変更不可の履歴
+custody_history_empty	貸与書類はまだありません。
+custody_need_person	貸与を作成する前に、有効な人員を追加してください。
+custody_need_asset	貸与できる利用可能な資産がありません。
+custody_choose_asset	利用可能な資産を選択
+custody_choose_person	人員を選択
+custody_condition	機器の状態 *
+custody_notes	付属品とメモ
+custody_custodian_signature	受領者の署名 *
+custody_issuer_name	貸与者または受取者 *
+custody_issuer_signature	貸与者 / 受取者の署名 *
+custody_clear_signature	署名をクリア
+custody_confirm	署名済み記録を保存
+custody_handover	機器の貸与
+custody_record_code	記録コード: %1$s
+custody_handover_reference	貸与参照番号: %1$s
+custody_save_pdf	PDF を保存
+custody_pdf_saved	貸与 PDF を保存しました。
+custody_pdf_failed	貸与 PDF を保存できませんでした。
+custody_storage_error	貸与操作を完了できませんでした。もう一度お試しください。
+custody_invalid	状態、両方の署名、貸与者名を入力してください。
+custody_person_unavailable	選択した人員は利用できなくなりました。
+custody_asset_unavailable	選択した資産は利用できなくなりました。
+custody_already_assigned	この資産はすでに貸与されています。
+custody_stale	貸与記録が変更されました。再読み込みしてもう一度お試しください。
+custody_workspace_changed	ワークスペースが変更されました。貸与操作を中止しました。
+custody_choose_assets	機器を選択 (1つ以上)
+custody_selected_count	選択済み: %1$d / 最大 %2$d
+custody_batch_reference	一括参照番号: %1$s
+custody_shared_signature_notice	両方の署名と状態・メモは、選択したすべての品目に適用されます。状態が異なる場合は記録を分けてください。
+custody_remove_unavailable	利用できない品目を削除: %1$s
+custody_save_batch_pdf	一括 PDF を保存 (%1$d 件)
+custody_batch_unavailable	一括処理を利用できないか、ワークスペースが変更されました。書類は作成されていません。
+data_title	データとバックアップ
+data_back	戻る
+data_export_title	デバイスをエクスポート
+data_export_body	有効なすべてのデバイスを購入情報とともに、Excel や Google スプレッドシートで開ける CSV ファイルに保存します。
+data_export	CSV をエクスポート
+data_exported	%1$d 台のデバイスをエクスポートしました。
+data_import_title	デバイスをインポート
+data_import_body	テンプレートの列を使用してください。最大 2,000 行、5 MB まで。既存のタグはスキップされ、上書きされません。貸与中のデバイスは貸与管理で引き渡す必要があります。
+data_template	テンプレートをダウンロード
+data_choose_file	CSV ファイルを選択
+data_preview	新規 %1$d · 既存 %2$d · 問題 %3$d
+data_import_confirm	%1$d 台のデバイスをインポート
+data_import_cancel	ファイルを破棄
+data_importing	インポート中 %1$d / %2$d…
+data_imported	インポート %1$d 台 · スキップ %2$d · 失敗 %3$d
+data_import_interrupted	ワークスペースが変更されました。中止前に %1$d 台をインポートしました。
+data_problem_line	行 %1$d · %2$s %3$s
+data_more_problems	ほか %1$d 件
+data_file_too_big	ファイルが 5 MB を超えています。
+data_file_failed	ファイルを読み込みまたは保存できませんでした。
+data_problem_file_empty	ファイルに行がありません。
+data_problem_too_many	2,000 行を超えています。
+data_problem_columns	Asset Tag、Manufacturer、Model のいずれかの列がありません。
+data_problem_extra	余分な列があります。
+data_problem_unreadable	CSV を読み込めませんでした。
+data_problem_tag	資産タグは必須です。
+data_problem_manufacturer	メーカーは必須です。
+data_problem_model	モデルは必須です。
+data_problem_long	値が長すぎます。
+data_problem_status	不明なステータスです。
+data_problem_assigned	貸与中のデバイスは貸与管理で引き渡す必要があります。
+data_problem_date	無効な日付です (YYYY-MM-DD 形式)。
+data_problem_number	取得価額、残存価額、耐用年数が無効です。
+data_problem_duplicate	このファイル内でタグが重複しています。
+backup_title	バックアップ
+backup_body	このワークスペースのすべて (デバイス、人員、貸与、監査、修理、ライセンス、予約、貸出、在庫、購入情報) を1つのファイルに保存し、Google ドライブなどで保管します。
+backup_create	バックアップファイルを作成
+backup_saved	バックアップを保存しました · %1$d 件。
+menu_operations	業務
+menu_data	データとバックアップ
+menu_people_sub	従業員名簿
+menu_custody_sub	署名付きの貸与と返却
+menu_reminders_sub	受け取り、返却、保証、更新、在庫
+menu_loans_sub	返却期限と延滞デバイス
+menu_reservations_sub	空き状況、受け取り日、引き渡し
+menu_repairs_sub	不具合、技術者、修理費用
+menu_locations_sub	拠点、部屋、機器の移動
+menu_stock_sub	在庫レベルと入出庫
+menu_licenses_sub	シート、費用、更新
+menu_data_sub	エクスポート、インポート、バックアップ
+restore_choose	バックアップファイルから復元
+restore_body	復元は空のワークスペースにのみ行われます。既存のデータは置き換えられません。
+restore_summary	このバックアップには %1$d 件の記録があり、うちデバイスは %2$d 台です。
+restore_confirm	このワークスペースに復元
+restore_done	%1$d 件の記録を復元しました。
+restore_not_backup	Trackora 2.0 のバックアップファイルではありません。
+restore_newer	このバックアップは新しいバージョンの Trackora で作成されました。先にアプリを更新してください。
+restore_not_empty	このワークスペースにはすでに記録があります。空のワークスペースに復元してください。
+restore_workspace_changed	ワークスペースが変更されました。復元を中止しました。
+restore_failed	復元に失敗しました。デバイス一覧は変更されていません。
+guide_title	はじめに
+guide_step_1	1. 最初のデバイスを追加またはスキャンするか、CSV リストをインポートします。
+guide_step_2	2. 人員に従業員を追加します。
+guide_step_3	3. 貸与管理で署名とともにデバイスを引き渡します。
+guide_step_4	4. データとバックアップからバックアップファイルを作成します。
+guide_import	CSV からデバイスをインポート
+data_problem_spec	仕様が無効です (MAC または IP アドレス、または値が長すぎます)。
+fin_title	資産価値と保証
+fin_empty	購入情報はまだありません。
+fin_add	購入情報を追加
+fin_edit	購入情報を編集
+fin_purchase_date	購入日 (YYYY-MM-DD)
+fin_warranty	保証期限 (YYYY-MM-DD)
+fin_cost	取得価額
+fin_residual	残存価額
+fin_lifespan	耐用期間 (月)
+fin_save	保存
+fin_cancel	キャンセル
+fin_purchased	購入日 %1$s · 取得価額 %2$s
+fin_book_value	帳簿価額 %1$s · 償却 %2$d%%
+fin_fully_depreciated	償却済み · 残存価額 %1$s
+fin_monthly	月額 %1$s · %2$d か月
+fin_warranty_active	保証期限 %1$s
+fin_warranty_expiring	保証終了まであと %1$d 日 · %2$s
+fin_warranty_expired	保証終了 %1$s
+fin_no_warranty	保証期限なし
+fin_saved	購入情報を保存しました。
+fin_local_notice	この端末に保存されています。
+fin_error_purchase	有効な購入日を入力するか、空欄のままにしてください。
+fin_error_warranty	有効な保証期限を入力するか、空欄のままにしてください。
+fin_error_cost	小数点以下 3 桁までの有効な取得価額を入力してください。
+fin_error_residual	小数点以下 3 桁までの有効な残存価額を入力してください。
+fin_error_residual_above	残存価額は取得価額を超えられません。
+fin_error_lifespan	耐用期間は 1～600 か月にしてください。
+fin_error_stale	デバイスが変更されました。閉じてから開き直してください。
+fin_error_workspace	ワークスペースが変更されました。何も保存されていません。
+fin_error_storage	購入情報を保存できませんでした。
+reminders_kind_warranty	保証
+reminders_warranty_expired	保証が %1$d 日前に終了 · %2$s
+reminders_warranty_due	保証終了まであと %1$d 日 · %2$s
+home_value_totals	帳簿価額 %1$s / 取得価額 %2$s
+home_value_warranty	60 日以内に保証終了 · %1$d · 終了済み · %2$d
+filter_warranty	保証終了間近 · %1$d
+specs_title	仕様
+specs_empty	仕様はまだありません。
+specs_edit	仕様を編集
+specs_processor	プロセッサ
+specs_ram	RAM
+specs_storage	ストレージ
+specs_os	オペレーティングシステム
+specs_mac	MAC アドレス
+specs_ip	IP アドレス
+specs_department	部署
+specs_notes	メモ
+specs_error_long	値が長すぎます。
+specs_error_mac	AA:BB:CC:DD:EE:FF のような MAC アドレスを使用してください。
+specs_error_ip	有効な IPv4 または IPv6 アドレスを入力してください。
+language_section	言語
+language_system	端末の言語
+licenses_title	ソフトウェアライセンス
+licenses_back	戻る
+licenses_add	ライセンスを追加
+licenses_edit	ライセンスを編集
+licenses_seats_summary	使用中 %1$d / %2$d シート
+licenses_annual_spend	年間費用: %1$s
+licenses_attention	%1$d 件の更新に注意が必要
+licenses_empty_title	ソフトウェアライセンスはまだありません
+licenses_empty_body	サブスクリプションや契約を追加して、シート数、年間費用、更新日を管理しましょう。
+licenses_show_archived	アーカイブ済みを表示
+licenses_name	ソフトウェア名 *
+licenses_vendor	ベンダー
+licenses_category	カテゴリ *
+licenses_total_seats	購入シート数 *
+licenses_used_seats	使用シート数
+licenses_annual_cost	年間費用
+licenses_renewal_date	更新日 (YYYY-MM-DD)
+licenses_notes	メモ
+licenses_save	ライセンスを保存
+licenses_cancel	キャンセル
+licenses_archive	アーカイブ
+licenses_restore	復元
+licenses_saved	ライセンスを保存しました。
+licenses_archived_label	アーカイブ済み
+licenses_seats	%1$d / %2$d シート
+licenses_per_year	%1$s / 年
+licenses_renews	更新日 %1$s
+licenses_due_in	更新まであと %1$d 日
+licenses_due_today	本日更新
+licenses_expired	%1$d 日前に期限切れ
+licenses_no_renewal	更新日なし
+licenses_local_notice	ライセンス記録はこの端末に保存され、クラウド同期がオンのとき Google アカウントと同期されます。ライセンスキーは保存されません。
+licenses_category_productivity	生産性
+licenses_category_security	セキュリティ
+licenses_category_devops	DevOps
+licenses_category_design	デザイン
+licenses_category_infrastructure	インフラ
+licenses_error_name	ソフトウェア名を入力してください。
+licenses_error_category	カテゴリを選択してください。
+licenses_error_total	購入シート数は 1～1,000,000 で入力してください。
+licenses_error_used	使用シート数は 0 から購入シート数までにしてください。
+licenses_error_cost	小数点以下 3 桁までの 0 以上の費用を入力してください。
+licenses_error_date	実在する更新日を YYYY-MM-DD 形式で入力するか、空欄のままにしてください。
+licenses_error_long	テキストが長すぎます。短くしてもう一度お試しください。
+licenses_error_stale	このライセンスは変更されました。確認してもう一度お試しください。
+licenses_error_workspace	ワークスペースが変更されました。ライセンスは保存されませんでした。
+licenses_error_storage	ライセンスを読み込みまたは保存できませんでした。
+seats_button	割り当て済みの人員 · %1$d
+seats_hint	割り当てた人員 1 人につき 1 シートを使用します。名前のないシートもライセンスフォームで数えられます。
+seats_assigned	割り当て済み · %1$d
+seats_none	まだ誰も割り当てられていません。
+seats_remove	削除
+seats_add	人員を割り当て
+seats_search	人員を検索
+seats_no_people	一致する人員がいません。人員名簿で追加してください。
+seats_close	完了
+seats_error_full	すべてのシートが使用中です。先にライセンスフォームでシートを追加してください。
+seats_error_assigned	この人員はすでにシートを持っています。
+seats_error_person	この人員は利用できなくなりました。
+seats_error_stale	ライセンスが変更されました。もう一度お試しください。
+seats_error_workspace	ワークスペースが変更されました。何も保存されていません。
+seats_error_storage	シートを保存できませんでした。
+loans_title	貸出
+loans_back	戻る
+loans_overdue_count	延滞 · %1$d
+loans_due_soon_count	3 日以内に期限 · %1$d
+loans_tab_out	貸出中 · %1$d
+loans_tab_returned	返却済み
+loans_search	デバイスまたは人員
+loans_hint	デバイスの貸し出しと返却は、署名付きの貸与管理でのみ行います。貸出では返却期限を追加します。
+loans_no_date	返却期限なし
+loans_return_by	返却期限 %1$s
+loans_days_left	残り %1$d 日
+loans_due_today	本日期限
+loans_overdue_by	%1$d 日延滞
+loans_extended	延長 %1$d 回
+loans_set_date	返却期限を設定
+loans_change_date	延長または変更
+loans_remove_date	期限を削除
+loans_editor_title	返却期限
+loans_due_field	返却期限 (YYYY-MM-DD) *
+loans_plus_7	+7 日
+loans_plus_14	+14 日
+loans_plus_30	+30 日
+loans_save	期限を保存
+loans_cancel	キャンセル
+loans_saved	返却期限を保存しました。
+loans_removed	返却期限を削除しました。
+loans_returned_on_time	期限内に返却 · %1$s
+loans_returned_late	%1$d 日遅れて返却 · %2$s
+loans_returned_unknown	返却済み
+loans_was_due	期限は %1$s でした
+loans_empty_out	貸出中のデバイスはありません。先に貸与管理で機器を引き渡してください。
+loans_empty_returned	返却済みの貸出はまだありません。
+loans_no_matches	一致するものはありません。
+loans_local_notice	貸出はこの端末に保存され、クラウド同期がオンのとき Google アカウントと同期されます。
+loans_error_date	今日以降の有効な日付を入力してください。
+loans_error_not_out	このデバイスは貸出中ではなくなりました。一覧を更新してください。
+loans_error_extensions	この貸出は延長回数の上限に達しました。
+loans_error_same	すでにその日付が返却期限です。
+loans_error_stale	貸出が変更されました。一覧を更新してください。
+loans_error_workspace	ワークスペースが変更されました。何も保存されていません。
+loans_error_storage	貸出を読み込みまたは保存できませんでした。
+people_title	人員
+people_back	戻る
+people_add	従業員を追加
+people_local_only	従業員記録はこの端末に保存され、クラウド同期がオンのとき Google アカウントと同期されます。資産の割り当ては変更されません。
+people_search	名前、ID、メール、部署で検索
+people_active	在籍
+people_archived	アーカイブ済み
+people_empty	一致する従業員はいません
+people_name	氏名 (必須)
+people_id	従業員 ID
+people_id_value	従業員 ID: %1$s
+people_email	勤務先メール
+people_department	部署
+people_notes	メモ
+people_edit	編集
+people_archive	アーカイブ
+people_restore	復元
+people_archive_confirm	%1$s をアーカイブしますか？記録はアーカイブ済みに残ります。
+people_restore_confirm	%1$s を在籍名簿に戻しますか？
+people_save	保存
+people_cancel	キャンセル
+people_retry	再読み込み
+people_invalid	名前と、入力する場合は有効なメールアドレスを入力してください。各項目の長さを確認してください。
+people_duplicate	この従業員 ID またはメールアドレスは、アーカイブ済みを含めすでに存在します。
+people_stale	この記録は変更されました。開き直してもう一度お試しください。
+people_storage_error	従業員名簿にアクセスできません。もう一度お試しください。
+people_in_custody	この人員にはまだ貸与中の機器があります。アーカイブする前に返却してください。
+reminders_title	リマインダー
+reminders_back	戻る
+reminders_summary	要対応 · %1$d · 今後 · %2$d
+reminders_all	すべて
+reminders_kind_pickup	受け取り
+reminders_kind_loan	貸出
+reminders_kind_license	更新
+reminders_kind_stock	在庫
+reminders_pickup_today	%1$s から受け取り可能
+reminders_pickup_in	受け取りまであと %1$d 日 · %2$s
+reminders_loan_overdue	返却が %1$d 日延滞 · %2$s
+reminders_loan_due	返却まであと %1$d 日 · %2$s
+reminders_license_expired	更新日を %1$d 日経過 · %2$s
+reminders_license_due	更新まであと %1$d 日 · %2$s
+reminders_stock_out	在庫切れ
+reminders_stock_low	最小在庫を %1$d 下回る
+reminders_open	開く
+reminders_empty	現在、対応が必要なものはありません。
+reminders_local_notice	この端末に保存された記録をもとに作成しています。
+repairs_title	修理
+repairs_button	修理 (%1$d)
+repairs_report_title	修理チケット
+repairs_new_ticket	新しいチケット
+repairs_update_ticket	チケットを更新
+repairs_log_completed	完了した作業を記録
+repairs_form_new	新しい修理チケット
+repairs_issue	不具合 *
+repairs_technician	技術者
+repairs_technician_required	技術者 *
+repairs_cost	修理費用の合計
+repairs_work_notes	作業メモ
+repairs_work_completed	完了した作業 *
+repairs_release	テスト済みで在庫に戻せる状態
+repairs_open_hint	このチケットを開くと、デバイスは修理中になります。
+repairs_completed_hint	過去の作業を記録します。デバイスのステータスは変わりません。
+repairs_status_label	チケットのステータス
+repairs_status_open	未対応
+repairs_status_in_progress	対応中
+repairs_status_resolved	解決済み
+repairs_save	修理を保存
+repairs_resolve	チケットを解決
+repairs_cancel	キャンセル
+repairs_close	閉じる
+repairs_saved	修理を保存しました。
+repairs_empty	修理履歴はまだありません。
+repairs_not_eligible	チケットを開くには、先にデバイスを在庫に戻してください。
+repairs_unassigned	未割り当て
+repairs_opened_on	開始 %1$s
+repairs_closed_on	終了 %1$s
+repairs_logged_badge	完了後に記録
+repairs_show_activity	アクティビティを表示
+repairs_hide_activity	アクティビティを隠す
+repairs_local_notice	修理記録はこの端末に保存され、クラウド同期がオンのとき Google アカウントと同期されます。
+repairs_loading	読み込み中…
+repairs_error_issue	不具合の内容を入力してください。
+repairs_error_technician	作業を開始するには技術者を割り当ててください。
+repairs_error_note	完了した修理の内容を入力してください。
+repairs_error_cost	小数点以下 3 桁までの 0 以上の費用を入力してください。
+repairs_error_status	有効なチケットのステータスを選択してください。
+repairs_error_long	テキストが長すぎます。短くしてもう一度お試しください。
+repairs_error_unchanged	項目を変更するか、メモを追加してください。
+repairs_error_eligible	修理を開始する前に、デバイスを在庫に戻してください。
+repairs_error_open	このデバイスにはすでに未解決のチケットがあります。
+repairs_error_full	修理履歴が上限に達しました。既存の記録は保持されています。
+repairs_error_stale	このチケットまたはデバイスは変更されました。確認してもう一度お試しください。
+repairs_error_workspace	ワークスペースが変更されました。修理は保存されませんでした。
+repairs_error_storage	修理記録を読み込みまたは保存できませんでした。
+repairs_filter_active	対応中
+repairs_filter_review	要確認
+repairs_filter_resolved	解決済み
+repairs_search	タグ、シリアル、不具合、技術者で検索
+repairs_review_hint	未解決のチケットなしでメンテナンス中。
+repairs_report_empty	表示するものはありません。
+repairs_back	戻る
+reservations_title	予約
+reservations_back	戻る
+reservations_new	新しい予約
+reservations_select_device	デバイスを選択
+reservations_reschedule_title	日程を変更
+reservations_cancel_title	予約をキャンセルしますか？
+reservations_pickup_open	受け取り可能 · %1$d
+reservations_upcoming	今後 · %1$d
+reservations_history	履歴
+reservations_search	デバイスまたは利用者
+reservations_search_devices	タグ、モデル、場所
+reservations_employee	従業員
+reservations_department	部署
+reservations_employee_name	従業員名 *
+reservations_department_name	部署名 *
+reservations_pickup_date	受け取り日 (YYYY-MM-DD) *
+reservations_return_date	返却日 (YYYY-MM-DD) *
+reservations_dates_hint	両日とも含まれます。返却日は終日予約扱いになります。
+reservations_confirm	予約を確定
+reservations_save_dates	新しい日程を保存
+reservations_confirm_cancel	キャンセルを確定
+reservations_keep	予約を維持
+reservations_reschedule	日程を変更
+reservations_cancel_booking	予約をキャンセル
+reservations_mark_handed_over	引き渡し済みにする
+reservations_handover_hint	貸与管理で署名とともにデバイスを引き渡してから、この予約を引き渡し済みにしてください。
+reservations_saved	予約をこの端末に保存しました。
+reservations_cancelled_notice	予約をキャンセルしました。
+reservations_handed_over_notice	予約を引き渡し済みにしました。
+reservations_state_issued	引き渡し済み
+reservations_state_cancelled	キャンセル済み
+reservations_state_expired	期限切れ
+reservations_device_bookings	%1$s · 今後の予約 %2$d 件
+reservations_empty_upcoming	今後の予約はありません。「新しい予約」でデバイスを予約できます。
+reservations_empty_history	過去の予約はまだありません。
+reservations_empty_devices	利用可能なデバイスがありません。検索条件を確認するか、先に貸与中の機器を返却してください。
+reservations_no_matches	一致するものはありません。
+reservations_local_notice	予約はこの端末に保存され、クラウド同期がオンのとき Google アカウントと同期されます。
+reservations_error_recipient	名前を入力してください。
+reservations_error_long	名前が長すぎます。
+reservations_error_dates	日付を確認してください。受け取り日は今日以降、返却日は受け取り日以降にしてください。
+reservations_error_conflict	%1$s～%2$s はすでに予約されています。
+reservations_error_unavailable	デバイスを利用できません。在庫にあり、貸与中や修理中でない必要があります。
+reservations_error_not_handed_over	先に予約期間中に貸与管理でデバイスを引き渡してください。
+reservations_error_full	予約を追加できません。履歴は保持されています。
+reservations_error_stale	予約が変更されました。一覧を更新してください。
+reservations_error_workspace	ワークスペースが変更されました。何も保存されていません。
+reservations_error_storage	予約を読み込みまたは保存できませんでした。
+app_name	Trackora 2.0
+app_tagline	IT 資産管理
+brand_logo_cd	Trackora のバーコード T ロゴ
+nav_home	ホーム
+nav_assets	資産
+nav_settings	その他
+cd_navigate_back	戻る
+cd_switch_workspace	ワークスペースを切り替え
+cd_toggle_filters	フィルタの表示を切り替え
+cd_clear_search	検索をクリア
+workspace	ワークスペース
+workspace_default_name	メインワークスペース
+workspace_default_desc	組織のローカル IT 資産
+workspace_guest_name	ゲストワークスペース
+workspace_guest_desc	この端末上の別の資産リスト
+workspace_guest_notice	ゲストワークスペースは端末内で分離され、メインワークスペースとは別に管理されます。
+switch_workspace	ワークスペースを切り替え
+home_empty_title	ワークスペースの準備ができました
+home_empty_body	最初の資産を追加して、この端末で管理を始めましょう。
+home_overview_title	ワークスペースの資産
+stat_active	有効
+stat_available	利用可能
+stat_assigned	貸与中
+stat_maintenance	メンテナンス
+stat_archived	アーカイブ済み
+offline_local_title	この端末に保存
+offline_local_desc	クラウド同期はオフです。変更はこの端末でのみ利用できます。
+pending_mutations_count	未同期の変更: %1$d
+search_hint	タグ、モデル、シリアル、場所で検索…
+empty_assets	このワークスペースに有効な資産はありません。
+empty_archived_assets	このワークスペースにアーカイブ済みの資産はありません。
+empty_search_assets	現在の検索条件やフィルタに一致する資産はありません。
+filter_active	有効
+filter_archived	アーカイブ済み
+filter_all	すべて
+filter_category_label	カテゴリ
+filter_availability_label	利用状況
+add_asset	資産を追加
+edit_asset	資産を編集
+asset_details	資産の詳細
+serial_prefix	S/N
+archived_badge	アーカイブ済み
+version_badge	v%1$d
+asset_tag	資産タグ
+asset_tag_required	資産タグ *
+asset_tag_supporting	ワークスペース内で一意 (大文字と小文字は区別しません)
+manufacturer	メーカー
+manufacturer_required	メーカー *
+model	モデル
+model_required	モデル *
+serial_number	シリアル番号
+serial_number_supporting	任意 • 先頭のゼロもそのまま保持されます
+location	場所
+location_supporting	任意 • オフィス、ラック、部屋
+category	カテゴリ
+availability	利用状況
+save	資産を保存
+save_changes	変更を保存
+cancel	キャンセル
+not_specified	未指定
+cat_laptop	ノート PC / ワークステーション
+cat_desktop	デスクトップ PC
+cat_server	サーバー / ブレード
+cat_monitor	モニター / ディスプレイ
+cat_mobile	モバイル端末
+cat_network	ネットワーク機器
+cat_peripheral	周辺機器
+cat_other	その他のハードウェア
+status_available	利用可能
+status_assigned	貸与中
+status_maintenance	メンテナンス中
+status_reserved	予約済み
+status_retired	廃棄済み
+status_missing	紛失
+detail_record_metadata	資産情報
+detail_uuid	資産 ID
+detail_version	記録のバージョン
+detail_status_state	記録の状態
+state_active	有効
+state_archived_tombstone	アーカイブ済み
+archive	資産をアーカイブ
+unarchive	資産を復元
+confirm_archive_title	この資産をアーカイブしますか？
+confirm_archive_message	資産 %1$s はアーカイブに移動します。いつでも復元できます。
+confirm_restore_title	この資産を復元しますか？
+confirm_restore_message	資産 %1$s はワークスペースの有効な資産に戻ります。
+confirm_archive_action	アーカイブ
+confirm_restore_action	復元
+unsaved_changes_title	保存していない変更を破棄しますか？
+unsaved_changes_message	この資産に保存していない編集があります。今移動すると変更は破棄されます。
+discard	破棄
+keep_editing	編集を続ける
+error_tag_required	資産タグは必須です。
+error_tag_unique	このタグの資産は現在のワークスペースにすでに存在します。
+error_manufacturer_required	メーカーは必須です。
+error_model_required	モデルは必須です。
+error_stale_version	この資産は他の場所で更新されました (現在 v%1$d)。保存する前に最新データを再読み込みしてください。
+error_asset_not_found	このワークスペースに資産の記録が見つかりません。
+error_custody_required	この資産を人員に割り当てるには貸与管理を使用してください。
+error_custody_locked	割り当てやアーカイブ状態を変更する前に、貸与管理でこの資産を返却してください。
+reload_latest	最新を再読み込み
+settings_title	設定
+settings_identity_section	アプリの詳細
+settings_current_id	インストール済みアプリ ID
+settings_prod_id	本番用 ID (予定)
+settings_debug_id	分離されたデバッグ ID (スタンドアロン)
+settings_storage_section	ストレージと同期
+settings_storage_engine	資産の保存先
+settings_storage_engine_value	この端末
+settings_cloud_status	クラウド同期
+settings_cloud_status_value	オフ
+settings_pending_queue	未同期の変更
+settings_workspaces_section	ワークスペース
+privacy_account_section	プライバシーとアカウント
+privacy_account_description	Trackora のデータの取り扱いを確認したり、Trackora 2.0 アカウントに関連するデータの削除をリクエストしたりできます。
+privacy_policy_action	プライバシーポリシー
+account_deletion_action	アカウントまたはデータの削除をリクエスト
+account_deletion_notice	リクエストを送信してもデータは自動的に削除されません。対象となる Trackora 2.0 のデータを削除する前に、アカウントとデータの範囲を確認します。
+privacy_link_error	このページを開けるブラウザがありません。端末のブラウザを確認してもう一度お試しください。
+sign_in_google	Google でログイン
+signing_in	ログイン中…
+sign_out	ログアウト
+account_workspace_name	Google アカウントのワークスペース
+account_workspace_desc	この端末でのこのアカウントの資産
+auth_status_signed_in	%1$s としてログイン中
+auth_status_signed_out	ログアウトしました。ローカルの資産は引き続き利用できます。
+auth_unavailable	このビルドでは Google ログインを利用できません。資産はオフラインで引き続き利用できます。
+auth_section	Google アカウント
+auth_retry_prompt	ログインに失敗しました。もう一度お試しください。
+auth_retry_action	再試行
+debug_guest_scope	デバッグ専用。ビルド 43 のゲスト資産をこのテストアプリにコピーします。Play 版アプリと元の記録は変更されません。
+debug_guest_import	テスト用ゲスト資産をインポート
+debug_guest_running	ゲスト資産を確認中…
+debug_guest_count	%1$d 件の資産をインポートしました。%2$d 件はすでに存在しました。
+debug_guest_review	資産はインポートされませんでした。元の資産と保留中の転送を確認してください。
+debug_guest_conflict	インポート中に記録が異なるか変更されました。ローカルの編集は保護されています。
+debug_guest_session	ワークスペースまたはログインが変更されました。インポートを中止しました。
+debug_guest_error	元の記録を確認できませんでした。インポートを中止しました。
+guest_restore_scope	この端末にある Trackora 1.10.7 のゲスト資産の基本情報をコピーします。元のデータは端末に残ります。アカウントの記録、履歴、ライセンスはコピーされません。
+guest_restore_action	ゲスト資産をインポート
+appearance_section	表示
+theme_system	システムのデフォルト
+theme_light	ライト
+theme_dark	ダーク
+home_active_assets	有効な資産
+home_recent_assets	最近の資産
+home_view_all	すべて表示
+home_archive_count	アーカイブ済みの資産: %1$d
+saved_views_title	保存したビュー
+saved_views_device_hint	この端末に保存されたフィルタ。このワークスペースのみ対象です。
+saved_views_loading	保存したビューを読み込み中…
+saved_views_empty	保存したビューはまだありません。
+saved_views_remove	%1$s を削除
+saved_views_name	ビュー名
+saved_views_save	現在のフィルタを保存
+saved_views_duplicate	この名前のビューはすでに存在します。
+saved_views_limit	保存できるビューは最大 30 件です。
+saved_views_invalid	名前を入力し、検索語は 256 文字以内にしてください。
+saved_views_storage_error	この端末でビューを読み込みまたは保存できませんでした。
+saved_views_close	閉じる
+nav_audits	監査
+audit_local_notice	監査の下書きとレポートは、現在のワークスペース用にこの端末に保存されます。
+audit_storage_error	監査操作を完了できませんでした。もう一度お試しください。
+audit_loading	監査を読み込み中…
+audit_retry	再試行
+audit_new	新しい監査
+audit_choose_location	確認する場所を選択してください。
+audit_all_locations	すべての場所
+audit_unassigned_location	場所なし
+audit_expected_count	対象資産 %1$d 件
+audit_no_assets	この場所に有効な資産はありません。
+audit_start	監査を開始
+audit_draft_saved	下書きをこの端末に保存しました。
+audit_enter_code	資産タグまたはシリアル
+audit_verify	確認
+audit_scanned	資産を確認しました
+audit_duplicate	確認済み
+audit_mismatch	別の場所に登録されている資産です
+audit_unknown	一致する有効な資産がありません
+audit_mismatch_count	場所の不一致: %1$d
+audit_unknown_count	不明なコード: %1$d
+audit_review	監査を確認
+audit_discard	下書きを破棄
+audit_expected_items	対象
+audit_verified	確認済み
+audit_missing	未確認
+audit_history	監査履歴
+audit_history_empty	完了した監査はまだありません。
+audit_history_counts	%2$d 件中 %1$d 件確認済み · 未確認 %3$d 件
+audit_review_hint	未確認の資産はこのレポートに記録されます。資産のステータスは変わりません。
+audit_review_changed	確認後に資産が変更されました。更新された合計を確認して、もう一度確定してください。
+audit_complete	監査を完了
+audit_discard_hint	未完了のこの監査を破棄しますか？既存のレポートと資産記録は変更されません。
+audit_report	監査レポート
+audit_comparison	前回の監査との比較
+audit_comparison_counts	再発見: %1$d · 引き続き未確認: %2$d · 新たに未確認: %3$d · 追加: %4$d · 対象外: %5$d
+locations_title	場所と移動
+locations_back	戻る
+locations_local_only	場所と移動履歴はこの端末に保存され、クラウド同期がオンのとき Google アカウントと同期されます。
+locations_add	場所を追加
+locations_edit	編集
+locations_save	場所を保存
+locations_name	場所の名前
+locations_code	場所のコード
+locations_code_value	コード: %1$s
+locations_notes	メモ
+locations_active	有効
+locations_archived	アーカイブ済み
+locations_empty	このワークスペースにはまだ場所がありません。
+locations_empty_archived	アーカイブ済みの場所はありません。
+locations_archive	アーカイブ
+locations_restore	復元
+locations_archive_confirm	%1$s をアーカイブしますか？有効な資産が使用中の間はアーカイブできません。
+locations_restore_confirm	%1$s を復元しますか？
+locations_transfer_asset	資産を移動
+locations_transfer_requirements	移動を始める前に、有効な場所を追加し、利用可能な資産を用意してください。
+locations_choose_asset	利用可能な資産を1つ選択
+locations_choose_destination	移動先を選択
+locations_performed_by	移動担当者
+locations_transfer_notes	移動メモ
+locations_review_transfer	移動を確認
+locations_confirm_transfer	資産の移動を確定
+locations_confirm_transfer_message	%1$s を %2$s に移動し、%3$s が記録しますか？資産と同期待ちの記録は同時に更新されます。
+locations_transfer	移動
+locations_asset_history_title	資産の移動履歴
+locations_asset_history_local	この端末で記録された履歴のみ表示されます。ローカル参照番号はクラウドの記録を保証するものではありません。
+locations_history_loading	ローカルの移動履歴を読み込み中…
+locations_asset_history_empty	この資産の移動はこの端末に記録されていません。
+locations_transfer_recorded_at	記録日時: %1$s
+locations_transfer_reference	ローカル参照番号: %1$s
+locations_transfer_versions	資産のバージョン: %1$d → %2$d
+locations_history_close	閉じる
+locations_history	変更不可の移動履歴
+locations_history_empty	このワークスペースに移動の記録はありません。
+locations_transfer_path	%1$s → %2$s
+locations_transfer_by	記録者 %1$s
+locations_unassigned	未割り当て
+locations_storage_error	場所のデータを読み込みまたは更新できませんでした。
+locations_error_invalid	必須項目を入力し、文字数の上限内にしてください。
+locations_error_duplicate_name	この名前の場所はこのワークスペースにすでに存在します。
+locations_error_duplicate_code	このコードの場所はこのワークスペースにすでに存在します。
+locations_error_not_found	この場所は現在のワークスペースにもう存在しません。
+locations_error_stale	資産または場所が変更されました。最新の記録を確認してもう一度お試しください。
+locations_error_in_use	この場所は有効な資産が使用中です。名前の変更やアーカイブの前に資産を移動してください。
+locations_error_workspace	ワークスペースが変更されました。場所の変更や移動は保存されていません。
+locations_error_asset_unavailable	この資産は移動できなくなりました。
+locations_error_destination_unavailable	この移動先は有効ではなくなりました。
+locations_error_custody	場所を移動する前に、貸与管理でこの資産を返却してください。
+locations_error_already_there	この資産はすでに選択した場所にあります。
+locations_search	場所を検索
+locations_empty_search	この検索に一致する場所はありません。
+locations_asset_counts	資産 %1$d 件 · 利用可能 %2$d 件
+locations_transfer_count	受け入れた移動: %1$d
+locations_view_assets	資産を表示
+locations_assets_title	%1$s の資産
+locations_asset_not_available	現在利用できません
+sync_title	クラウド同期
+sync_running	同期中…
+sync_conflict	同期の競合が発生しました。編集内容はこの端末に保護されています。
+sync_local_only	一部のデバイスはこのスマートフォンにのみあります。再インストールする前に確認してください。
+sync_pending	アップロード待ちの変更
+sync_checked	すべて同期済み
+sync_incomplete	同期が完了しませんでした。変更はこのスマートフォンに保存されており、再試行されます。
+sync_explainer	デバイス、人員、貸与、修理、ライセンス、予約、貸出、在庫、購入情報は Google アカウントと同期されます。アーカイブと貸与中デバイスのアップロードは、現時点ではこのスマートフォンに残ります。
+sync_resume	同期をオンにする
+sync_pause	同期を一時停止
+sync_status_conflict	同期の競合
+sync_status_local	ローカルのみの資産
+sync_status_retry	再試行待ち
+sync_status_pending	保留中の変更
+sync_status_checked	資産を確認済み
+update_available_title	Trackora のアップデートがあります
+update_available_message	ビルド %1$d が Google Play でお使いの端末向けに公開されています。アップデートの前に作業中の内容を保存してください。
+update_open_play	Google Play を開く
+update_later	後で
+update_open_failed	Google Play を開けませんでした。もう一度お試しいただくか、Play ストアを手動で開いてください。
+update_section	アプリのアップデート
+update_installed_version	インストール済みバージョン: %1$s (ビルド %2$d)
+update_check_action	Google Play でアップデートを確認
