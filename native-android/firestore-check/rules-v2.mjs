@@ -117,6 +117,35 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Feature records (repairs, licenses' seats, reservations, loans, stock, purchase details,
+      // specifications, ...). One document per local row, keyed by table and a hash of its key.
+      // Rows are opaque JSON; a removal is a tombstone and documents are never deleted.
+      match /records/{recordId} {
+        function validRecord(data) {
+          return isOwner(userId) && isValidId(recordId)
+            && data.keys().hasOnly(['id','ownerUid','table','json','deleted','updatedAt','updatedByDevice','serverUpdatedAt'])
+            && data.keys().hasAll(['id','ownerUid','table','json','deleted','updatedAt','updatedByDevice','serverUpdatedAt'])
+            && data.id == recordId && data.ownerUid == userId
+            && data.table in ['repair_tickets','repair_events','software_licenses','license_seats',
+              'asset_reservations','custody_loans','consumables','stock_movements','asset_financials',
+              'asset_specs','locations','asset_transfer_events','people','custody_events',
+              'active_custody','company_branding']
+            && recordId.matches(data.table + '-[a-f0-9]{64}')
+            && data.json is string && data.json.size() <= 262144
+            && data.deleted is bool && (data.deleted == false || data.json == '')
+            && (data.deleted == true || data.json.size() > 1)
+            && data.updatedAt is int && data.updatedAt >= 0 && data.updatedAt <= 9007199254740991
+            && isValidId(data.updatedByDevice)
+            && data.serverUpdatedAt == request.time;
+        }
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid;
+        allow create: if validRecord(incoming());
+        allow update: if validRecord(incoming()) && existing().ownerUid == userId
+          && existing().table == incoming().table;
+        allow delete: if false;
+      }
+
       match /licenses/{licenseId} {
         function validLicense(data) {
           return isOwner(userId) && isValidLicenseRecord(data, userId, licenseId)

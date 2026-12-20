@@ -355,3 +355,44 @@ test('an offline deletion cannot release a tag after another client has edited t
       assert.equal((await getDocFromServer(claim(db))).data().assetId, base.id);
     }
   });
+
+const recordId = (table, key) => table + '-' + createHash('sha256').update(key).digest('hex');
+const featureRow = (table, key, extra={}) => ({ id:recordId(table, key), ownerUid:owner, table,
+  json:JSON.stringify({id:key, name:'Toner'}), deleted:false, updatedAt:1789000000000,
+  updatedByDevice:'fixture43', serverUpdatedAt:serverTimestamp(), ...extra });
+
+test('owner syncs feature records, edits them and leaves tombstones instead of deleting', async () => {
+  const db = client();
+  const id = recordId('consumables', 'c1');
+  const ref = doc(db, 'trackoraV2', owner, 'records', id);
+  await setDoc(ref, featureRow('consumables', 'c1'));
+  await setDoc(ref, featureRow('consumables', 'c1', {json:JSON.stringify({id:'c1', name:'Toner 2'}), updatedAt:1789000000001}));
+  await setDoc(ref, featureRow('consumables', 'c1', {json:'', deleted:true, updatedAt:1789000000002}));
+  await assertFails(deleteDoc(ref));
+  const fresh = await getDocsFromServer(query(collection(client(), 'trackoraV2', owner, 'records'), where('ownerUid', '==', owner)));
+  assert.equal(fresh.metadata.fromCache, false);
+  const row = fresh.docs.find(d => d.id === id).data();
+  assert.equal(row.deleted, true);
+  assert.equal(row.json, '');
+});
+
+test('feature records reject foreign owners, unknown tables, mismatched ids, bad shapes and table changes', async () => {
+  const db = client();
+  const ok = recordId('repair_tickets', 'r1');
+  const ref = doc(db, 'trackoraV2', owner, 'records', ok);
+  await assertFails(setDoc(ref, {...featureRow('repair_tickets', 'r1'), ownerUid:'someoneElse'}));
+  await assertFails(setDoc(doc(db, 'trackoraV2', owner, 'records', recordId('secrets', 'x')), featureRow('secrets', 'x')));
+  await assertFails(setDoc(doc(db, 'trackoraV2', owner, 'records', recordId('repair_tickets', 'other')), featureRow('repair_tickets', 'r1')));
+  await assertFails(setDoc(ref, {...featureRow('repair_tickets', 'r1'), json:''}));
+  await assertFails(setDoc(ref, {...featureRow('repair_tickets', 'r1'), deleted:true}));
+  await assertFails(setDoc(ref, {...featureRow('repair_tickets', 'r1'), extra:1}));
+  await assertFails(setDoc(ref, {...featureRow('repair_tickets', 'r1'), updatedAt:1.5}));
+  await assertFails(setDoc(ref, {...featureRow('repair_tickets', 'r1'), json:'x'.repeat(262145)}));
+  await setDoc(ref, featureRow('repair_tickets', 'r1'));
+  await assertFails(setDoc(ref, {...featureRow('repair_tickets', 'r1'), table:'consumables'}));
+  for (const other of [client('intruder43'), client(owner, false), client(owner, true, 'password'), env.unauthenticatedContext().firestore()]) {
+    await assertFails(getDocFromServer(doc(other, 'trackoraV2', owner, 'records', ok)));
+    await assertFails(setDoc(doc(other, 'trackoraV2', owner, 'records', ok), featureRow('repair_tickets', 'r1')));
+  }
+  await assertFails(getDocsFromServer(collection(db, 'trackoraV2', owner, 'records')));
+});

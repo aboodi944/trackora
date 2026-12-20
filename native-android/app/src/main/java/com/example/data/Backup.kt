@@ -13,7 +13,7 @@ import android.database.Cursor
 object WorkspaceBackup {
     const val FORMAT = "trackora-2.0-workspace-backup"
     const val VERSION = 1
-    private val EXCLUDED = setOf("pending_mutations", "room_master_table", "android_metadata", "sqlite_sequence")
+    private val EXCLUDED = setOf("pending_mutations", "record_sync_state", "room_master_table", "android_metadata", "sqlite_sequence")
 
     fun tables(db: SupportSQLiteDatabase): List<String> {
         val names = mutableListOf<String>()

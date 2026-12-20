@@ -319,3 +319,8 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - Getting-started guide card on an empty home screen with a shortcut to CSV import.
 - Account restore now imports 1.x purchase details (purchase date, cost, residual value, lifespan, warranty) from the synced device documents into local `asset_financials`, only for devices without local purchase details; 2.0 empty defaults are ignored.
 - Sending purchase details or the other new features to the cloud needs Firestore rule changes (the deployed 2.0 rules only allow tag, serial, manufacturer, model, location and category edits). Not done from the app to avoid rejected uploads blocking a device's sync chain.
+
+## Cloud sync for feature records (in progress)
+
+- Firestore policy (`firestore-check/rules-v2.mjs`): `trackoraV2/{uid}/records/{table}-{sha256(key)}` owner-only documents with opaque JSON rows, allowed table list, tombstones instead of deletes; emulator tests in `isolation.mjs`.
+- App: `FeatureSync` three-way merge per row against `record_sync_state` (Room v16); runs after each device sync pass, best effort, never blocks device sync. Device uploads stay debug-only until the 2.0 rules are published to the production project.

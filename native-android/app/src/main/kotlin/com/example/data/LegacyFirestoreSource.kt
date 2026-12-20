@@ -300,6 +300,19 @@ internal class LegacyFirestoreSource(
             val result = queue.flush(session)
             if (result.aborted || current() == null) return SyncOutcome.RETRY
             val restored = reader.fetchAndRestore(session)
+            if (current() != null) {
+                // Feature records are best effort and never change the device sync outcome.
+                try {
+                    val context = app.applicationContext
+                    val peopleDb = PeopleDatabase.get(context)
+                    val people = peopleDb.openHelper.writableDatabase
+                    val inventory = db.openHelper.writableDatabase
+                    val tables = FeatureSync.TABLES.associateWith { if (it == "people") people else inventory }
+                    FeatureSync(db, tables, FirestoreRecordStore(store) { current() != null },
+                        onApplied = { peopleDb.invalidationTracker.refreshVersionsAsync() })
+                        .sync(WorkspaceScope.Account(session.uid)) { current() != null }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+            }
             return if (current() == null) SyncOutcome.RETRY else SyncOutcome.from(restored, result.retained)
         }
 
