@@ -337,3 +337,9 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - Ruleset `783b67fa-3d1b-4b0c-b586-0a6d85cf425e` = `firestore.production.rules` (sha256 b6c5b4a8…4466): adds maintenance, reserved, retired and missing device statuses to the 2.0 policy; `in_use` stays custody-only. First 405 lines (1.x rules) verified identical to `firestore.rules`.
 - Rollback: re-point the release to ruleset `c9c2277f-43a2-408a-ad44-1491a3fc40d7` (or `67da4072-124c-4871-b46b-8c89edaedeee` for the pre-2.0 rules).
 - Build 60 (2.0.0-alpha17) is the first Play build with status sync, for two-phone sync testing.
+
+## Languages (merged 2026-12-20)
+
+- In-app language picker in Settings (phone language, English, Arabic, Spanish, French, Persian, Japanese); Android 13+ per-app language setting via `locales_config`.
+- Spanish, French, Persian and Japanese are generated from `native-android/i18n/*.tsv` by `i18n/gen.py`, which checks keys and placeholders. Custody PDFs stay English/Arabic.
+- Saved Views now reads its list directly when the dialog opens (no stuck "Loading"); the emulator test reads the clipboard with the runner's shell permission.
