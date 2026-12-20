@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.os.Looper
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,12 @@ internal val LocalSavedViewsIoDispatcher = staticCompositionLocalOf<CoroutineDis
 
 // Debug-only phase trace: no workspace, view name, query, exception message or user data.
 private val savedViewTraceSequence = AtomicInteger()
+
+private fun savedViewUiPhase(operation: String, phase: String) {
+    if (BuildConfig.DEBUG) {
+        Log.d("TrackoraSavedViews", "$operation:$phase:main_thread=${Looper.myLooper() == Looper.getMainLooper()}")
+    }
+}
 private suspend fun <T> savedViewIo(
     dispatcher: CoroutineDispatcher,
     operation: String,
@@ -115,10 +122,13 @@ internal fun SavedViewsDialog(
     suspend fun reload() {
         try {
             val result = savedViewIo(ioDispatcher, "load") { store.load(state.scope) }
-            if (!isCurrent()) return
+            val current = isCurrent()
+            savedViewUiPhase("load", "current=$current")
+            if (!current) return
             views = result
             loaded = true
             error = null
+            savedViewUiPhase("load", "state_committed")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -127,13 +137,21 @@ internal fun SavedViewsDialog(
     }
 
     LaunchedEffect(state.scope, state.generation, loadAttempt) {
-        busy = true
-        loaded = false
-        error = null
-        try {
-            reload()
-        } finally {
-            if (isCurrent()) busy = false
+        // Explicit Android UI boundary: the store still runs on IO, and all
+        // post-IO Compose state writes (including finally) resume on main.
+        // The enclosing effect's cancellation and workspace guard remain intact.
+        withContext(Dispatchers.Main.immediate) {
+            busy = true
+            loaded = false
+            error = null
+            try {
+                reload()
+            } finally {
+                if (isCurrent()) {
+                    busy = false
+                    savedViewUiPhase("load", "busy_cleared")
+                }
+            }
         }
     }
 
@@ -167,17 +185,22 @@ internal fun SavedViewsDialog(
                                 if (busy || !loaded || !isCurrent()) return@IconButton
                                 busy = true
                                 error = null
-                                scope.launch {
+                                scope.launch(Dispatchers.Main.immediate) {
                                     try {
                                         val removed = savedViewIo(ioDispatcher, "remove") { store.remove(state.scope, saved.name) }
-                                        if (!isCurrent()) return@launch
+                                        val current = isCurrent()
+                                        savedViewUiPhase("remove", "current=$current")
+                                        if (!current) return@launch
                                         if (removed) reload() else storageFailed()
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (_: Exception) {
                                         storageFailed()
                                     } finally {
-                                        if (isCurrent()) busy = false
+                                        if (isCurrent()) {
+                                            busy = false
+                                            savedViewUiPhase("remove", "busy_cleared")
+                                        }
                                     }
                                 }
                             }, enabled = !busy && loaded, modifier = Modifier.testTag("saved_view_remove_${saved.name}")
@@ -223,10 +246,12 @@ internal fun SavedViewsDialog(
                             latest.selectedAvailability, latest.showArchived)
                         busy = true
                         error = null
-                        scope.launch {
+                        scope.launch(Dispatchers.Main.immediate) {
                             try {
                                 val result = savedViewIo(ioDispatcher, "save") { store.save(state.scope, saved) }
-                                if (!isCurrent()) return@launch
+                                val current = isCurrent()
+                                savedViewUiPhase("save", "current=$current")
+                                if (!current) return@launch
                                 when (result) {
                                     ViewSaveResult.SAVED -> {
                                         reload()
@@ -242,7 +267,10 @@ internal fun SavedViewsDialog(
                             } catch (_: Exception) {
                                 storageFailed()
                             } finally {
-                                if (isCurrent()) busy = false
+                                if (isCurrent()) {
+                                    busy = false
+                                    savedViewUiPhase("save", "busy_cleared")
+                                }
                             }
                         }
                     },
