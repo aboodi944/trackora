@@ -247,15 +247,15 @@ fun HomeScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                                    .padding(horizontal = 20.dp, vertical = 16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
-                                    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                                        TrackoraBarcodeTLogo(size = 44.dp, decorative = true)
+                                    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                                        TrackoraBarcodeTLogo(size = 40.dp, decorative = true)
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(14.dp))
+                                Spacer(modifier = Modifier.height(10.dp))
                                 Text(
                                     text = stringResource(R.string.home_empty_title),
                                     style = MaterialTheme.typography.headlineSmall,
@@ -270,7 +270,7 @@ fun HomeScreen(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(modifier = Modifier.height(20.dp))
+                                Spacer(modifier = Modifier.height(14.dp))
                                 HomeInventoryActions(onScan = ::scan, onAdd = onNavigateToAdd)
                             }
                         }
