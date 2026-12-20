@@ -273,7 +273,16 @@ class OfflineEmulatorTest {
         search.performTextReplacement("not-present-fixture")
         ui.waitUntil(20000) { ui.onAllNodesWithTag("asset_item_EMU-701").fetchSemanticsNodes().isEmpty() }
         openViews()
-        ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_apply_$name") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        try {
+            ui.waitUntil(20000) { ui.onAllNodes(hasTestTag("saved_view_apply_$name") and isEnabled()).fetchSemanticsNodes().size == 1 }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            val present = ui.onAllNodesWithTag("saved_view_apply_$name", useUnmergedTree = true).fetchSemanticsNodes().size
+            val loading = ui.onAllNodesWithText(ui.activity.getString(R.string.saved_views_loading), useUnmergedTree = true).fetchSemanticsNodes().size
+            val empty = ui.onAllNodesWithText(ui.activity.getString(R.string.saved_views_empty), useUnmergedTree = true).fetchSemanticsNodes().size
+            val errors = ui.onAllNodesWithTag("saved_view_error", useUnmergedTree = true).fetchSemanticsNodes().size
+            val dialogs = ui.onAllNodesWithTag("saved_views_dialog", useUnmergedTree = true).fetchSemanticsNodes().size
+            throw AssertionError("Saved Views reopen timed out: dialogs=$dialogs present=$present loading=$loading empty=$empty error=$errors", failure)
+        }
         node("saved_view_apply_$name").performScrollTo().performClick()
         waitForTag("asset_item_EMU-701")
         assertEquals("EMU-701", search.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
