@@ -775,7 +775,8 @@
 "locations_transfer_count": "Transfers received: %1$d",
 "locations_view_assets": "View assets",
 "locations_assets_title": "Assets at %1$s",
-"locations_asset_not_available": "Not currently available"
+"locations_asset_not_available": "Not currently available",
+"tablet_select_device": "Select a device to see its details here."
 },
 "sync.xml": {
 "sync_title": "Cloud sync",

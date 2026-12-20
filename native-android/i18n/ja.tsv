@@ -771,3 +771,4 @@ drive_permission_denied	Google ドライブへのアクセスが許可されま�
 drive_error	Google ドライブに接続できませんでした。接続を確認してもう一度お試しください。
 drive_restore	Google ドライブから復元
 drive_restore_empty	Google ドライブに Trackora のバックアップが見つかりませんでした。
+tablet_select_device	デバイスを選択すると、ここに詳細が表示されます。

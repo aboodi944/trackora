@@ -39,6 +39,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.example.R
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -291,13 +293,54 @@ fun TrackoraApp(
                 )
             }
             composable(ROUTE_ASSETS) {
-                AssetListScreen(
-                    viewModel = viewModel,
-                    onNavigateToAdd = { navController.navigate(ROUTE_ADD_ASSET) },
-                    onNavigateToDetail = { assetId -> navController.navigate("asset_detail/$assetId") },
-                    scanOnOpen = requestScan,
-                    onScanConsumed = { requestScan = false }
-                )
+                if (navigationLayout == PrimaryNavigationLayout.EXPANDED_RAIL) {
+                    // Large screens: list and details side by side.
+                    val workspaceId = viewModel.inventoryState.collectAsStateWithLifecycle().value.scope.id
+                    var selected by androidx.compose.runtime.saveable.rememberSaveable(workspaceId) {
+                        mutableStateOf<String?>(null)
+                    }
+                    Row(modifier = Modifier.fillMaxSize().testTag("assets_two_pane")) {
+                        androidx.compose.foundation.layout.Box(modifier = Modifier.weight(0.45f).fillMaxHeight()) {
+                            AssetListScreen(
+                                viewModel = viewModel,
+                                onNavigateToAdd = { navController.navigate(ROUTE_ADD_ASSET) },
+                                onNavigateToDetail = { assetId -> selected = assetId },
+                                scanOnOpen = requestScan,
+                                onScanConsumed = { requestScan = false }
+                            )
+                        }
+                        androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.weight(0.55f).fillMaxHeight().testTag("assets_detail_pane"),
+                            contentAlignment = androidx.compose.ui.Alignment.Center
+                        ) {
+                            val id = selected
+                            if (id == null) {
+                                Text(stringResource(R.string.tablet_select_device),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(24.dp))
+                            } else {
+                                androidx.compose.runtime.key(id) {
+                                    AssetDetailScreen(
+                                        viewModel = viewModel,
+                                        assetId = id,
+                                        onNavigateBack = { selected = null },
+                                        onNavigateToEdit = { editId -> navController.navigate("add_edit_asset?assetId=$editId") }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    AssetListScreen(
+                        viewModel = viewModel,
+                        onNavigateToAdd = { navController.navigate(ROUTE_ADD_ASSET) },
+                        onNavigateToDetail = { assetId -> navController.navigate("asset_detail/$assetId") },
+                        scanOnOpen = requestScan,
+                        onScanConsumed = { requestScan = false }
+                    )
+                }
             }
             composable(ROUTE_AUDITS) {
                 AuditsScreen(viewModel)

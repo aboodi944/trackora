@@ -256,4 +256,5 @@
     <string name="locations_view_assets">Voir les actifs</string>
     <string name="locations_assets_title">Actifs à %1$s</string>
     <string name="locations_asset_not_available">Non disponible actuellement</string>
+    <string name="tablet_select_device">Sélectionnez un appareil pour afficher ses détails ici.</string>
 </resources>

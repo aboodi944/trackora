@@ -771,3 +771,4 @@ drive_permission_denied	No se concedió permiso de Google Drive. No se subió na
 drive_error	No se pudo conectar con Google Drive. Revisa la conexión e inténtalo de nuevo.
 drive_restore	Restaurar desde Google Drive
 drive_restore_empty	No se encontraron copias de Trackora en tu Google Drive.
+tablet_select_device	Selecciona un dispositivo para ver aquí sus detalles.

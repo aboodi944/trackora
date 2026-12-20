@@ -256,4 +256,5 @@
     <string name="locations_view_assets">資産を表示</string>
     <string name="locations_assets_title">%1$s の資産</string>
     <string name="locations_asset_not_available">現在利用できません</string>
+    <string name="tablet_select_device">デバイスを選択すると、ここに詳細が表示されます。</string>
 </resources>

@@ -282,4 +282,5 @@
     <string name="locations_view_assets">عرض الأصول</string>
     <string name="locations_assets_title">الأصول في %1$s</string>
     <string name="locations_asset_not_available">غير متاح حالياً</string>
+    <string name="tablet_select_device">اختر جهازًا لعرض تفاصيله هنا.</string>
 </resources>

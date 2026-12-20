@@ -771,3 +771,4 @@ drive_permission_denied	L'autorisation Google Drive n'a pas été accordée. Rie
 drive_error	Impossible de joindre Google Drive. Vérifiez votre connexion et réessayez.
 drive_restore	Restaurer depuis Google Drive
 drive_restore_empty	Aucune sauvegarde Trackora trouvée dans votre Google Drive.
+tablet_select_device	Sélectionnez un appareil pour afficher ses détails ici.

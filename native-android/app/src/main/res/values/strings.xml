@@ -282,4 +282,5 @@
     <string name="locations_view_assets">View assets</string>
     <string name="locations_assets_title">Assets at %1$s</string>
     <string name="locations_asset_not_available">Not currently available</string>
+    <string name="tablet_select_device">Select a device to see its details here.</string>
 </resources>

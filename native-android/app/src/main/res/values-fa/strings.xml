@@ -256,4 +256,5 @@
     <string name="locations_view_assets">مشاهده دارایی‌ها</string>
     <string name="locations_assets_title">دارایی‌های %1$s</string>
     <string name="locations_asset_not_available">در حال حاضر در دسترس نیست</string>
+    <string name="tablet_select_device">یک دستگاه را انتخاب کنید تا جزئیات آن اینجا نمایش داده شود.</string>
 </resources>

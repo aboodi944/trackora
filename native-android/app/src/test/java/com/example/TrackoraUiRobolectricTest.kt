@@ -29,6 +29,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
+import com.example.data.AssetDraft
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -188,6 +190,30 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("audit_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_home").performClick().assertIsSelected()
         composeRule.onNodeWithTag("home_empty_card").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "en-w1280dp-h900dp")
+    fun largeScreenShowsDeviceListAndDetailsSideBySide() {
+        runBlocking {
+            AssetRepository(db.assetDao()).createAsset(viewModel.inventoryState.value.scope.id,
+                AssetDraft("IT-0901", "Dell", "Latitude", "0042", "Lab"))
+        }
+        composeRule.setContent { MyApplicationTheme { TrackoraApp(viewModel = viewModel) } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("nav_assets").performClick()
+        composeRule.onNodeWithTag("assets_two_pane").assertIsDisplayed()
+        composeRule.onNodeWithText("Select a device to see its details here.").assertIsDisplayed()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("asset_item_IT-0901")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("asset_item_IT-0901").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("detail_serial_value")).fetchSemanticsNodes().isNotEmpty()
+        }
+        // The list stays on screen next to the details.
+        composeRule.onNodeWithTag("asset_item_IT-0901").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail_serial_value").assertTextEquals("0042")
+        composeRule.onNodeWithTag("nav_assets").assertIsSelected()
     }
 
     @Test
