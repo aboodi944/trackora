@@ -102,6 +102,12 @@ interface CustodyDao {
     suspend fun activeForPerson(workspace: String, person: String): Int
 }
 
+/** Return conditions that mean the device needs repair (1.x "Damaged"; the field is free text in 2.0). */
+object CustodyCondition {
+    private val DAMAGED_LABELS = setOf("damaged", "تالف")
+    fun isDamaged(condition: String): Boolean = condition.trim().lowercase() in DAMAGED_LABELS
+}
+
 sealed interface CustodyResult {
     data class Saved(val event: CustodyEvent) : CustodyResult
     data class SavedBatch(val events: List<CustodyEvent>) : CustodyResult
@@ -222,6 +228,9 @@ class CustodyRepository(
         if (!d.valid() || selection.size !in 1..MAX_BATCH ||
             selection.map { it.assetId }.distinct().size != selection.size ||
             selection.map { it.assignmentEventId }.distinct().size != selection.size) return@lock CustodyResult.Invalid
+        // A damaged return must say what is wrong, like 1.x, and must not leave the device available.
+        val damaged = CustodyCondition.isDamaged(d.condition)
+        if (damaged && d.notes.isBlank()) return@lock CustodyResult.Invalid
         atomic {
             if (!isCurrent()) return@atomic CustodyResult.WorkspaceChanged
             val branding = db.brandingDao().current(scope.id)?.let {
@@ -230,6 +239,7 @@ class CustodyRepository(
             val events = mutableListOf<CustodyEvent>()
             val batchId = if (selection.size > 1) UUID.randomUUID().toString() else null
             var personId: String? = null
+            val damagedDevices = mutableListOf<AssetEntity>()
             for (item in selection) {
                 val active = db.custodyDao().active(scope.id, item.assetId)
                     ?: return@atomic CustodyResult.AssetUnavailable
@@ -239,9 +249,11 @@ class CustodyRepository(
                     ?: return@atomic CustodyResult.Stale
                 if (personId != null && personId != assignment.personId) return@atomic CustodyResult.Invalid
                 personId = assignment.personId
-                val asset = db.assetDao().deviceRow(scope.id, item.assetId)?.visible()
+                val row = db.assetDao().deviceRow(scope.id, item.assetId)
                     ?: return@atomic CustodyResult.AssetUnavailable
+                val asset = row.visible()
                 if (asset.isArchived) return@atomic CustodyResult.AssetUnavailable
+                if (damaged) damagedDevices += row.raw
                 if (item.expectedVersion != null && asset.version != item.expectedVersion)
                     return@atomic CustodyResult.Stale
                 events += CustodyEvent(
@@ -263,6 +275,12 @@ class CustodyRepository(
                 db.custodyDao().insertEvent(event)
             }
             if (!isCurrent()) throw Abort(CustodyResult.WorkspaceChanged)
+            // Same transaction as the return: a damaged device goes to maintenance, like a repair.
+            for (device in damagedDevices) {
+                if (device.availability == AssetAvailability.MAINTENANCE.storageKey) continue
+                db.moveAssetAvailability(scope, device, AssetAvailability.MAINTENANCE,
+                    maxOf(now, device.updatedAt), id) ?: throw Abort(CustodyResult.Stale)
+            }
             saved(events.toList())
         }
     }
