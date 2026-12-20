@@ -28,6 +28,9 @@ android {
 dependencies {
     implementation("androidx.room:room-runtime:2.7.2")
     implementation("androidx.room:room-ktx:2.7.2")
+    // Compile real Drive backup adapters with app-matching libraries, without live config.
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
     ksp("androidx.room:room-compiler:2.7.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("junit:junit:4.13.2")
@@ -40,8 +43,8 @@ dependencies {
 val syncCheckSources = tasks.register<Sync>("syncCheckSources") {
     into(layout.buildDirectory.dir("generated/syncCheck"))
     from("../app/src/main/kotlin")
-    from("../app/src/main/java") { include("com/example/ui/AssetViewModel.kt") }
-    from("../app/src/test/java") { include("com/example/data/LegacyFirestoreSourceTest.kt") }
+    from("../app/src/main/java") { include("com/example/ui/AssetViewModel.kt", "com/example/ui/PlayBilling.kt") }
+    from("../app/src/test/java") { include("com/example/data/LegacyFirestoreSourceTest.kt", "com/example/data/PlanRulesTest.kt") }
     // Exercise the app's restore and identity guard tests on this harness's SDK.
     from("../app/src/test/java") {
         include("com/example/AuthWorkspaceRobolectricTest.kt", "com/example/data/WorkspaceMigrationTest.kt",
@@ -58,4 +61,5 @@ dependencies {
     testImplementation("androidx.credentials:credentials:1.5.0")
     testImplementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     testImplementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
+    testImplementation("com.android.billingclient:billing-ktx:7.1.1")
 }
