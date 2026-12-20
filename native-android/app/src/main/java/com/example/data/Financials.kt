@@ -257,3 +257,8 @@ object FinancialCloud {
             minOf(residual, cost.takeIf { it > 0 } ?: residual), lifespan.toInt())
     }
 }
+
+object FinancialsWriteLock {
+    private val mutex = Mutex()
+    suspend fun <T> lock(block: suspend () -> T): T = mutex.withLock { block() }
+}
