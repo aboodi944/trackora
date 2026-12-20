@@ -248,27 +248,21 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp, vertical = 16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                horizontalAlignment = Alignment.Start
                             ) {
-                                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
-                                    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                                        TrackoraBarcodeTLogo(size = 40.dp, decorative = true)
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(10.dp))
                                 Text(
                                     text = stringResource(R.string.home_empty_title),
                                     style = MaterialTheme.typography.headlineSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Start
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = stringResource(R.string.home_empty_body),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Start
                                 )
                                 Spacer(modifier = Modifier.height(14.dp))
                                 HomeInventoryActions(onScan = ::scan, onAdd = onNavigateToAdd)
