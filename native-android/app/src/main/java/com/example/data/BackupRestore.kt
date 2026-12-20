@@ -16,6 +16,9 @@ sealed interface RestoreCheck {
 sealed interface BackupRestoreResult {
     data class Restored(val records: Int) : BackupRestoreResult
     data object WorkspaceChanged : BackupRestoreResult
+    data object WorkspaceNotEmpty : BackupRestoreResult
+    /** Earlier database transactions committed before a later database could be restored. */
+    data class Partial(val records: Int) : BackupRestoreResult
     data object Failed : BackupRestoreResult
 }
 
@@ -34,9 +37,6 @@ class WorkspaceRestorer(
         JSONObject(text).takeIf { it.optString("format") == WorkspaceBackup.FORMAT }
     } catch (_: Exception) { null }
 
-    private fun target(name: String): SupportSQLiteDatabase? =
-        if (name == "inventory") inventory.openHelper.writableDatabase else others[name]
-
     private fun count(db: SupportSQLiteDatabase, table: String, workspaceId: String): Int =
         db.query("SELECT COUNT(*) FROM `$table` WHERE workspaceId = ?", arrayOf(workspaceId)).use { c ->
             if (c.moveToFirst()) c.getInt(0) else 0
@@ -48,17 +48,29 @@ class WorkspaceRestorer(
             buildSet { while (c.moveToNext()) add(c.getString(i)) }
         }
 
+    private fun empty(db: SupportSQLiteDatabase, workspaceId: String): Boolean =
+        WorkspaceBackup.tables(db).none { count(db, it, workspaceId) > 0 }
+
+    private fun inventoryEmpty(workspaceId: String): Boolean {
+        val db = inventory.openHelper.writableDatabase
+        // Sync history may represent prior remote records even if visible tables are empty.
+        return empty(db, workspaceId) && count(db, "pending_mutations", workspaceId) == 0 &&
+            count(db, "record_sync_state", workspaceId) == 0
+    }
+
+    /** Check every target database, including those omitted by an older or incomplete backup. */
+    private fun targetEmpty(workspaceId: String): Boolean =
+        inventoryEmpty(workspaceId) && others.values.all { empty(it, workspaceId) }
+
     fun check(text: String, workspaceId: String): RestoreCheck {
         val doc = parse(text) ?: return RestoreCheck.NotBackup
         if (doc.optInt("version", -1) > WorkspaceBackup.VERSION) return RestoreCheck.NewerVersion
-        val dbs = doc.optJSONObject("databases") ?: return RestoreCheck.NotBackup
-        dbs.keys().forEach { name ->
-            val db = target(name) ?: return@forEach
-            val known = WorkspaceBackup.tables(db).toSet()
-            if (known.any { count(db, it, workspaceId) > 0 }) return RestoreCheck.WorkspaceNotEmpty
-        }
-        if (count(inventory.openHelper.writableDatabase, "assets", workspaceId) > 0) return RestoreCheck.WorkspaceNotEmpty
-        return RestoreCheck.Ready(doc, WorkspaceBackup.counts(doc))
+        if (doc.optInt("version", -1) != WorkspaceBackup.VERSION ||
+            doc.optJSONObject("databases") == null) return RestoreCheck.NotBackup
+        val counts = try { WorkspaceBackup.counts(doc) }
+            catch (_: Exception) { return RestoreCheck.NotBackup }
+        if (!targetEmpty(workspaceId)) return RestoreCheck.WorkspaceNotEmpty
+        return RestoreCheck.Ready(doc, counts)
     }
 
     private fun put(values: ContentValues, key: String, value: Any?) {
@@ -94,7 +106,7 @@ class WorkspaceRestorer(
                 val values = ContentValues()
                 row.keys().forEach { k -> if (k in cols) put(values, k, row.opt(k)) }
                 values.put("workspaceId", workspaceId)
-                db.insert("`$table`", SQLiteDatabase.CONFLICT_ABORT, values)
+                check(db.insert("`$table`", SQLiteDatabase.CONFLICT_ABORT, values) != -1L)
                 inserted++
             }
         }
@@ -106,9 +118,15 @@ class WorkspaceRestorer(
         if (!isCurrent()) return BackupRestoreResult.WorkspaceChanged
         var total = 0
         return try {
+            if (document.optString("format") != WorkspaceBackup.FORMAT ||
+                document.optInt("version", -1) != WorkspaceBackup.VERSION) return BackupRestoreResult.Failed
+            WorkspaceBackup.counts(document) // Reject malformed table arrays before any writes.
+            if (!targetEmpty(scope.id)) return BackupRestoreResult.WorkspaceNotEmpty
+            if (!isCurrent()) return BackupRestoreResult.WorkspaceChanged
             dbs.optJSONObject("inventory")?.let { tables ->
                 total += inventory.withTransaction {
                     if (!isCurrent()) throw Abort(BackupRestoreResult.WorkspaceChanged)
+                    if (!targetEmpty(scope.id)) throw Abort(BackupRestoreResult.WorkspaceNotEmpty)
                     var n = 0
                     tables.optJSONArray("assets")?.let { rows ->
                         for (i in 0 until rows.length()) {
@@ -126,17 +144,21 @@ class WorkspaceRestorer(
                 if (name == "inventory") return@forEach
                 val db = others[name] ?: return@forEach
                 db.beginTransaction()
-                try {
-                    total += insertTables(db, dbs.getJSONObject(name), scope.id, emptySet())
+                val inserted = try {
+                    if (!isCurrent()) throw Abort(BackupRestoreResult.WorkspaceChanged)
+                    if (!empty(db, scope.id)) throw Abort(BackupRestoreResult.WorkspaceNotEmpty)
+                    val n = insertTables(db, dbs.getJSONObject(name), scope.id, emptySet())
                     if (!isCurrent()) throw Abort(BackupRestoreResult.WorkspaceChanged)
                     db.setTransactionSuccessful()
+                    n
                 } finally { db.endTransaction() }
+                total += inserted
             }
             BackupRestoreResult.Restored(total)
         } catch (abort: Abort) {
-            abort.result
+            if (total > 0) BackupRestoreResult.Partial(total) else abort.result
         } catch (_: Exception) {
-            BackupRestoreResult.Failed
+            if (total > 0) BackupRestoreResult.Partial(total) else BackupRestoreResult.Failed
         }
     }
 
