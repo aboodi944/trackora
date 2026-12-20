@@ -38,8 +38,8 @@ android {
     applicationId = if (isStandalone) "com.trackora.itassets" else "com.example"
     minSdk = 24
     targetSdk = 36
-    versionCode = if (isStandalone) 61 else 1
-    versionName = "2.0.0-alpha18"
+    versionCode = if (isStandalone) 62 else 1
+    versionName = "2.0.0-alpha19"
 
     buildConfigField("String", "TARGET_PRODUCTION_APP_ID", "\"com.trackora.itassets\"")
     buildConfigField("String", "TARGET_DEBUG_APP_ID", "\"com.trackora.itassets.debug\"")
@@ -345,7 +345,7 @@ dependencies {
   implementation(libs.googleid)
   implementation("com.google.android.gms:play-services-auth:21.3.0")
   implementation("androidx.work:work-runtime-ktx:2.10.0")
-  implementation("com.android.billingclient:billing-ktx:7.1.1")
+  implementation("com.android.billingclient:billing-ktx:8.0.0")
   // implementation(libs.firebase.appcheck.recaptcha)
   // implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
