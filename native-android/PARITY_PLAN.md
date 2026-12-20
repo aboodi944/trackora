@@ -331,3 +331,9 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - New ruleset `c9c2277f-43a2-408a-ad44-1491a3fc40d7` = `firestore.production.rules` (sha256 6ae132b5…7281): the previous live rules unchanged (verified byte-identical to `firestore.rules`, sha256 0b750075…efdd) plus the generated 2.0 `trackoraV2` policy with `records`.
 - Rollback: re-point the release to ruleset `67da4072-124c-4871-b46b-8c89edaedeee`.
 - Play builds now get the backend identifiers and enable device + feature sync for verified Google accounts.
+
+## Production Firestore rules update (published 2026-12-20 07:54 UTC)
+
+- Ruleset `783b67fa-3d1b-4b0c-b586-0a6d85cf425e` = `firestore.production.rules` (sha256 b6c5b4a8…4466): adds maintenance, reserved, retired and missing device statuses to the 2.0 policy; `in_use` stays custody-only. First 405 lines (1.x rules) verified identical to `firestore.rules`.
+- Rollback: re-point the release to ruleset `c9c2277f-43a2-408a-ad44-1491a3fc40d7` (or `67da4072-124c-4871-b46b-8c89edaedeee` for the pre-2.0 rules).
+- Build 60 (2.0.0-alpha17) is the first Play build with status sync, for two-phone sync testing.
