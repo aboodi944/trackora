@@ -43,12 +43,22 @@ import com.example.data.DriveException
 import com.example.data.DriveFile
 import com.example.data.WorkspaceScope
 import com.example.ui.AssetViewModel
+import com.example.ui.WorkspaceInventoryState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class DriveAction { BACKUP, ENABLE, LIST }
+internal enum class DriveAction { BACKUP, ENABLE, LIST }
+
+internal data class DriveRequest(
+    val action: DriveAction,
+    val opened: WorkspaceInventoryState,
+    val identity: AssetViewModel.AuthState.SignedIn
+) {
+    fun isCurrent(auth: AssetViewModel.AuthState, isStillOpen: (WorkspaceInventoryState) -> Boolean): Boolean =
+        isStillOpen(opened) && (opened.scope as? WorkspaceScope.Account)?.uid == identity.uid && auth == identity
+}
 
 @Composable
 internal fun DriveBackupPanel(
@@ -56,7 +66,7 @@ internal fun DriveBackupPanel(
     enabled: Boolean,
     onBusy: (Boolean) -> Unit,
     onMessage: (String?) -> Unit,
-    onRestoreText: suspend (String?) -> Unit
+    onRestoreText: suspend (String?, WorkspaceInventoryState) -> Unit
 ) {
     val context = LocalContext.current
     val coroutine = rememberCoroutineScope()
@@ -64,6 +74,104 @@ internal fun DriveBackupPanel(
     val inventory by viewModel.inventoryState.collectAsStateWithLifecycle()
     val signedIn = auth as? AssetViewModel.AuthState.SignedIn
     val scope = inventory.scope
+
+    val settings = remember { DriveBackupSettings(context) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var files by remember(scope, inventory.generation, signedIn) { mutableStateOf<List<DriveFile>?>(null) }
+    var pendingAction by remember { mutableStateOf<DriveRequest?>(null) }
+    val daily = remember(refresh, scope) { settings.enabled && settings.workspaceId == scope.id }
+
+    fun failText(e: Exception): String = context.getString(
+        if (e is DriveException && (e.status == 401 || e.status == 403)) R.string.drive_needs_permission else R.string.drive_error)
+
+    fun isCurrent(request: DriveRequest): Boolean =
+        request.isCurrent(viewModel.authState.value, viewModel::isStillOpen)
+
+    fun expired() = onMessage(context.getString(R.string.restore_workspace_changed))
+
+    fun perform(request: DriveRequest, token: String) {
+        if (!isCurrent(request)) { onBusy(false); expired(); return }
+        val opened = request.opened
+        val action = request.action
+        onBusy(true); onMessage(null)
+        coroutine.launch {
+            try {
+                if (!isCurrent(request)) { expired(); return@launch }
+                when (action) {
+                    DriveAction.ENABLE, DriveAction.BACKUP -> {
+                        if (action == DriveAction.ENABLE) {
+                            settings.enable(opened.scope.id, request.identity.email)
+                            DriveBackupWorker.schedule(context)
+                        }
+                        DriveBackupRunner.run(context, opened.scope.id, token)
+                        if (!isCurrent(request)) { expired(); return@launch }
+                        settings.record(DriveBackupStatus.OK)
+                        onMessage(context.getString(R.string.drive_done))
+                    }
+                    DriveAction.LIST -> {
+                        val list = withContext(Dispatchers.IO) {
+                            if (!isCurrent(request)) return@withContext null
+                            DriveBackupClient(token).list().take(DriveBackupClient.KEEP)
+                        }
+                        if (list == null || !isCurrent(request)) { expired(); return@launch }
+                        files = list
+                        if (list.isEmpty()) onMessage(context.getString(R.string.drive_restore_empty))
+                    }
+                }
+            } catch (c: CancellationException) { throw c } catch (e: Exception) {
+                if (isCurrent(request)) {
+                    if (action != DriveAction.LIST) settings.record(DriveBackupStatus.FAILED)
+                    onMessage(failText(e))
+                } else expired()
+            } finally {
+                refresh++
+                onBusy(false)
+            }
+        }
+    }
+
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val request = pendingAction
+        pendingAction = null
+        if (request == null || !isCurrent(request)) { onBusy(false); expired(); return@rememberLauncherForActivityResult }
+        val token = DriveAuth.tokenFrom(context, result.data)
+        if (token != null) perform(request, token)
+        else { onBusy(false); onMessage(context.getString(R.string.drive_permission_denied)) }
+    }
+
+    fun start(action: DriveAction) {
+        // Bind to the displayed scope and identity, not a state re-read after authorization.
+        if (pendingAction != null || signedIn == null) return
+        val request = DriveRequest(action, inventory, signedIn)
+        if (!isCurrent(request)) { expired(); return }
+        onBusy(true); onMessage(null)
+        coroutine.launch {
+            var waitingForConsent = false
+            var handedToPerform = false
+            try {
+                val result = DriveAuth.authorize(context, request.identity.email)
+                if (!isCurrent(request)) { expired(); return@launch }
+                when (result) {
+                    is DriveAuth.Result.Token -> { handedToPerform = true; perform(request, result.value) }
+                    is DriveAuth.Result.NeedsConsent -> {
+                        pendingAction = request
+                        try {
+                            consent.launch(IntentSenderRequest.Builder(result.intent.intentSender).build())
+                            waitingForConsent = true
+                        } catch (_: Exception) {
+                            pendingAction = null
+                            onMessage(context.getString(R.string.drive_error))
+                        }
+                    }
+                    DriveAuth.Result.Failed -> onMessage(context.getString(R.string.drive_error))
+                }
+            } catch (c: CancellationException) { throw c } catch (e: Exception) {
+                if (isCurrent(request)) onMessage(failText(e)) else expired()
+            } finally {
+                if (!waitingForConsent && !handedToPerform) onBusy(false)
+            }
+        }
+    }
 
     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
     Text(stringResource(R.string.drive_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -74,73 +182,6 @@ internal fun DriveBackupPanel(
     }
     Text(stringResource(R.string.drive_body), style = MaterialTheme.typography.bodySmall)
 
-    val settings = remember { DriveBackupSettings(context) }
-    var refresh by remember { mutableIntStateOf(0) }
-    var files by remember(scope) { mutableStateOf<List<DriveFile>?>(null) }
-    var pendingAction by remember { mutableStateOf<DriveAction?>(null) }
-    val daily = remember(refresh, scope) { settings.enabled && settings.workspaceId == scope.id }
-
-    fun failText(e: Exception): String = context.getString(
-        if (e is DriveException && (e.status == 401 || e.status == 403)) R.string.drive_needs_permission else R.string.drive_error)
-
-    fun perform(action: DriveAction, token: String) {
-        val opened = viewModel.inventoryState.value
-        onBusy(true); onMessage(null)
-        coroutine.launch {
-            try {
-                when (action) {
-                    DriveAction.ENABLE, DriveAction.BACKUP -> {
-                        if (action == DriveAction.ENABLE) {
-                            settings.enable(opened.scope.id, signedIn.email)
-                            DriveBackupWorker.schedule(context)
-                        }
-                        DriveBackupRunner.run(context, opened.scope.id, token)
-                        settings.record(DriveBackupStatus.OK)
-                        onMessage(context.getString(R.string.drive_done))
-                    }
-                    DriveAction.LIST -> {
-                        val list = withContext(Dispatchers.IO) { DriveBackupClient(token).list().take(DriveBackupClient.KEEP) }
-                        files = list
-                        if (list.isEmpty()) onMessage(context.getString(R.string.drive_restore_empty))
-                    }
-                }
-            } catch (c: CancellationException) { throw c } catch (e: Exception) {
-                if (action != DriveAction.LIST) settings.record(DriveBackupStatus.FAILED)
-                onMessage(failText(e))
-            } finally {
-                refresh++
-                onBusy(false)
-            }
-        }
-    }
-
-    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        val action = pendingAction
-        pendingAction = null
-        val token = DriveAuth.tokenFrom(context, result.data)
-        if (action != null && token != null) perform(action, token)
-        else onMessage(context.getString(R.string.drive_permission_denied))
-    }
-
-    fun start(action: DriveAction) {
-        onBusy(true); onMessage(null)
-        coroutine.launch {
-            when (val result = DriveAuth.authorize(context, signedIn.email)) {
-                is DriveAuth.Result.Token -> { onBusy(false); perform(action, result.value) }
-                is DriveAuth.Result.NeedsConsent -> {
-                    onBusy(false)
-                    pendingAction = action
-                    try {
-                        consent.launch(IntentSenderRequest.Builder(result.intent.intentSender).build())
-                    } catch (_: Exception) {
-                        pendingAction = null
-                        onMessage(context.getString(R.string.drive_error))
-                    }
-                }
-                DriveAuth.Result.Failed -> { onBusy(false); onMessage(context.getString(R.string.drive_error)) }
-            }
-        }
-    }
 
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -184,16 +225,23 @@ internal fun DriveBackupPanel(
             list.forEach { file ->
                 TextButton(
                     onClick = {
+                        val request = DriveRequest(DriveAction.LIST, inventory, signedIn)
+                        if (!isCurrent(request)) { expired(); return@TextButton }
                         onBusy(true); onMessage(null)
                         coroutine.launch {
                             try {
-                                val token = (DriveAuth.authorize(context, signedIn.email) as? DriveAuth.Result.Token)?.value
+                                val token = (DriveAuth.authorize(context, request.identity.email) as? DriveAuth.Result.Token)?.value
+                                if (!isCurrent(request)) { expired(); return@launch }
                                 if (token == null) { onMessage(context.getString(R.string.drive_needs_permission)); return@launch }
-                                val text = withContext(Dispatchers.IO) { DriveBackupClient(token).download(file.id) }
+                                val text = withContext(Dispatchers.IO) {
+                                    if (!isCurrent(request)) return@withContext null
+                                    DriveBackupClient(token).download(file.id)
+                                }
+                                if (!isCurrent(request)) { expired(); return@launch }
                                 files = null
-                                onRestoreText(text)
+                                onRestoreText(text, request.opened)
                             } catch (c: CancellationException) { throw c } catch (e: Exception) {
-                                onMessage(failText(e))
+                                if (isCurrent(request)) onMessage(failText(e)) else expired()
                             } finally { onBusy(false) }
                         }
                     },
