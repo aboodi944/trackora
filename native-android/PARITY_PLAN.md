@@ -343,3 +343,12 @@ src/i18n/translations.ts, src/services. All references are source code only.
 - In-app language picker in Settings (phone language, English, Arabic, Spanish, French, Persian, Japanese); Android 13+ per-app language setting via `locales_config`.
 - Spanish, French, Persian and Japanese are generated from `native-android/i18n/*.tsv` by `i18n/gen.py`, which checks keys and placeholders. Custody PDFs stay English/Arabic.
 - Saved Views now reads its list directly when the dialog opens (no stuck "Loading"); the emulator test reads the clipboard with the runner's shell permission.
+
+## Drive backup, archive sync, large screens (merged 2026-12-20)
+
+- Google Drive backup (`DriveBackup.kt`, `DriveBackupWork.kt`, `DriveBackupPanel.kt`): `drive.file` scope only, "Trackora backups" folder, daily WorkManager job (network + battery not low), back up now, restore from Drive into an empty workspace; newest 10 kept, older ones trashed.
+- Archive sync: cloud asset records carry `archived` / `archivedAt` (archivedAt == updatedAt while archived; 0 after restore; no edits while archived). Account archives now go through the outbox (OP_ARCHIVE / OP_RESTORE); phone-only markers from earlier builds still work.
+- Downloads now apply other phones' status moves (not into or out of "assigned") and archive/restore. Build 60 only had the upload side for statuses.
+- Large screens (>= 1024 dp): device list and details side by side.
+- Production rules: ruleset `95d35ba7-7955-42ce-91af-79641d98458c` (`firestore.production.rules` sha256 0967b4c5…f21b), released 2026-12-20 10:12 UTC. Rollback: `783b67fa-3d1b-4b0c-b586-0a6d85cf425e`.
+- Plans and paid features: 1.x only had a mock plan picker (no billing, no limits). Not ported; real Play Billing needs product and pricing decisions.
