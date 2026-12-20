@@ -12,9 +12,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     defaultConfig { minSdk = 24 }
-    sourceSets.getByName("main").java.srcDir("../app/src/main/java/com/example/data")
     // Drive backup needs Work and Play Services Auth, which this harness does not carry.
-    sourceSets.getByName("main").java.exclude("**/DriveBackup.kt", "**/DriveBackupWork.kt")
+    sourceSets.getByName("main").java.srcDir(layout.buildDirectory.dir("generated/dataCheck"))
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {
         // Use the same Maven Central mirror as the Android Studio project.
@@ -36,6 +35,13 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
 }
+
+// Copy the app data package without the Drive backup files, which need WorkManager, Play Services and BuildConfig.
+val dataCheckSources = tasks.register<Sync>("dataCheckSources") {
+    into(layout.buildDirectory.dir("generated/dataCheck/com/example/data"))
+    from("../app/src/main/java/com/example/data") { exclude("DriveBackup.kt", "DriveBackupWork.kt") }
+}
+tasks.matching { it.name.contains("Kotlin") || it.name.startsWith("ksp") || it.name.contains("compile") }.configureEach { dependsOn(dataCheckSources) }
 
 // Compile the real cloud adapters and account lifecycle only in the JVM test variant.
 // No Firebase app, live identifiers or signing material are used.
