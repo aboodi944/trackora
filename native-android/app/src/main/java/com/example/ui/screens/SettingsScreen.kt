@@ -145,15 +145,7 @@ fun SettingsScreen(
                     onLicenses?.let { Triple("open_licenses", R.string.licenses_title to R.string.menu_licenses_sub, it) }
                 )
                 if (operations.isNotEmpty()) MenuGroup(stringResource(R.string.menu_operations), operations)
-                onPlans?.let {
-                    MenuGroup(stringResource(R.string.plans_menu_group), listOf(Triple("open_plans", R.string.plans_title to R.string.plans_menu_sub, it)))
-                }
-                onData?.let {
-                    MenuGroup(stringResource(R.string.menu_data), listOf(Triple("open_data", R.string.data_title to R.string.menu_data_sub, it)))
-                }
-                CompanyBrandingCard(currentWorkspace, isCurrent = {
-                    viewModel.inventoryState.value.scope == currentWorkspace
-                })
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -241,11 +233,49 @@ fun SettingsScreen(
                     }
                 }
 
-                PrivacyAndAccountCard { page -> TrackoraPublicLinks.open(context, page) }
-                if (PlayUpdates.enabled) {
-                    AppUpdatesCard(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE) {
-                        PlayUpdates.openListing(context)
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_storage_section),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        DetailRow(
+                            label = stringResource(R.string.settings_cloud_status),
+                            value = when (accountSync) {
+                                AssetViewModel.TestSync.OFF -> stringResource(R.string.settings_cloud_status_value)
+                                AssetViewModel.TestSync.RUNNING -> stringResource(R.string.sync_running)
+                                AssetViewModel.TestSync.CONFLICT -> stringResource(R.string.sync_status_conflict)
+                                AssetViewModel.TestSync.LOCAL_ONLY -> stringResource(R.string.sync_status_local)
+                                AssetViewModel.TestSync.PENDING -> stringResource(R.string.sync_status_retry)
+                                AssetViewModel.TestSync.CHECKED -> if (pendingMutations > 0) {
+                                    stringResource(R.string.sync_status_pending)
+                                } else stringResource(R.string.sync_status_checked)
+                            },
+                            valueTag = "settings_sync_status"
+                        )
+                        DetailRow(
+                            label = stringResource(R.string.settings_pending_queue),
+                            value = pendingMutations.toString(),
+                            valueFontFamily = TrackoraMonoFontFamily,
+                            valueTag = "settings_pending_mutations"
+                        )
                     }
+                }
+
+                onPlans?.let {
+                    MenuGroup(stringResource(R.string.plans_menu_group), listOf(Triple("open_plans", R.string.plans_title to R.string.plans_menu_sub, it)))
                 }
 
                 Card(
@@ -300,49 +330,13 @@ fun SettingsScreen(
                     }
                 }
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_storage_section),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        DetailRow(
-                            label = stringResource(R.string.settings_storage_engine),
-                            value = stringResource(R.string.settings_storage_engine_value)
-                        )
-                        DetailRow(
-                            label = stringResource(R.string.settings_cloud_status),
-                            value = when (accountSync) {
-                                AssetViewModel.TestSync.OFF -> stringResource(R.string.settings_cloud_status_value)
-                                AssetViewModel.TestSync.RUNNING -> stringResource(R.string.sync_running)
-                                AssetViewModel.TestSync.CONFLICT -> stringResource(R.string.sync_status_conflict)
-                                AssetViewModel.TestSync.LOCAL_ONLY -> stringResource(R.string.sync_status_local)
-                                AssetViewModel.TestSync.PENDING -> stringResource(R.string.sync_status_retry)
-                                AssetViewModel.TestSync.CHECKED -> if (pendingMutations > 0) {
-                                    stringResource(R.string.sync_status_pending)
-                                } else stringResource(R.string.sync_status_checked)
-                            },
-                            valueTag = "settings_sync_status"
-                        )
-                        DetailRow(
-                            label = stringResource(R.string.settings_pending_queue),
-                            value = pendingMutations.toString(),
-                            valueFontFamily = TrackoraMonoFontFamily,
-                            valueTag = "settings_pending_mutations"
-                        )
-                    }
+                onData?.let {
+                    MenuGroup(stringResource(R.string.menu_data), listOf(Triple("open_data", R.string.data_title to R.string.menu_data_sub, it)))
                 }
+
+                CompanyBrandingCard(currentWorkspace, isCurrent = {
+                    viewModel.inventoryState.value.scope == currentWorkspace
+                })
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -384,38 +378,47 @@ fun SettingsScreen(
 
                 LanguageCard()
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                PrivacyAndAccountCard { page -> TrackoraPublicLinks.open(context, page) }
+                if (PlayUpdates.enabled) {
+                    AppUpdatesCard(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE) {
+                        PlayUpdates.openListing(context)
+                    }
+                }
+
+                if (BuildConfig.DEBUG) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
-                        Text(
-                            text = stringResource(R.string.settings_identity_section),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        DetailRow(
-                            label = stringResource(R.string.settings_current_id),
-                            value = BuildConfig.APPLICATION_ID,
-                            valueFontFamily = TrackoraMonoFontFamily
-                        )
-                        DetailRow(
-                            label = stringResource(R.string.settings_prod_id),
-                            value = BuildConfig.TARGET_PRODUCTION_APP_ID,
-                            valueFontFamily = TrackoraMonoFontFamily
-                        )
-                        DetailRow(
-                            label = stringResource(R.string.settings_debug_id),
-                            value = BuildConfig.TARGET_DEBUG_APP_ID,
-                            valueFontFamily = TrackoraMonoFontFamily
-                        )
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_identity_section),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            DetailRow(
+                                label = stringResource(R.string.settings_current_id),
+                                value = BuildConfig.APPLICATION_ID,
+                                valueFontFamily = TrackoraMonoFontFamily
+                            )
+                            DetailRow(
+                                label = stringResource(R.string.settings_prod_id),
+                                value = BuildConfig.TARGET_PRODUCTION_APP_ID,
+                                valueFontFamily = TrackoraMonoFontFamily
+                            )
+                            DetailRow(
+                                label = stringResource(R.string.settings_debug_id),
+                                value = BuildConfig.TARGET_DEBUG_APP_ID,
+                                valueFontFamily = TrackoraMonoFontFamily
+                            )
+                        }
                     }
                 }
             }
