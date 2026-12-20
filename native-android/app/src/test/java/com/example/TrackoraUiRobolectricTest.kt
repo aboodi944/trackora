@@ -367,6 +367,12 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("home_empty_card").assertIsDisplayed()
     }
 
+}
+
+// This resource-only check does not need a Room database, ViewModel, or Compose host.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class TrackoraLocalizationRobolectricTest {
     @Test
     fun `arabic rtl resources are localized and distinct from english`() {
         val baseContext = ApplicationProvider.getApplicationContext<Context>()
