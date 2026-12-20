@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.AppDatabase
@@ -28,14 +29,22 @@ import com.example.data.WorkspaceBackup
 import com.example.data.RestoreCheck
 import com.example.data.BackupRestoreResult
 import com.example.ui.AssetViewModel
+import com.example.ui.WorkspaceInventoryState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private data class PendingBackup(
+    val opened: WorkspaceInventoryState,
+    val document: org.json.JSONObject,
+    val counts: Map<String, Int>
+)
+
 @Composable
 fun BackupSection(viewModel: AssetViewModel) {
     val context = LocalContext.current
+    val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val coroutine = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -61,7 +70,7 @@ fun BackupSection(viewModel: AssetViewModel) {
             } finally { busy = false }
         }
     }
-    var pending by remember { mutableStateOf<Pair<org.json.JSONObject, Map<String, Int>>?>(null) }
+    var pending by remember(state.scope, state.generation) { mutableStateOf<PendingBackup?>(null) }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val opened = viewModel.inventoryState.value
@@ -74,7 +83,7 @@ fun BackupSection(viewModel: AssetViewModel) {
                 }
                 when (check) {
                     null -> message = context.getString(R.string.data_file_too_big)
-                    is RestoreCheck.Ready -> if (viewModel.isStillOpen(opened)) pending = check.document to check.counts
+                    is RestoreCheck.Ready -> if (viewModel.isStillOpen(opened)) pending = PendingBackup(opened, check.document, check.counts)
                     RestoreCheck.NotBackup -> message = context.getString(R.string.restore_not_backup)
                     RestoreCheck.NewerVersion -> message = context.getString(R.string.restore_newer)
                     RestoreCheck.WorkspaceNotEmpty -> message = context.getString(R.string.restore_not_empty)
@@ -94,11 +103,15 @@ fun BackupSection(viewModel: AssetViewModel) {
             Text(stringResource(R.string.restore_choose))
         }
         Text(stringResource(R.string.restore_body), style = MaterialTheme.typography.bodySmall)
-        pending?.let { (doc, counts) ->
+        pending?.let { (opened, doc, counts) ->
             Text(stringResource(R.string.restore_summary, counts.values.sum(), counts["assets"] ?: 0),
                 modifier = Modifier.testTag("restore_summary"))
             Button(onClick = {
-                val opened = viewModel.inventoryState.value
+                if (!viewModel.isStillOpen(opened)) {
+                    pending = null
+                    message = context.getString(R.string.restore_workspace_changed)
+                    return@Button
+                }
                 busy = true
                 coroutine.launch {
                     try {
@@ -108,6 +121,8 @@ fun BackupSection(viewModel: AssetViewModel) {
                         message = when (result) {
                             is BackupRestoreResult.Restored -> context.getString(R.string.restore_done, result.records)
                             BackupRestoreResult.WorkspaceChanged -> context.getString(R.string.restore_workspace_changed)
+                            BackupRestoreResult.WorkspaceNotEmpty -> context.getString(R.string.restore_not_empty)
+                            is BackupRestoreResult.Partial -> context.getString(R.string.restore_partial, result.records)
                             BackupRestoreResult.Failed -> context.getString(R.string.restore_failed)
                         }
                         pending = null

@@ -59,7 +59,8 @@
     <string name="restore_newer">This backup was made by a newer version of Trackora. Update the app first.</string>
     <string name="restore_not_empty">This workspace already has records. Restore into an empty workspace.</string>
     <string name="restore_workspace_changed">The workspace changed. Restore stopped.</string>
-    <string name="restore_failed">Restore failed. Nothing in the device list was changed.</string>
+    <string name="restore_partial">Restore stopped after committing %1$d records. Some records remain restored; review the workspace before proceeding.</string>
+    <string name="restore_failed">Restore failed before any records were committed.</string>
     <string name="guide_title">Getting started</string>
     <string name="guide_step_1">1. Add or scan your first device, or import a CSV list.</string>
     <string name="guide_step_2">2. Add employees in People.</string>
