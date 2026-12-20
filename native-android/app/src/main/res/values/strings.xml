@@ -168,6 +168,7 @@
     <string name="theme_dark">Dark</string>
 
     <string name="home_active_assets">Active assets</string>
+    <string name="home_assigned_share">Assigned: %1$d%%</string>
     <string name="home_recent_assets">Recent assets</string>
     <string name="home_view_all">View all</string>
     <string name="home_archive_count">Archived assets: %1$d</string>

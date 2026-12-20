@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -60,6 +62,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -92,6 +98,8 @@ import com.example.ui.components.TrackoraBarcodeTLogo
 import com.example.ui.components.WorkspaceSwitcherDialog
 import com.example.ui.components.nameRes
 import com.example.ui.theme.TrackoraMonoFontFamily
+import com.example.ui.theme.TrackoraDisplayFontFamily
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -192,7 +200,8 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(MaterialTheme.colorScheme.background),
+                .background(MaterialTheme.colorScheme.background)
+                .testTag("home_dashboard_list"),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -229,9 +238,8 @@ fun HomeScreen(
                 ) { empty ->
                     if (empty) {
                         Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shape = RoundedCornerShape(32.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("home_empty_card")
@@ -239,14 +247,19 @@ fun HomeScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 28.dp),
+                                    .padding(horizontal = 20.dp, vertical = 20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                TrackoraBarcodeTLogo(size = 48.dp, decorative = true)
+                                Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+                                    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                                        TrackoraBarcodeTLogo(size = 44.dp, decorative = true)
+                                    }
+                                }
                                 Spacer(modifier = Modifier.height(14.dp))
                                 Text(
                                     text = stringResource(R.string.home_empty_title),
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center
                                 )
@@ -254,7 +267,7 @@ fun HomeScreen(
                                 Text(
                                     text = stringResource(R.string.home_empty_body),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     textAlign = TextAlign.Center
                                 )
                                 Spacer(modifier = Modifier.height(20.dp))
@@ -264,39 +277,20 @@ fun HomeScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Card(
-                                shape = RoundedCornerShape(28.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                shape = RoundedCornerShape(32.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                                 modifier = Modifier.fillMaxWidth().testTag("home_overview_card")
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Surface(
-                                        onClick = { showInventory() },
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = MaterialTheme.colorScheme.surface,
-                                        modifier = Modifier.fillMaxWidth().testTag("home_view_assets_button")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(stringResource(R.string.home_active_assets),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                Text(summary.activeCount.toString(),
-                                                    style = MaterialTheme.typography.displaySmall,
-                                                    fontWeight = FontWeight.Bold)
-                                            }
-                                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary)
-                                        }
-                                    }
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    ExpressiveInventoryHero(
+                                        activeCount = summary.activeCount,
+                                        assignedCount = summary.assignedCount,
+                                        dark = dark,
+                                        onClick = { showInventory() }
+                                    )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -379,9 +373,8 @@ fun HomeScreen(
                         }
                         Card(
                             modifier = Modifier.fillMaxWidth().testTag("home_recent_assets"),
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            shape = RoundedCornerShape(28.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                         ) {
                             recentAssets.forEachIndexed { index, asset ->
                                 if (index != 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -500,23 +493,111 @@ fun HomeScreen(
     }
 }
 
+/** The original dashboard's utilization is assigned / active; archives are never in this denominator. */
+@Composable
+private fun ExpressiveInventoryHero(
+    activeCount: Int,
+    assignedCount: Int,
+    dark: Boolean,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val container = if (dark) scheme.primaryContainer else scheme.primary
+    val content = if (dark) scheme.onPrimaryContainer else scheme.onPrimary
+    val ratio = if (activeCount > 0) (assignedCount.toFloat() / activeCount).coerceIn(0f, 1f) else 0f
+    val percent = (ratio * 100).roundToInt()
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(26.dp),
+        color = container,
+        contentColor = content,
+        modifier = Modifier.fillMaxWidth().testTag("home_view_assets_button")
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    stringResource(R.string.home_overview_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = content,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,
+                    tint = content, modifier = Modifier.size(24.dp))
+            }
+            Text(
+                activeCount.toString(),
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontFamily = TrackoraDisplayFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 48.sp,
+                    lineHeight = 52.sp
+                ),
+                color = content,
+                modifier = Modifier.testTag("home_active_count")
+            )
+            Text(stringResource(R.string.home_active_assets),
+                style = MaterialTheme.typography.bodyMedium, color = content)
+            // Text remains the authoritative accessible number; the bar mirrors the same scoped ratio.
+            Text(
+                stringResource(R.string.home_assigned_share, percent),
+                style = MaterialTheme.typography.titleMedium,
+                color = content,
+                modifier = Modifier.testTag("home_assigned_share")
+            )
+            LinearProgressIndicator(
+                progress = { ratio },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                color = content,
+                trackColor = content.copy(alpha = 0.24f)
+            )
+        }
+    }
+}
+
 @Composable
 private fun HomeInventoryActions(onScan: () -> Unit, onAdd: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = onScan, shape = CircleShape,
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("home_scan_button")) {
-            Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.scan_to_find), textAlign = TextAlign.Center)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.3f
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                HomeScanAction(onScan, Modifier.fillMaxWidth(), RoundedCornerShape(24.dp))
+                HomeAddAction(onAdd, Modifier.fillMaxWidth(), RoundedCornerShape(24.dp))
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                HomeScanAction(onScan, Modifier.weight(1f),
+                    RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 12.dp, bottomEnd = 12.dp))
+                HomeAddAction(onAdd, Modifier.weight(1f),
+                    RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp, topEnd = 28.dp, bottomEnd = 28.dp))
+            }
         }
-        FilledTonalButton(onClick = onAdd, shape = CircleShape,
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("home_add_asset_button")) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.add_asset), textAlign = TextAlign.Center)
-        }
+    }
+}
+
+@Composable
+private fun HomeScanAction(onClick: () -> Unit, modifier: Modifier, shape: RoundedCornerShape) {
+    Button(onClick = onClick, shape = shape,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
+        modifier = modifier.heightIn(min = 52.dp).testTag("home_scan_button")) {
+        Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.scan_to_find), textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+    }
+}
+
+@Composable
+private fun HomeAddAction(onClick: () -> Unit, modifier: Modifier, shape: RoundedCornerShape) {
+    FilledTonalButton(onClick = onClick, shape = shape,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
+        modifier = modifier.heightIn(min = 52.dp).testTag("home_add_asset_button")) {
+        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.add_asset), textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
     }
 }
 
@@ -529,13 +610,13 @@ private fun CompactMetricTile(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.heightIn(min = 64.dp),
+        modifier = modifier.heightIn(min = 76.dp),
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
+        shape = RoundedCornerShape(20.dp),
+        color = accent.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -543,8 +624,8 @@ private fun CompactMetricTile(
                 Text(label, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             }
-            Text(value.toString(), style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(value.toString(), style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -569,17 +650,23 @@ private fun RecentAssetRow(asset: AssetEntity, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                 Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("${asset.manufacturer} ${asset.model}", maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text(asset.assetTag + if (asset.location.isNotBlank()) " · ${asset.location}" else "",
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(asset.assetTag,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = TrackoraMonoFontFamily, textDirection = TextDirection.Ltr),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("home_recent_tag_${asset.assetTag}"))
+                if (asset.location.isNotBlank()) {
+                    Text(asset.location, style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 AvailabilityBadge(availability = AssetAvailability.fromStorageKey(asset.availability))
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null,

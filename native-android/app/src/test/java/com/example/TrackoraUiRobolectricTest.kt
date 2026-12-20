@@ -17,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -130,6 +132,76 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("home_add_asset_button").assertIsDisplayed()
         composeRule.onNodeWithTag("offline_status_card").assertIsDisplayed()
     }
+
+    private fun checkExpressiveDashboard(darkTheme: Boolean) {
+        val scope = viewModel.inventoryState.value.scope
+        // A deterministic local fixture tests the display of existing business statuses:
+        // no production mutations, custody bypass or other-workspace counts.
+        val assigned = com.example.data.AssetEntity(
+            id = "assigned", workspaceId = scope.id, assetTag = "000042", normalizedTag = "000042",
+            manufacturer = "Dell", model = "Latitude", location = "Lab",
+            category = com.example.data.AssetCategory.LAPTOP.storageKey,
+            availability = com.example.data.AssetAvailability.ASSIGNED.storageKey,
+            createdAt = 1L, updatedAt = 4L
+        )
+        runBlocking {
+            val dao = db.assetDao()
+            dao.insertAsset(assigned)
+            dao.insertAsset(assigned.copy(id = "available", assetTag = "000043", normalizedTag = "000043",
+                availability = com.example.data.AssetAvailability.AVAILABLE.storageKey, updatedAt = 3L))
+            dao.insertAsset(assigned.copy(id = "archived", assetTag = "000044", normalizedTag = "000044",
+                isArchived = true, archivedAt = 2L, updatedAt = 2L))
+            dao.insertAsset(assigned.copy(id = "foreign", workspaceId = "other-fixture-workspace",
+                assetTag = "000045", normalizedTag = "000045", updatedAt = 5L))
+        }
+        var inventoryNavigations = 0
+        var scanNavigations = 0
+        var addNavigations = 0
+        var detailId: String? = null
+        composeRule.setContent {
+            MyApplicationTheme(darkTheme = darkTheme) {
+                com.example.ui.screens.HomeScreen(viewModel,
+                    onNavigateToAssets = { inventoryNavigations++ },
+                    onNavigateToScan = { scanNavigations++ },
+                    onNavigateToAdd = { addNavigations++ },
+                    onNavigateToDetail = { detailId = it })
+            }
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("home_active_count"), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        val expectedShare = ApplicationProvider.getApplicationContext<Context>()
+            .getString(R.string.home_assigned_share, 50)
+        composeRule.onNodeWithTag("home_active_count", useUnmergedTree = true).assertTextEquals("2")
+        composeRule.onNodeWithTag("home_assigned_share", useUnmergedTree = true).assertTextEquals(expectedShare)
+        composeRule.onNodeWithTag("home_view_assets_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("home_metric_assigned").assertIsDisplayed().performClick()
+        composeRule.runOnIdle {
+            assertTrue(inventoryNavigations == 2)
+            val inventory = viewModel.inventoryState.value
+            assertTrue(inventory.scope == scope)
+            assertTrue(inventory.selectedAvailability == com.example.data.AssetAvailability.ASSIGNED)
+            assertTrue(inventory.computeFilteredAssets().single().id == "assigned")
+        }
+        composeRule.onNodeWithTag("home_scan_button").assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.onNodeWithTag("home_add_asset_button").assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.runOnIdle {
+            assertTrue(scanNavigations == 1 && addNavigations == 1)
+            assertTrue(viewModel.inventoryState.value.scope == scope)
+            assertTrue(viewModel.inventoryState.value.selectedAvailability == null)
+        }
+        composeRule.onNodeWithTag("home_dashboard_list").performScrollToNode(hasTestTag("home_recent_000042"))
+        composeRule.onNodeWithTag("home_recent_tag_000042", useUnmergedTree = true).assertTextEquals("000042")
+        composeRule.onNodeWithTag("home_recent_000042").performClick()
+        composeRule.runOnIdle { assertTrue(detailId == "assigned") }
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h900dp")
+    fun expressiveDashboardShowsScopedMetricsAndRealActions() = checkExpressiveDashboard(false)
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h900dp")
+    fun expressiveDashboardPreservesArabicDarkMetricsAndTag() = checkExpressiveDashboard(true)
 
     private fun checkOriginalHeader(darkTheme: Boolean) {
         val scope = viewModel.inventoryState.value.scope
