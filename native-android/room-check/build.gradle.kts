@@ -13,6 +13,8 @@ android {
     }
     defaultConfig { minSdk = 24 }
     sourceSets.getByName("main").java.srcDir("../app/src/main/java/com/example/data")
+    // Drive backup needs Work and Play Services Auth, which this harness does not carry.
+    sourceSets.getByName("main").java.exclude("**/DriveBackup.kt", "**/DriveBackupWork.kt")
     testOptions.unitTests.isIncludeAndroidResources = true
     testOptions.unitTests.all {
         // Use the same Maven Central mirror as the Android Studio project.
