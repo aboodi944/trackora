@@ -37,6 +37,21 @@ class OfflineEmulatorTest {
     }
 
     private fun node(tag: String) = ui.onNodeWithTag(tag)
+
+    // Android 10+ only lets the focused app read the clipboard, and the text selection toolbar can
+    // hold focus for a moment. Read it with the test runner's shell permission so a real copy is
+    // never missed; the app itself still has to perform the copy.
+    private fun readClipboard(clipboard: android.content.ClipboardManager): String? {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.adoptShellPermissionIdentity("android.permission.READ_CLIPBOARD_IN_BACKGROUND")
+        return try {
+            ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() }
+        } catch (_: SecurityException) {
+            null
+        } finally {
+            automation.dropShellPermissionIdentity()
+        }
+    }
     private fun waitForTag(tag: String) {
         ui.waitUntil(20000) { ui.onAllNodesWithTag(tag).fetchSemanticsNodes().size == 1 }
     }
@@ -188,9 +203,7 @@ class OfflineEmulatorTest {
                 assertTrue("Copy action was rejected", it())
             }
             copied = try {
-                ui.waitUntil(8000) {
-                    ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == "000719" }
-                }
+                ui.waitUntil(8000) { readClipboard(clipboard) == "000719" }
                 true
             } catch (_: androidx.compose.ui.test.ComposeTimeoutException) { false }
             if (copied) break
