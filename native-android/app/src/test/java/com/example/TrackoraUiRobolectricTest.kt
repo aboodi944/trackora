@@ -152,6 +152,65 @@ class TrackoraUiRobolectricTest {
     @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
     fun originalHeaderKeepsWorkspaceActionInArabicDark() = checkOriginalHeader(true)
 
+    private fun checkOriginalMoreMenu(darkTheme: Boolean) {
+        val scope = viewModel.inventoryState.value.scope
+        val opened = mutableListOf<String>()
+        val labels = mutableMapOf<String, Pair<String, String>>()
+        val destinations = listOf(
+            Triple("open_people", R.string.people_title, R.string.menu_people_sub),
+            Triple("open_custody", R.string.custody_title, R.string.menu_custody_sub),
+            Triple("open_reminders", R.string.reminders_title, R.string.menu_reminders_sub),
+            Triple("open_loans", R.string.loans_title, R.string.menu_loans_sub),
+            Triple("open_reservations", R.string.reservations_title, R.string.menu_reservations_sub),
+            Triple("open_repairs", R.string.repairs_report_title, R.string.menu_repairs_sub),
+            Triple("open_locations", R.string.locations_title, R.string.menu_locations_sub),
+            Triple("open_consumables", R.string.stock_title, R.string.menu_stock_sub),
+            Triple("open_licenses", R.string.licenses_title, R.string.menu_licenses_sub),
+            Triple("open_data", R.string.data_title, R.string.menu_data_sub)
+        )
+        composeRule.setContent {
+            MyApplicationTheme(darkTheme = darkTheme) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                androidx.compose.runtime.SideEffect {
+                    destinations.forEach { (tag, title, subtitle) ->
+                        labels[tag] = context.getString(title) to context.getString(subtitle)
+                    }
+                }
+                com.example.ui.screens.SettingsScreen(
+                    viewModel,
+                    onPeople = { opened += "open_people" },
+                    onCustody = { opened += "open_custody" },
+                    onReminders = { opened += "open_reminders" },
+                    onLoans = { opened += "open_loans" },
+                    onReservations = { opened += "open_reservations" },
+                    onRepairs = { opened += "open_repairs" },
+                    onLocations = { opened += "open_locations" },
+                    onConsumables = { opened += "open_consumables" },
+                    onLicenses = { opened += "open_licenses" },
+                    onData = { opened += "open_data" }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        destinations.forEach { (tag, _, _) ->
+            val (title, subtitle) = labels.getValue(tag)
+            composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+                .assertHeightIsAtLeast(64.dp)
+                .assertTextContains(title).assertTextContains(subtitle)
+                .performClick()
+        }
+        composeRule.runOnIdle {
+            assertTrue(opened == destinations.map { it.first })
+            assertTrue(viewModel.inventoryState.value.scope == scope)
+        }
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h800dp")
+    fun originalMoreMenuKeepsAllOperationActionsOnCompactPhone() = checkOriginalMoreMenu(false)
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
+    fun originalMoreMenuKeepsAllOperationActionsInArabicDark() = checkOriginalMoreMenu(true)
+
     @Test @Config(qualifiers = "en-w800dp-h900dp")
     fun tabletUsesOriginalCompactRailAndKeepsWorkingDestinations() {
         composeRule.setContent {
