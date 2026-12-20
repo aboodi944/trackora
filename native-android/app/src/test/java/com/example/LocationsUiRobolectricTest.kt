@@ -76,9 +76,23 @@ class LocationsUiRobolectricTest {
             ui.onNodeWithTag("location_notes").performTextInput("Second floor")
             click("location_save")
 
+            // Save launches a coroutine; Compose idle alone does not await Room's transaction.
+            // Require the form to close on success and the real directory to observe the saved row
+            // before reading the repository. The name field itself must not satisfy this wait.
+            ui.waitUntil(10_000) {
+                ui.onAllNodes(hasTestTag("location_save")).fetchSemanticsNodes().isEmpty() &&
+                    ui.onAllNodes(hasText("North Clinic")).fetchSemanticsNodes().isNotEmpty() &&
+                    ui.onAllNodes(hasTestTag("locations_transfer") and isEnabled())
+                        .fetchSemanticsNodes().isNotEmpty()
+            }
             val location = runBlocking { locations.locations(WorkspaceScope.DEFAULT).first().single() }
-            ui.waitUntil(10_000) { ui.onAllNodes(hasText("North Clinic")).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals("North Clinic", location.name)
+            assertEquals("001", location.code)
+            assertEquals("Second floor", location.notes)
+            assertFalse(location.archived)
+            ui.onNodeWithTag("location_row_${location.id}").assertExists()
             ui.onNodeWithText("Code: 001").assertExists()
+            ui.onNodeWithText("Second floor").assertExists()
 
             click("locations_transfer")
             click("transfer_asset_${asset.id}")
