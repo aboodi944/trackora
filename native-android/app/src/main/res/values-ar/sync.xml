@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_title">المزامنة السحابية</string>
+    <string name="sync_running">جارٍ المزامنة…</string>
+    <string name="sync_conflict">تعارض في المزامنة. تعديلاتك محفوظة على هذا الجهاز.</string>
+    <string name="sync_local_only">بعض الأجهزة محفوظة على هذا الهاتف فقط. راجعها قبل إعادة التثبيت.</string>
+    <string name="sync_pending">تغييرات بانتظار الرفع</string>
+    <string name="sync_checked">تمت مزامنة كل شيء</string>
+    <string name="sync_incomplete">لم تكتمل المزامنة. التغييرات محفوظة على هذا الهاتف وستُعاد المحاولة.</string>
+    <string name="sync_explainer">تتم مزامنة الأجهزة والأشخاص والعهد والصيانة والتراخيص والحجوزات والإعارات والمخزون وبيانات الشراء مع حسابك في Google. تبقى الأرشفة ورفع الأجهزة المسندة على هذا الهاتف حاليًا.</string>
+    <string name="sync_resume">تشغيل المزامنة</string>
+    <string name="sync_pause">إيقاف المزامنة مؤقتًا</string>
+</resources>

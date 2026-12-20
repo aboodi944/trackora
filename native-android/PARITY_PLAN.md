@@ -324,3 +324,10 @@ src/i18n/translations.ts, src/services. All references are source code only.
 
 - Firestore policy (`firestore-check/rules-v2.mjs`): `trackoraV2/{uid}/records/{table}-{sha256(key)}` owner-only documents with opaque JSON rows, allowed table list, tombstones instead of deletes; emulator tests in `isolation.mjs`.
 - App: `FeatureSync` three-way merge per row against `record_sync_state` (Room v16); runs after each device sync pass, best effort, never blocks device sync. Device uploads stay debug-only until the 2.0 rules are published to the production project.
+
+## Production Firestore rules (published 2026-12-20 06:40 UTC)
+
+- Database `ai-studio-trackoraenterpri-96851ecb-0a6a-4422-b208-49cb29e18e48`, release `cloud.firestore/<database>`.
+- New ruleset `c9c2277f-43a2-408a-ad44-1491a3fc40d7` = `firestore.production.rules` (sha256 6ae132b5…7281): the previous live rules unchanged (verified byte-identical to `firestore.rules`, sha256 0b750075…efdd) plus the generated 2.0 `trackoraV2` policy with `records`.
+- Rollback: re-point the release to ruleset `67da4072-124c-4871-b46b-8c89edaedeee`.
+- Play builds now get the backend identifiers and enable device + feature sync for verified Google accounts.

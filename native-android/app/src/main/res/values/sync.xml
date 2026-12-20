@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_title">Cloud sync</string>
+    <string name="sync_running">Syncing…</string>
+    <string name="sync_conflict">Sync conflict. Your edits are safe on this device.</string>
+    <string name="sync_local_only">Some devices are only on this phone. Review them before reinstalling.</string>
+    <string name="sync_pending">Changes waiting to upload</string>
+    <string name="sync_checked">Everything is synced</string>
+    <string name="sync_incomplete">Sync incomplete. Changes are saved on this phone and will retry.</string>
+    <string name="sync_explainer">Devices, people, custody, repairs, licenses, reservations, loans, stock and purchase details sync to your Google account. Archiving and assigned-device uploads stay on this phone for now.</string>
+    <string name="sync_resume">Turn on sync</string>
+    <string name="sync_pause">Pause sync</string>
+</resources>

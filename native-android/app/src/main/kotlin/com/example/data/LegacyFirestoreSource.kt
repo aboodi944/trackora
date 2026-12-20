@@ -49,9 +49,12 @@ internal class LegacyFirestoreSource(
         private val DATABASE = com.example.BuildConfig.LEGACY_DATABASE
         private val ID = Regex("[A-Za-z0-9_-]{1,128}")
 
-        // Uploads keep using the original debug-only reader. The Play entry point can only fetch.
+        private fun isReleasePackage(): Boolean =
+            FirebaseApp.getInstance().applicationContext.packageName == "com.trackora.itassets"
+
+        // The debug package keeps its own reader; the Play package uses the release-eligible one.
         fun reader(db: AppDatabase, session: () -> OutboxSession?): LegacyAssetReader =
-            createReader(db, session, releaseRestore = false)
+            createReader(db, session, releaseRestore = isReleasePackage())
 
         internal fun releaseEligible(pkg: String, flags: Int, configured: Boolean): Boolean =
             configured && pkg == "com.trackora.itassets" &&
@@ -214,7 +217,8 @@ internal class LegacyFirestoreSource(
                 job.isActive && it === session && auth.currentUser === user &&
                     canReadLegacy(session, it, app.options.projectId, app.applicationContext.packageName,
                         user.uid, user.isEmailVerified, user.isAnonymous,
-                        user.providerData.any { info -> info.providerId == GoogleAuthProvider.PROVIDER_ID })
+                        user.providerData.any { info -> info.providerId == GoogleAuthProvider.PROVIDER_ID },
+                        releaseRestore = isReleasePackage())
             }
             if (current() == null) return SyncOutcome.RETRY
             val proof = user.getIdToken(true).resultOrThrow()

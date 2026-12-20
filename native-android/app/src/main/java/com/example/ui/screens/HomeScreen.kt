@@ -425,32 +425,30 @@ fun HomeScreen(
                             val off = !testing || sync == AssetViewModel.TestSync.OFF
                             Text(
                                 text = if (off) stringResource(R.string.offline_local_title)
-                                    else if (ar) "مزامنة حساب الاختبار" else "Test account sync",
+                                    else stringResource(R.string.sync_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = if (off) stringResource(R.string.offline_local_desc) else when (sync) {
-                                    AssetViewModel.TestSync.RUNNING -> if (ar) "جارٍ التحقق…" else "Syncing assets…"
-                                    AssetViewModel.TestSync.CONFLICT -> if (ar) "تعارض في المزامنة. احتفظنا بتعديلاتك على هذا الجهاز." else "Sync conflict. Your edits are safe on this device."
-                                    AssetViewModel.TestSync.LOCAL_ONLY -> if (ar) "بعض الأصول محفوظة على هذا الجهاز فقط. راجعها قبل إعادة التثبيت." else "Some assets are only on this device. Review them before reinstalling."
+                                    AssetViewModel.TestSync.RUNNING -> stringResource(R.string.sync_running)
+                                    AssetViewModel.TestSync.CONFLICT -> stringResource(R.string.sync_conflict)
+                                    AssetViewModel.TestSync.LOCAL_ONLY -> stringResource(R.string.sync_local_only)
                                     AssetViewModel.TestSync.CHECKED -> if (state.pendingMutationCount > 0) {
-                                        if (ar) "تغييرات معلّقة" else "Changes pending"
-                                    } else if (ar) "اكتمل فحص الأصول الموجودة" else "Asset sync checked"
-                                    else -> if (ar) "تعذرت المزامنة الكاملة. التغييرات محفوظة محليًا." else "Sync incomplete. Local changes are saved."
+                                        stringResource(R.string.sync_pending)
+                                    } else stringResource(R.string.sync_checked)
+                                    else -> stringResource(R.string.sync_incomplete)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (testing && currentWorkspace is WorkspaceScope.Account) {
-                                Text(if (ar) "لحسابات الاختبار فقط. تُرفع الأصول المتاحة الجديدة وتعديلات الأصول، وتُستعاد الأصول الناقصة. تبقى الأرشفة محلية."
-                                    else "Test accounts only. Uploads new available assets and edits, and restores missing assets. Archiving stays local.")
+                                Text(stringResource(R.string.sync_explainer), style = MaterialTheme.typography.bodySmall)
                                 OutlinedButton(onClick = {
                                     if (off) viewModel.startTestSync(currentWorkspace, state.generation)
                                     else viewModel.stopTestSync()
                                 }) {
-                                    Text(if (off) { if (ar) "تشغيل المزامنة" else "Start test sync" }
-                                        else if (ar) "إيقاف المزامنة" else "Stop test sync")
+                                    Text(stringResource(if (off) R.string.sync_resume else R.string.sync_pause))
                                 }
                             }
                             AnimatedVisibility(visible = summary.pendingMutationCount > 0) {

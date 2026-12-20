@@ -577,9 +577,13 @@ class AssetViewModel(
     companion object {
         fun provideFactory(context: Context, authGateway: AuthGateway = RealAuthGateway()): ViewModelProvider.Factory {
             val db = AppDatabase.getDatabase(context)
-            val transport: AccountSyncTransport? = if (authGateway is RealAuthGateway &&
-                context.packageName == "com.trackora.itassets.debug" &&
-                (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            val flags = context.applicationInfo.flags
+            val debugBuild = context.packageName == "com.trackora.itassets.debug" &&
+                (flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            // Play builds sync once the production rules include the 2.0 policy (published 2026-12-20).
+            val releaseBuild = com.example.data.LegacyFirestoreSource.releaseEligible(
+                context.packageName, flags, com.example.BuildConfig.LEGACY_CONFIGURED)
+            val transport: AccountSyncTransport? = if (authGateway is RealAuthGateway && (debugBuild || releaseBuild)) {
                 { session, current -> com.example.data.LegacyFirestoreSource.syncExisting(db, session, current) }
             } else null
             return provideFactory(AssetRepository(db.assetDao()), authGateway, transport)

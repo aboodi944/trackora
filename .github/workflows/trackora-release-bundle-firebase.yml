@@ -68,7 +68,7 @@ jobs:
           export KEYSTORE_PATH="$RUNNER_TEMP/throwaway.jks" STORE_PASSWORD="throwaway-pass" KEY_PASSWORD="throwaway-pass"
           keytool -genkeypair -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" \
             -alias upload -keyalg RSA -keysize 2048 -validity 2 -dname "CN=throwaway" >/dev/null
-          gradle -p native-android -PtrackoraStandalone=true --no-configuration-cache --no-daemon --max-workers=2 :app:bundleRelease
+          gradle -p native-android -PtrackoraStandalone=true -PtrackoraLegacyProject=gen-lang-client-0069420886 -PtrackoraLegacyDatabase=ai-studio-trackoraenterpri-96851ecb-0a6a-4422-b208-49cb29e18e48 --no-configuration-cache --no-daemon --max-workers=2 :app:bundleRelease
           rm -f native-android/app/src/release/google-services.json
           grep -rl "default_web_client_id" native-android/app/build/intermediates 2>/dev/null | head -1 && echo "web client id compiled in"
       - name: Return the bundle encrypted to the requester
