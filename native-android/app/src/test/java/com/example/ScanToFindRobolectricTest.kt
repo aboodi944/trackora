@@ -170,6 +170,46 @@ class ScanToFindRobolectricTest {
     }
 
     @Test
+    fun savedViewsStorageFailureDisablesWritesAndRetryRestoresPersistedViews() {
+        withScannerTest({ null }) { _, model ->
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val scope = model.inventoryState.value.scope
+            val preferences = context.getSharedPreferences("trackora2_saved_views", Context.MODE_PRIVATE)
+            val key = "workspace_" + java.security.MessageDigest.getInstance("SHA-256")
+                .digest(scope.id.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(java.util.Locale.ROOT, it.toInt() and 0xff) }
+            val previous = preferences.getString(key, null)
+            val fixture = SavedAssetView("Retry fixture", "REPAIR", AssetCategory.LAPTOP, null, false)
+            try {
+                assertTrue(preferences.edit().putString(key, "[]").commit())
+                assertEquals(ViewSaveResult.SAVED, SavedAssetViewStore(preferences).save(scope, fixture))
+                val valid = requireNotNull(preferences.getString(key, null))
+                assertTrue(preferences.edit().putString(key, "not-json").commit())
+                click("saved_views_button")
+                ui.waitUntil(10_000) { ui.onAllNodesWithTag("saved_view_retry").fetchSemanticsNodes().size == 1 }
+                ui.onNodeWithTag("saved_view_error").assertExists()
+                ui.onNodeWithTag("saved_view_name").assertIsNotEnabled()
+                ui.onNodeWithTag("saved_view_save").assertIsNotEnabled()
+                assertEquals("not-json", preferences.getString(key, null))
+                assertTrue(preferences.edit().putString(key, valid).commit())
+                ui.onNodeWithTag("saved_view_retry").performScrollTo().performClick()
+                ui.waitUntil(10_000) {
+                    ui.onAllNodes(hasTestTag("saved_view_apply_${fixture.name}") and isEnabled())
+                        .fetchSemanticsNodes().size == 1
+                }
+                ui.onNodeWithTag("saved_view_error").assertDoesNotExist()
+                ui.onNodeWithTag("saved_view_name").assertIsEnabled()
+                assertEquals(listOf(fixture), SavedAssetViewStore(preferences).load(scope))
+                ui.onNodeWithText("Close").performClick()
+            } finally {
+                val edit = preferences.edit()
+                if (previous == null) edit.remove(key) else edit.putString(key, previous)
+                assertTrue(edit.commit())
+            }
+        }
+    }
+
+    @Test
     fun exactTagMatchNavigatesToDetail() {
         withScannerTest({ "TAG-FIND-1" }, AssetDraft(assetTag = "TAG-FIND-1", manufacturer = "HP", model = "Elite", serialNumber = "SER-1")) { _, _ ->
 

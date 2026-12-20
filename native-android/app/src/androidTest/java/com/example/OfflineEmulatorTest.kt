@@ -201,6 +201,29 @@ class OfflineEmulatorTest {
 
     @Test fun savedViewLoadsAndRestoresOnRealAndroid() {
         isolated()
+        try {
+            exerciseSavedViews()
+        } catch (failure: AssertionError) {
+            throw savedViewsFailureWithTrace(failure)
+        } catch (failure: Exception) {
+            throw savedViewsFailureWithTrace(failure)
+        }
+    }
+
+    private fun savedViewsFailureWithTrace(failure: Throwable): AssertionError {
+        val trace = try {
+            val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("logcat -d -s TrackoraSavedViews:D '*:S'")
+            ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use {
+                it.readLines().takeLast(80).joinToString("\n")
+            }
+        } catch (_: Exception) {
+            "Phase trace unavailable"
+        }
+        return AssertionError("Saved Views runtime failure; debug-only phase trace:\n$trace", failure)
+    }
+
+    private fun exerciseSavedViews() {
         waitForTag("home_overview_card")
         node("nav_assets").performClick()
         waitForTag("asset_item_EMU-701")
