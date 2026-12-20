@@ -139,6 +139,9 @@ internal class LegacyFirestoreSource(
                 }
             }
 
+        internal val UPLOADED_OPERATIONS = setOf(SyncMutationEntity.OP_CREATE, SyncMutationEntity.OP_UPDATE,
+            SyncMutationEntity.OP_ARCHIVE, SyncMutationEntity.OP_RESTORE)
+
         internal fun confirmedTags(batch: LegacyAssetBatch, uid: String): MutableMap<String, String>? {
             if (batch.ownerUid != uid || !batch.complete || batch.hasPendingWrites || batch.fromCache) return null
             val occupied = mutableMapOf<String, String>()
@@ -227,7 +230,7 @@ internal class LegacyFirestoreSource(
             val store = FirebaseFirestore.getInstance(app, DATABASE)
             val occupied = mutableMapOf<String, String>()
             val hasUploads = db.assetDao().pendingByVersion(WorkspaceScope.Account(session.uid).id)
-                .any { it.operation == SyncMutationEntity.OP_CREATE || it.operation == SyncMutationEntity.OP_UPDATE }
+                .any { it.operation in UPLOADED_OPERATIONS }
             if (hasUploads) {
                 val batch = serverBatch(app, LegacyReadRequest(PROJECT, DATABASE,
                     "trackoraV2/${session.uid}/assets", "ownerUid", session.uid, Source.SERVER))
@@ -239,7 +242,7 @@ internal class LegacyFirestoreSource(
             queue = AccountOutbox(db.assetDao(), ::current) send@{ owner, row ->
                 if (current() !== owner) return@send null
                 val create = row.operation == SyncMutationEntity.OP_CREATE
-                if (!hasUploads || (!create && row.operation != SyncMutationEntity.OP_UPDATE)) return@send null
+                if (!hasUploads || row.operation !in UPLOADED_OPERATIONS) return@send null
                 val ref = store.collection("trackoraV2").document(owner.uid).collection("assets").document(row.entityId)
                 val claims = store.collection("trackoraV2").document(owner.uid).collection("tagClaims")
                 val attempt = store.runTransaction { tx ->

@@ -430,8 +430,15 @@ service cloud.firestore {
       && data.keys().hasOnly(['id','ownerUid','tag','serialNumber','model','manufacturer',
         'category','status','location','purchaseDate','purchaseCost','residualValue',
         'lifespanMonths','warrantyExpires','maintenanceHistory','custodyHistory','version',
-        'updatedAt','updatedByDevice','deleted','deletedAt','serverCreatedAt','serverUpdatedAt'])
+        'updatedAt','updatedByDevice','deleted','deletedAt','serverCreatedAt','serverUpdatedAt',
+        'archived','archivedAt'])
       && v2_nonblank(data.tag, 80) && v2_nonblank(data.model, 160) && v2_nonblank(data.manufacturer, 120)
+      // Archiving is reversible: an archived record carries archivedAt == updatedAt and no edits
+      // happen while archived; a restored record clears archivedAt to 0.
+      && (!('archived' in data) || data.archived is bool)
+      && (data.get('archived', false) == true
+        ? (data.archivedAt is int && data.archivedAt == data.updatedAt)
+        : (!('archivedAt' in data) || data.archivedAt == 0))
       && data.serialNumber is string && data.serialNumber.size() <= 128
       && data.location is string && data.location.size() <= 200
       && data.category in ['laptop','desktop','server','network','monitor','mobile','peripheral','other']
@@ -491,8 +498,14 @@ service cloud.firestore {
           && data.version == old.version + 1 && data.updatedAt > old.updatedAt
           // Status moves only between non-custody states; handovers travel as custody records.
           && data.diff(old).affectedKeys().hasOnly(['tag', 'serialNumber', 'manufacturer',
-              'model', 'location', 'category', 'status', 'version', 'updatedAt', 'updatedByDevice', 'serverUpdatedAt'])
+              'model', 'location', 'category', 'status', 'version', 'updatedAt', 'updatedByDevice', 'serverUpdatedAt',
+              'archived', 'archivedAt'])
           && old.status != 'in_use'
+          // An archived record only changes by being restored, with nothing else edited.
+          && (old.get('archived', false) == false
+            || (data.get('archived', false) == false
+              && data.diff(old).affectedKeys().hasOnly(['archived', 'archivedAt', 'version', 'updatedAt',
+                'updatedByDevice', 'serverUpdatedAt'])))
           && (v2_tagKey(old.tag) == v2_tagKey(data.tag)
             || (get(v2_claimPath(userId, old.tag)).data.assetId == assetId
               && !existsAfter(v2_claimPath(userId, old.tag))));

@@ -73,6 +73,11 @@ class LegacyAssetReader(
                 continue
             }
             if ("deletedAt" in fields) return invalid
+            // Reversible archive flag (2.0 only). An archived record was not edited after archiving.
+            val archived = when (val a = fields["archived"]) { null -> false; is Boolean -> a; else -> return invalid }
+            val archivedAtField = if ("archivedAt" in fields) legacySafeInteger(fields["archivedAt"]) ?: return invalid else null
+            if (archived && archivedAtField != updatedAt) return invalid
+            if (!archived && archivedAtField != null && archivedAtField != 0L) return invalid
             val tag = (fields["tag"] as? String)?.trim()?.takeIf { it.isNotEmpty() && it.length <= 80 } ?: return invalid
             val normTag = AssetValidator.normalizeTag(tag)
             if (!seenNormTags.add(normTag)) return invalid
@@ -118,8 +123,8 @@ class LegacyAssetReader(
                     location = location.trim(),
                     category = category,
                     availability = availability,
-                    isArchived = false,
-                    archivedAt = null,
+                    isArchived = archived,
+                    archivedAt = if (archived) updatedAt else null,
                     version = version,
                     createdAt = updatedAt,
                     updatedAt = updatedAt

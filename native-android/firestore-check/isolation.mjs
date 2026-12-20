@@ -425,3 +425,30 @@ test('2.0 devices can be created and edited in non-custody statuses but never mo
     tx.set(asset(db, 'stat3'), item);
   }));
 });
+
+test('2.0 devices can be archived and restored, and archived records cannot be edited', async () => {
+  const db = client();
+  await runTransaction(db, async tx => {
+    const item = record('arch1');
+    const key = createHash('sha256').update(item.tag.toLowerCase()).digest('hex');
+    tx.set(doc(db, 'trackoraV2', owner, 'tagClaims', key), {assetId:'arch1'});
+    tx.set(asset(db, 'arch1'), item);
+  });
+  const t = v => 1789100000000 + v;
+  const meta = v => ({version:v, updatedAt:t(v), updatedByDevice:'fixture43', serverUpdatedAt:serverTimestamp()});
+  // archivedAt must equal updatedAt.
+  await assertFails(updateDoc(asset(db, 'arch1'), {...meta(2), archived:true, archivedAt:t(1)}));
+  await assertFails(updateDoc(asset(db, 'arch1'), {...meta(2), archived:'yes', archivedAt:t(2)}));
+  await updateDoc(asset(db, 'arch1'), {...meta(2), archived:true, archivedAt:t(2)});
+  // No edits while archived, and a restore cannot carry other edits.
+  await assertFails(updateDoc(asset(db, 'arch1'), {...meta(3), location:'Elsewhere'}));
+  await assertFails(updateDoc(asset(db, 'arch1'), {...meta(3), archived:false, archivedAt:0, location:'Elsewhere'}));
+  await assertFails(updateDoc(asset(db, 'arch1'), {...meta(3), archived:false, archivedAt:t(3)}));
+  await updateDoc(asset(db, 'arch1'), {...meta(3), archived:false, archivedAt:0});
+  await updateDoc(asset(db, 'arch1'), {...meta(4), location:'Branch B'});
+  const fresh = await getDocFromServer(asset(client(), 'arch1'));
+  assert.equal(fresh.data().archived, false);
+  assert.equal(fresh.data().location, 'Branch B');
+  // Another user can never archive this record.
+  await assertFails(updateDoc(asset(client('intruder'), 'arch1'), {...meta(5), archived:true, archivedAt:t(5)}));
+});

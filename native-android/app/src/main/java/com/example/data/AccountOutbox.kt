@@ -175,12 +175,19 @@ class AccountOutbox(
         remote: Map<String, Any?>): Map<String, Any>? {
         val uid = session.uid
         if (session !== currentSession() || uid == "local" || !id.matches(uid) ||
-            row.operation != SyncMutationEntity.OP_UPDATE ||
+            row.operation !in setOf(SyncMutationEntity.OP_UPDATE, SyncMutationEntity.OP_ARCHIVE, SyncMutationEntity.OP_RESTORE) ||
             !valid(row, WorkspaceScope.Account(uid).id, uid) ||
             remote["id"] != row.entityId || remote["ownerUid"] != uid ||
             remote["deleted"] != false || "deletedAt" in remote ||
             remote["version"] != row.baseVersion || row.targetVersion > 9_007_199_254_740_991L ||
             remote["custodyHistory"] !is List<*> || remote["maintenanceHistory"] !is List<*>) return null
+        // Archive state: edits only on active records, archive only from active, restore only from archived.
+        val remoteArchived = when (val a = remote["archived"]) { null -> false; is Boolean -> a; else -> return null }
+        val archiveMove = when (row.operation) {
+            SyncMutationEntity.OP_ARCHIVE -> if (remoteArchived) return null else true
+            SyncMutationEntity.OP_RESTORE -> if (!remoteArchived) return null else true
+            else -> if (remoteArchived) return null else false
+        }
         val prior = remote["updatedAt"] as? Long ?: return null
         if (prior < 0 || row.createdAt !in prior..9_007_199_254_740_991L) return null
         val data = org.json.JSONObject(row.payloadJson)
@@ -197,7 +204,10 @@ class AccountOutbox(
             "manufacturer" to data.getString("manufacturer"), "model" to data.getString("model"),
             "location" to optional("location"), "category" to data.getString("category").lowercase(),
             "version" to row.targetVersion, "updatedAt" to row.createdAt
-        ) + (if (statusMove) mapOf("status" to status) else emptyMap())
+        ) + (if (statusMove) mapOf("status" to status) else emptyMap()) +
+            (if (!archiveMove) emptyMap()
+            else if (row.operation == SyncMutationEntity.OP_ARCHIVE) mapOf("archived" to true, "archivedAt" to row.createdAt)
+            else mapOf("archived" to false, "archivedAt" to 0L))
     }
 
     private fun valid(row: SyncMutationEntity, workspace: String, uid: String): Boolean {

@@ -28,12 +28,10 @@ class DeviceArchiveTest {
             assertTrue(repo.observeAssets(ws).first().isEmpty())
             val item = (repo.createAsset(ws, draft) as AssetWriteResult.Success).asset
             val id = item.id
-            val pending = dao.pendingByVersion(ws)
             assertTrue(repo.setDeviceArchived(scope, id, 1, true) is AssetWriteResult.Success)
             assertTrue(repo.observeAssets(ws).first().single().isArchived)
             assertEquals(2L, repo.observeAsset(ws, id).first()!!.version)
-            assertEquals(item, dao.getAssetById(ws, id))
-            assertEquals(pending, dao.pendingByVersion(ws))
+            assertTrue("archive is stored on the device record", dao.getAssetById(ws, id)!!.isArchived)
             assertTrue(repo.updateAsset(ws, id, 2, draft) is AssetWriteResult.StaleVersion)
             assertTrue(repo.setDeviceArchived(scope, id, 2, true) is AssetWriteResult.StaleVersion)
             assertTrue(repo.setDeviceArchived(scope, id, 2, false) is AssetWriteResult.Success)
@@ -41,7 +39,7 @@ class DeviceArchiveTest {
             val edit = repo.updateAsset(ws, id, 3, draft.copy(location = "Desk")) as AssetWriteResult.Success
             assertEquals(4L, edit.asset.version)
             assertEquals(edit.asset, repo.getAssetById(ws, id))
-            assertEquals(2, repo.observePendingMutationCount(ws).first())
+            assertEquals(4, repo.observePendingMutationCount(ws).first())
             val session = OutboxSession(scope.uid)
             val sent = mutableListOf<String>()
             val result = AccountOutbox(dao, { session }) { _, row ->
@@ -51,9 +49,25 @@ class DeviceArchiveTest {
                 assertEquals(row.targetVersion, JSONObject(row.payloadJson).getLong("version"))
                 SyncAck(row.mutationId, ws, id, row.targetVersion, true)
             }.flush(session)
-            assertEquals(listOf("CREATE", "UPDATE"), sent)
-            assertEquals(FlushSummary(2, 0, false), result)
+            assertEquals(listOf("CREATE", "ARCHIVE", "RESTORE", "UPDATE"), sent)
+            assertEquals(FlushSummary(4, 0, false), result)
             assertEquals(4L, repo.getAssetById(ws, id)!!.version)
+        } finally { db.close() }
+    }
+
+    @Test fun phoneOnlyMarkersFromEarlierBuildsStillRestore() = runBlocking {
+        val db = AppDatabase.createInMemory(context)
+        try {
+            val dao = db.assetDao()
+            val repo = AssetRepository(dao)
+            val item = (repo.createAsset(ws, draft) as AssetWriteResult.Success).asset
+            // An earlier build hid this device with a phone-only marker.
+            assertTrue(dao.recordVisibility(ws, item.id, 1, true, 500L, "marker1") is AssetWriteResult.Success)
+            assertTrue(repo.observeAsset(ws, item.id).first()!!.isArchived)
+            assertFalse(dao.getAssetById(ws, item.id)!!.isArchived)
+            assertTrue(repo.setDeviceArchived(scope, item.id, 2, false) is AssetWriteResult.Success)
+            assertFalse(repo.observeAsset(ws, item.id).first()!!.isArchived)
+            assertEquals(1, repo.observePendingMutationCount(ws).first())
         } finally { db.close() }
     }
 
@@ -73,7 +87,7 @@ class DeviceArchiveTest {
             assertTrue(reopened.getAssetById(ws, item.id)!!.isArchived)
             assertEquals(item.copy(workspaceId = other.id), reopened.getAssetById(other.id, item.id))
             assertEquals(0, reopened.observePendingMutationCount(other.id).first())
-            assertEquals(1, reopened.observePendingMutationCount(ws).first())
+            assertEquals(2, reopened.observePendingMutationCount(ws).first())
         } finally {
             db.close()
             context.deleteDatabase(file)

@@ -41,7 +41,7 @@ private class FakeDrive : DriveTransport {
                 }.sortedByDescending { it.time }
                 200 to JSONObject().put("files", JSONArray(match.map(::json))).toString().toByteArray()
             }
-            method == "POST" && path.endsWith("/drive/v3/files") -> {
+            method == "POST" && !path.contains("/upload/") && path.endsWith("/drive/v3/files") -> {
                 val meta = JSONObject(String(body!!))
                 val f = F("folder${files.size}", meta.getString("name"), meta.getString("mimeType"), null, time = stamp())
                 files += f

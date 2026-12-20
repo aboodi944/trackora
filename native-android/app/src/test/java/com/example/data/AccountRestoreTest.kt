@@ -177,4 +177,33 @@ class AccountRestoreTest {
         assertEquals(setOf(first, second), session.confirmedAssets.values.toSet())
         assertTrue(dao.pendingByVersion(workspace).isEmpty())
     }
+
+    @Test fun cloudStatusAndArchiveMovesApplyButCustodyMovesDoNot() = runBlocking {
+        fun batch(vararg rows: AssetEntity) = AccountSnapshot(session.uid, true, true, false,
+            rows.toList(), legacyDerivedCreationTime = true)
+        val first = a.copy(createdAt = 20)
+        assertEquals(RestoreResult.Success(1, 0), restore.restore(session, batch(first)))
+        // Another phone moved the device to maintenance.
+        val maintenance = first.copy(availability = "MAINTENANCE", version = 2, createdAt = 30, updatedAt = 30)
+        assertEquals(RestoreResult.Success(0, 0, 1), restore.restore(session, batch(maintenance)))
+        assertEquals("MAINTENANCE", dao.getAssetById(workspace, "a")!!.availability)
+        // ...then archived it.
+        val archived = maintenance.copy(isArchived = true, archivedAt = 40, version = 3, createdAt = 40, updatedAt = 40)
+        assertEquals(RestoreResult.Success(0, 0, 1), restore.restore(session, batch(archived)))
+        val local = dao.getAssetById(workspace, "a")!!
+        assertTrue(local.isArchived)
+        assertEquals(40L, local.archivedAt)
+        assertEquals(20L, local.createdAt)
+        // The same archived record again is an echo.
+        assertEquals(RestoreResult.Success(0, 1), restore.restore(session, batch(archived)))
+        // ...and restored.
+        val restored = archived.copy(isArchived = false, archivedAt = null, version = 4, createdAt = 50, updatedAt = 50)
+        assertEquals(RestoreResult.Success(0, 0, 1), restore.restore(session, batch(restored)))
+        assertFalse(dao.getAssetById(workspace, "a")!!.isArchived)
+        // A move into custody never arrives as a plain status change.
+        val assigned = restored.copy(availability = "ASSIGNED", version = 5, createdAt = 60, updatedAt = 60)
+        assertEquals(RestoreResult.Failed.CONFLICT, restore.restore(session, batch(assigned)))
+        assertEquals("MAINTENANCE", dao.getAssetById(workspace, "a")!!.availability)
+        assertTrue(dao.pendingByVersion(workspace).isEmpty())
+    }
 }

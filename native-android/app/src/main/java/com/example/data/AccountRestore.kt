@@ -80,17 +80,19 @@ class AccountRestore(
                     }
                     if (existing == asset) continue
                     // Build 43 has no native creation time. Preserve ours on an otherwise exact echo.
-                    if (snapshot.legacyDerivedCreationTime && existing != null && !asset.isArchived &&
+                    if (snapshot.legacyDerivedCreationTime && existing != null &&
                         asset.createdAt == asset.updatedAt && existing.createdAt <= asset.updatedAt &&
                         existing == asset.copy(createdAt = existing.createdAt)) continue
-                    // Only advance clean, active records. Custody changes need separate history handling.
+                    // Only advance clean records. Custody changes need separate history handling, so a
+                    // move into or out of "assigned" is never applied here; other status and archive moves are.
                     if (snapshot.legacyDerivedCreationTime && existing != null && confirmed[asset.id] == existing &&
-                        !existing.isArchived && !asset.isArchived && existing.availability == asset.availability &&
+                        cloudMoveAllowed(existing, asset) &&
                         asset.createdAt == asset.updatedAt && asset.updatedAt > existing.updatedAt &&
                         asset.version > existing.version) {
-                        val changed = dao.updateAssetIfVersionMatches(asset.id, workspace, existing.version,
+                        val changed = dao.updateAssetFromCloudIfVersionMatches(asset.id, workspace, existing.version,
                             asset.version, asset.assetTag, asset.normalizedTag, asset.manufacturer, asset.model,
-                            asset.serialNumber, asset.location, asset.category, asset.availability, asset.updatedAt)
+                            asset.serialNumber, asset.location, asset.category, asset.availability,
+                            asset.isArchived, asset.archivedAt, asset.updatedAt)
                         if (changed != 1) throw Abort(RestoreResult.Failed.CONFLICT)
                         updated++
                         continue
@@ -149,6 +151,14 @@ class AccountRestore(
             }
         }
         return ordered
+    }
+
+    private fun cloudMoveAllowed(existing: AssetEntity, asset: AssetEntity): Boolean {
+        val assigned = AssetAvailability.ASSIGNED.storageKey
+        val statusOk = existing.availability == asset.availability ||
+            (existing.availability != assigned && asset.availability != assigned)
+        val archiveOk = existing.isArchived == asset.isArchived || existing.availability != assigned
+        return statusOk && archiveOk
     }
 
     private fun valid(row: AssetEntity): Boolean = with(row) {

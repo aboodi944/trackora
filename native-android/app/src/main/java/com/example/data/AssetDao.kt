@@ -149,6 +149,31 @@ interface AssetDao {
     suspend fun insertMutation(mutation: SyncMutationEntity)
 
     @Query(
+        "UPDATE assets SET assetTag = :assetTag, normalizedTag = :normalizedTag, manufacturer = :manufacturer, " +
+            "model = :model, serialNumber = :serialNumber, location = :location, category = :category, " +
+            "availability = :availability, isArchived = :isArchived, archivedAt = :archivedAt, " +
+            "version = :newVersion, updatedAt = :updatedAt " +
+            "WHERE id = :id AND workspaceId = :workspaceId AND version = :expectedVersion"
+    )
+    suspend fun updateAssetFromCloudIfVersionMatches(
+        id: String,
+        workspaceId: String,
+        expectedVersion: Long,
+        newVersion: Long,
+        assetTag: String,
+        normalizedTag: String,
+        manufacturer: String,
+        model: String,
+        serialNumber: String,
+        location: String,
+        category: String,
+        availability: String,
+        isArchived: Boolean,
+        archivedAt: Long?,
+        updatedAt: Long
+    ): Int
+
+    @Query(
         "UPDATE assets SET " +
             "assetTag = :assetTag, " +
             "normalizedTag = :normalizedTag, " +

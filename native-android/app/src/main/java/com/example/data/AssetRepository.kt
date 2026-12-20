@@ -214,10 +214,16 @@ class AssetRepository(
 
     suspend fun setDeviceArchived(
         scope: WorkspaceScope, assetId: String, expectedVersion: Long, archive: Boolean
-    ): AssetWriteResult = if (scope is WorkspaceScope.Account) {
-        assetDao.recordVisibility(scope.id, assetId, expectedVersion, archive, clock(), idGenerator())
-    } else {
-        setArchived(scope.id, assetId, expectedVersion, archive)
+    ): AssetWriteResult {
+        // Archive and restore now travel through the normal outbox and sync to the cloud. Devices
+        // that still carry phone-only visibility markers from earlier builds keep using them.
+        if (scope is WorkspaceScope.Account) {
+            val row = assetDao.deviceRow(scope.id, assetId) ?: return AssetWriteResult.NotFound
+            if (row.localSteps > 0) {
+                return assetDao.recordVisibility(scope.id, assetId, expectedVersion, archive, clock(), idGenerator())
+            }
+        }
+        return setArchived(scope.id, assetId, expectedVersion, archive)
     }
 
     suspend fun setArchived(

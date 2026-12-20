@@ -454,6 +454,35 @@ class AccountOutboxTest {
         assertNull(queue.legacyUpdateFields(session, row, remote + ("status" to "in_use")))
     }
 
+    @Test fun archiveAndRestoreUploadAsReversibleFlags() = runBlocking {
+        val asset = create()
+        val queue = outbox { ack(it) }
+        assertEquals(1, queue.flush(session).acknowledged)
+        val base = mapOf<String, Any>("id" to asset.id, "ownerUid" to session.uid,
+            "version" to 1L, "updatedAt" to asset.updatedAt, "deleted" to false,
+            "status" to "available", "custodyHistory" to emptyList<String>(),
+            "maintenanceHistory" to emptyList<String>())
+        assertTrue(repo.setDeviceArchived(WorkspaceScope.Account(session.uid), asset.id, 1, true) is AssetWriteResult.Success)
+        val archive = pending().single()
+        assertEquals(SyncMutationEntity.OP_ARCHIVE, archive.operation)
+        val fields = requireNotNull(queue.legacyUpdateFields(session, archive, base))
+        assertEquals(true, fields["archived"])
+        assertEquals(archive.createdAt, fields["archivedAt"])
+        assertEquals(archive.createdAt, fields["updatedAt"])
+        // Never archive an already archived record.
+        assertNull(queue.legacyUpdateFields(session, archive, base + ("archived" to true)))
+        assertEquals(1, queue.flush(session).acknowledged)
+        assertTrue(repo.setDeviceArchived(WorkspaceScope.Account(session.uid), asset.id, 2, false) is AssetWriteResult.Success)
+        val restore = pending().single()
+        val remote = base + mapOf("version" to 2L, "updatedAt" to archive.createdAt, "archived" to true,
+            "archivedAt" to archive.createdAt)
+        val back = requireNotNull(queue.legacyUpdateFields(session, restore, remote))
+        assertEquals(false, back["archived"])
+        assertEquals(0L, back["archivedAt"])
+        // A restore needs an archived cloud record; an edit never touches an archived one.
+        assertNull(queue.legacyUpdateFields(session, restore, base + ("version" to 2L)))
+    }
+
     @Test fun legacyNumbersRejectLossyConversions() {
         assertEquals(1L, legacySafeInteger(1))
         assertEquals(9_007_199_254_740_991L, legacySafeInteger(9_007_199_254_740_991.0))
