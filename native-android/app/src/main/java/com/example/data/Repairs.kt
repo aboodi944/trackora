@@ -10,7 +10,6 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONObject
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -342,33 +341,7 @@ class RepairRepository(
         raw: AssetEntity,
         target: AssetAvailability,
         now: Long
-    ): AssetEntity? {
-        val candidate = raw.copy(availability = target.storageKey, version = raw.version + 1, updatedAt = now)
-        val changed = db.assetDao().updateAssetIfVersionMatches(
-            id = raw.id, workspaceId = scope.id, expectedVersion = raw.version,
-            newVersion = candidate.version, assetTag = raw.assetTag,
-            normalizedTag = raw.normalizedTag, manufacturer = raw.manufacturer,
-            model = raw.model, serialNumber = raw.serialNumber, location = raw.location,
-            category = raw.category, availability = target.storageKey, updatedAt = now
-        )
-        if (changed != 1) return null
-        db.assetDao().insertMutation(SyncMutationEntity(
-            mutationId = id(), workspaceId = scope.id, entityId = raw.id,
-            operation = SyncMutationEntity.OP_UPDATE, baseVersion = raw.version,
-            targetVersion = candidate.version, payloadJson = assetPayload(candidate),
-            status = SyncMutationEntity.STATUS_PENDING, createdAt = now
-        ))
-        return candidate
-    }
-
-    private fun assetPayload(asset: AssetEntity): String = JSONObject().apply {
-        put("id", asset.id); put("workspaceId", asset.workspaceId); put("assetTag", asset.assetTag)
-        put("normalizedTag", asset.normalizedTag); put("manufacturer", asset.manufacturer)
-        put("model", asset.model); put("serialNumber", asset.serialNumber); put("location", asset.location)
-        put("category", asset.category); put("availability", asset.availability)
-        put("isArchived", asset.isArchived); put("archivedAt", asset.archivedAt ?: JSONObject.NULL)
-        put("version", asset.version); put("createdAt", asset.createdAt); put("updatedAt", asset.updatedAt)
-    }.toString()
+    ): AssetEntity? = db.moveAssetAvailability(scope, raw, target, now, id)
 }
 
 object RepairWriteLock {
