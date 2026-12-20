@@ -154,7 +154,7 @@ class FeatureSync(
         val db = databases.getValue(local.table)
         val names = local.key.keys().asSequence().toList()
         val where = (listOf("workspaceId = ?") + names.map { "`$it` = ?" }).joinToString(" AND ")
-        val args = arrayOf<Any?>(workspaceId) + names.map { local.key.get(it) }
+        val args: Array<Any?> = (listOf<Any?>(workspaceId) + names.map { local.key.get(it) }).toTypedArray()
         db.delete("`${local.table}`", where, args)
     }
 
