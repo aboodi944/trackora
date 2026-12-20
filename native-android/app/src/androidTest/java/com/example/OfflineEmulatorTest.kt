@@ -220,7 +220,7 @@ class OfflineEmulatorTest {
                 state.contains(SemanticsActions.PasteText)
         }
         assertEquals("Copied serial was lost before paste", "000719",
-            ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() })
+            readClipboard(clipboard))
         location.performSemanticsAction(SemanticsActions.PasteText) {
             assertTrue("Paste action was rejected", it())
         }
