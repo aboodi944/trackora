@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plans_menu_group">الاشتراك</string>
+    <string name="plans_title">الخطط</string>
+    <string name="plans_menu_sub">مجانية وStarter وPro</string>
+    <string name="plans_current">الخطة الحالية: %1$s</string>
+    <string name="plans_usage">تم استخدام %1$d من %2$d جهازًا نشطًا</string>
+    <string name="plans_usage_unlimited">%1$d جهازًا نشطًا · بلا حد</string>
+    <string name="plans_free">مجانية</string>
+    <string name="plans_starter">Starter</string>
+    <string name="plans_pro">Pro</string>
+    <string name="plans_free_price">مجانًا</string>
+    <string name="plans_per_month">%1$s / شهريًا</string>
+    <string name="plans_price_loading">السعر كما يظهر في Google Play</string>
+    <string name="plans_limit">حتى %1$d جهازًا نشطًا</string>
+    <string name="plans_unlimited">أجهزة بلا حد</string>
+    <string name="plans_everything">جميع الميزات متاحة: المزامنة والحيازة والجرد والصيانة والتراخيص والنسخ الاحتياطي على Drive وغيرها.</string>
+    <string name="plans_current_badge">خطتك</string>
+    <string name="plans_choose">اختيار %1$s</string>
+    <string name="plans_manage">إدارة الاشتراك في Google Play</string>
+    <string name="plans_fine_print">يتم الدفع شهريًا عبر Google Play، ويمكنك الإلغاء في أي وقت من Google Play. تجاوز الحد أو الإلغاء لا يحذف أي شيء أبدًا؛ فقط لا يمكنك إضافة أجهزة جديدة حتى تقوم بالترقية أو أرشفة بعض الأجهزة.</string>
+    <string name="plans_thanks">شكرًا لك! خطتك مفعّلة الآن.</string>
+    <string name="plans_pending">الدفع قيد المعالجة. ستبدأ خطتك بعد تأكيد Google Play.</string>
+    <string name="plans_cancelled">تم إلغاء الشراء.</string>
+    <string name="plans_unavailable">الدفع عبر Google Play غير متاح الآن. تحقق من الاتصال وحاول مرة أخرى.</string>
+    <string name="plans_error">تعذر على Google Play إتمام الشراء. حاول مرة أخرى.</string>
+    <string name="plans_test_build">تنطبق الخطط على نسخة Trackora من Google Play. هذه النسخة التجريبية بلا حد للأجهزة.</string>
+    <string name="plans_limit_reached">تسمح خطتك بـ %1$d جهازًا نشطًا. قم بالترقية لإضافة المزيد، أو أرشف الأجهزة التي لم تعد تستخدمها.</string>
+    <string name="plans_see">عرض الخطط</string>
+    <string name="plans_import_over">تسمح خطتك بـ %1$d جهازًا نشطًا، لذا يمكن إضافة %2$d فقط. لن يتم استيراد الباقي. قم بالترقية من الخطط لاستيراد الجميع.</string>
+</resources>

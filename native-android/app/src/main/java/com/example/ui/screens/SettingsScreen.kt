@@ -75,7 +75,8 @@ fun SettingsScreen(
     onLoans: (() -> Unit)? = null,
     onConsumables: (() -> Unit)? = null,
     onReminders: (() -> Unit)? = null,
-    onData: (() -> Unit)? = null
+    onData: (() -> Unit)? = null,
+    onPlans: (() -> Unit)? = null
 ) {
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val authState by viewModel.authState.collectAsStateWithLifecycle()
@@ -144,6 +145,9 @@ fun SettingsScreen(
                     onLicenses?.let { Triple("open_licenses", R.string.licenses_title to R.string.menu_licenses_sub, it) }
                 )
                 if (operations.isNotEmpty()) MenuGroup(stringResource(R.string.menu_operations), operations)
+                onPlans?.let {
+                    MenuGroup(stringResource(R.string.plans_menu_group), listOf(Triple("open_plans", R.string.plans_title to R.string.plans_menu_sub, it)))
+                }
                 onData?.let {
                     MenuGroup(stringResource(R.string.menu_data), listOf(Triple("open_data", R.string.data_title to R.string.menu_data_sub, it)))
                 }

@@ -772,3 +772,31 @@ drive_error	دسترسی به Google Drive ممکن نشد. اتصال را بر
 drive_restore	بازیابی از Google Drive
 drive_restore_empty	هیچ پشتیبان Trackora در Google Drive شما پیدا نشد.
 tablet_select_device	یک دستگاه را انتخاب کنید تا جزئیات آن اینجا نمایش داده شود.
+plans_menu_group	اشتراک
+plans_title	طرح‌ها
+plans_menu_sub	رایگان، Starter و Pro
+plans_current	طرح فعلی: %1$s
+plans_usage	%1$d از %2$d دستگاه فعال استفاده شده
+plans_usage_unlimited	%1$d دستگاه فعال · بدون محدودیت
+plans_free	رایگان
+plans_starter	Starter
+plans_pro	Pro
+plans_free_price	رایگان
+plans_per_month	%1$s / ماه
+plans_price_loading	قیمت نمایش‌داده‌شده در Google Play
+plans_limit	تا %1$d دستگاه فعال
+plans_unlimited	دستگاه نامحدود
+plans_everything	همه امکانات: همگام‌سازی، تحویل امانی، ممیزی، تعمیرات، مجوزها، پشتیبان Drive و بیشتر.
+plans_current_badge	طرح شما
+plans_choose	انتخاب %1$s
+plans_manage	مدیریت اشتراک در Google Play
+plans_fine_print	پرداخت ماهانه از طریق Google Play. هر زمان از Google Play لغو کنید. عبور از محدودیت یا لغو هرگز چیزی را حذف نمی‌کند؛ فقط تا ارتقا یا بایگانی برخی دستگاه‌ها نمی‌توانید دستگاه تازه اضافه کنید.
+plans_thanks	سپاس! طرح شما فعال است.
+plans_pending	پرداخت شما در انتظار است. طرح پس از تأیید Google Play آغاز می‌شود.
+plans_cancelled	خرید لغو شد.
+plans_unavailable	پرداخت Google Play اکنون در دسترس نیست. اتصال را بررسی و دوباره تلاش کنید.
+plans_error	Google Play نتوانست خرید را کامل کند. دوباره تلاش کنید.
+plans_test_build	طرح‌ها برای نسخه Google Play برنامه Trackora اعمال می‌شوند. این نسخه آزمایشی محدودیت دستگاه ندارد.
+plans_limit_reached	طرح شما %1$d دستگاه فعال را مجاز می‌داند. برای افزودن بیشتر ارتقا دهید یا دستگاه‌هایی را که دیگر استفاده نمی‌کنید بایگانی کنید.
+plans_see	مشاهده طرح‌ها
+plans_import_over	طرح شما %1$d دستگاه فعال را مجاز می‌داند، پس فقط %2$d دستگاه دیگر قابل افزودن است. بقیه وارد نمی‌شوند. برای وارد کردن همه، از بخش طرح‌ها ارتقا دهید.

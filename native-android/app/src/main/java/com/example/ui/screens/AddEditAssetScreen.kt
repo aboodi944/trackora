@@ -115,7 +115,8 @@ internal enum class ScanField(val label: Int, val limit: Int, val id: String) {
 fun AddEditAssetScreen(
     viewModel: AssetViewModel,
     assetId: String?,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onOpenPlans: (() -> Unit)? = null
 ) {
     var draft by remember { mutableStateOf(AssetDraft()) }
     var initialDraft by remember { mutableStateOf(AssetDraft()) }
@@ -129,6 +130,7 @@ fun AddEditAssetScreen(
     var staleVersionConflict by remember { mutableStateOf<Long?>(null) }
     var notFoundError by remember { mutableStateOf(false) }
     var custodyError by remember { mutableStateOf<Int?>(null) }
+    var planLimitError by remember { mutableStateOf<Int?>(null) }
 
     var categoryExpanded by remember { mutableStateOf(false) }
     var availabilityExpanded by remember { mutableStateOf(false) }
@@ -257,6 +259,7 @@ fun AddEditAssetScreen(
             staleVersionConflict = null
             notFoundError = false
             custodyError = null
+            planLimitError = null
             viewModel.saveAsset(
                 assetId = assetId,
                 expectedVersion = expectedVersion,
@@ -273,6 +276,7 @@ fun AddEditAssetScreen(
                     AssetWriteResult.WorkspaceSessionMismatch -> notFoundError = true
                     AssetWriteResult.CustodyRequired -> custodyError = R.string.error_custody_required
                     AssetWriteResult.CustodyLocked -> custodyError = R.string.error_custody_locked
+                    is AssetWriteResult.PlanLimit -> planLimitError = result.limit
                 }
             }
         }
@@ -332,7 +336,7 @@ fun AddEditAssetScreen(
                         .widthIn(max = 600.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    AnimatedVisibility(visible = staleVersionConflict != null || notFoundError || custodyError != null) {
+                    AnimatedVisibility(visible = staleVersionConflict != null || notFoundError || custodyError != null || planLimitError != null) {
                         Surface(
                             color = MaterialTheme.colorScheme.errorContainer,
                             shape = RoundedCornerShape(12.dp),
@@ -349,11 +353,17 @@ fun AddEditAssetScreen(
                                         staleVersionConflict != null -> stringResource(
                                             R.string.error_stale_version, staleVersionConflict ?: 0L)
                                         custodyError != null -> stringResource(custodyError!!)
+                                        planLimitError != null -> stringResource(R.string.plans_limit_reached, planLimitError ?: 0)
                                         else -> stringResource(R.string.error_asset_not_found)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
+                                if (planLimitError != null && onOpenPlans != null) {
+                                    TextButton(onClick = onOpenPlans, modifier = Modifier.testTag("plan_limit_open_plans")) {
+                                        Text(stringResource(R.string.plans_see))
+                                    }
+                                }
                                 if (staleVersionConflict != null && assetId != null) {
                                     TextButton(
                                         onClick = { reloadNonce++ },

@@ -96,6 +96,8 @@ sealed interface AssetWriteResult {
     data object WorkspaceSessionMismatch : AssetWriteResult
     data object CustodyRequired : AssetWriteResult
     data object CustodyLocked : AssetWriteResult
+    /** The subscription plan's device limit is reached. */
+    data class PlanLimit(val limit: Int) : AssetWriteResult
 }
 
 object AssetValidator {

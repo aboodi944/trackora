@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plans_menu_group">Suscripción</string>
+    <string name="plans_title">Planes</string>
+    <string name="plans_menu_sub">Gratis, Starter y Pro</string>
+    <string name="plans_current">Plan actual: %1$s</string>
+    <string name="plans_usage">%1$d de %2$d dispositivos activos usados</string>
+    <string name="plans_usage_unlimited">%1$d dispositivos activos · sin límite</string>
+    <string name="plans_free">Gratis</string>
+    <string name="plans_starter">Starter</string>
+    <string name="plans_pro">Pro</string>
+    <string name="plans_free_price">Gratis</string>
+    <string name="plans_per_month">%1$s / mes</string>
+    <string name="plans_price_loading">Precio indicado por Google Play</string>
+    <string name="plans_limit">Hasta %1$d dispositivos activos</string>
+    <string name="plans_unlimited">Dispositivos ilimitados</string>
+    <string name="plans_everything">Todas las funciones incluidas: sincronización, custodia, auditorías, reparaciones, licencias, copia en Drive y más.</string>
+    <string name="plans_current_badge">Tu plan</string>
+    <string name="plans_choose">Elegir %1$s</string>
+    <string name="plans_manage">Gestionar la suscripción en Google Play</string>
+    <string name="plans_fine_print">Facturación mensual a través de Google Play. Cancela cuando quieras en Google Play. Superar un límite o cancelar nunca borra nada; solo no podrás añadir más dispositivos hasta que mejores el plan o archives algunos.</string>
+    <string name="plans_thanks">¡Gracias! Tu plan está activo.</string>
+    <string name="plans_pending">Tu pago está pendiente. El plan empezará cuando Google Play lo confirme.</string>
+    <string name="plans_cancelled">Compra cancelada.</string>
+    <string name="plans_unavailable">La facturación de Google Play no está disponible ahora. Revisa la conexión e inténtalo de nuevo.</string>
+    <string name="plans_error">Google Play no pudo completar la compra. Inténtalo de nuevo.</string>
+    <string name="plans_test_build">Los planes se aplican a la versión de Trackora de Google Play. Esta versión de prueba no tiene límite de dispositivos.</string>
+    <string name="plans_limit_reached">Tu plan permite %1$d dispositivos activos. Mejora el plan para añadir más o archiva los que ya no uses.</string>
+    <string name="plans_see">Ver planes</string>
+    <string name="plans_import_over">Tu plan permite %1$d dispositivos activos, así que solo se pueden añadir %2$d más. El resto no se importará. Mejora el plan en Planes para importarlos todos.</string>
+</resources>

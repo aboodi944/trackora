@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plans_menu_group">Subscription</string>
+    <string name="plans_title">Plans</string>
+    <string name="plans_menu_sub">Free, Starter and Pro</string>
+    <string name="plans_current">Current plan: %1$s</string>
+    <string name="plans_usage">%1$d of %2$d active devices used</string>
+    <string name="plans_usage_unlimited">%1$d active devices · no limit</string>
+    <string name="plans_free">Free</string>
+    <string name="plans_starter">Starter</string>
+    <string name="plans_pro">Pro</string>
+    <string name="plans_free_price">Free</string>
+    <string name="plans_per_month">%1$s / month</string>
+    <string name="plans_price_loading">Price shown by Google Play</string>
+    <string name="plans_limit">Up to %1$d active devices</string>
+    <string name="plans_unlimited">Unlimited devices</string>
+    <string name="plans_everything">Every feature included: sync, custody, audits, repairs, licenses, Drive backup and more.</string>
+    <string name="plans_current_badge">Your plan</string>
+    <string name="plans_choose">Choose %1$s</string>
+    <string name="plans_manage">Manage subscription in Google Play</string>
+    <string name="plans_fine_print">Billed monthly through Google Play. Cancel anytime in Google Play. Going over a limit or cancelling never deletes anything; you just can\'t add more devices until you upgrade or archive some.</string>
+    <string name="plans_thanks">Thank you! Your plan is active.</string>
+    <string name="plans_pending">Your payment is pending. Your plan starts once Google Play confirms it.</string>
+    <string name="plans_cancelled">Purchase cancelled.</string>
+    <string name="plans_unavailable">Google Play billing isn\'t available right now. Check your connection and try again.</string>
+    <string name="plans_error">Google Play couldn\'t complete the purchase. Try again.</string>
+    <string name="plans_test_build">Plans apply to the Google Play version of Trackora. This test build has no device limit.</string>
+    <string name="plans_limit_reached">Your plan allows %1$d active devices. Upgrade to add more, or archive devices you no longer use.</string>
+    <string name="plans_see">See plans</string>
+    <string name="plans_import_over">Your plan allows %1$d active devices, so only %2$d more can be added. The rest won\'t be imported. Upgrade in Plans to import them all.</string>
+</resources>

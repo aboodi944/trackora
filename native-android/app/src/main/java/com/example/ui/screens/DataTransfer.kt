@@ -188,8 +188,11 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
                     Text(stringResource(R.string.data_choose_file))
                 }
                 preview?.let { p ->
+                    val limit = viewModel.planLimit()
                     ImportPreviewPanel(
                         preview = p, progress = progress,
+                        planLimit = limit,
+                        planRemaining = limit?.let { (it - viewModel.activeDeviceCount()).coerceAtLeast(0) },
                         onCancel = { preview = null },
                         onConfirm = {
                             val opened = previewState
@@ -230,7 +233,8 @@ internal fun SectionCard(title: String, body: String, content: @Composable () ->
 }
 
 @Composable
-private fun ImportPreviewPanel(preview: ImportPreview, progress: Int?, onCancel: () -> Unit, onConfirm: () -> Unit) {
+private fun ImportPreviewPanel(preview: ImportPreview, progress: Int?, onCancel: () -> Unit, onConfirm: () -> Unit,
+    planRemaining: Int? = null, planLimit: Int? = null) {
     Column(Modifier.fillMaxWidth().testTag("data_preview"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.data_preview, preview.rows.size, preview.duplicates.size, preview.errors.size),
             fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("data_preview_summary"))
@@ -240,6 +244,11 @@ private fun ImportPreviewPanel(preview: ImportPreview, progress: Int?, onCancel:
         }
         if (preview.errors.size > 20) Text(stringResource(R.string.data_more_problems, preview.errors.size - 20),
             style = MaterialTheme.typography.bodySmall)
+        if (planRemaining != null && planLimit != null && preview.rows.size > planRemaining) {
+            Text(stringResource(R.string.plans_import_over, planLimit, planRemaining),
+                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("data_plan_limit"))
+        }
         if (progress != null) {
             Text(stringResource(R.string.data_importing, progress, preview.rows.size), modifier = Modifier.testTag("data_progress"))
         } else {

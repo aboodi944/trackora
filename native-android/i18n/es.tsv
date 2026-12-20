@@ -772,3 +772,31 @@ drive_error	No se pudo conectar con Google Drive. Revisa la conexión e inténta
 drive_restore	Restaurar desde Google Drive
 drive_restore_empty	No se encontraron copias de Trackora en tu Google Drive.
 tablet_select_device	Selecciona un dispositivo para ver aquí sus detalles.
+plans_menu_group	Suscripción
+plans_title	Planes
+plans_menu_sub	Gratis, Starter y Pro
+plans_current	Plan actual: %1$s
+plans_usage	%1$d de %2$d dispositivos activos usados
+plans_usage_unlimited	%1$d dispositivos activos · sin límite
+plans_free	Gratis
+plans_starter	Starter
+plans_pro	Pro
+plans_free_price	Gratis
+plans_per_month	%1$s / mes
+plans_price_loading	Precio indicado por Google Play
+plans_limit	Hasta %1$d dispositivos activos
+plans_unlimited	Dispositivos ilimitados
+plans_everything	Todas las funciones incluidas: sincronización, custodia, auditorías, reparaciones, licencias, copia en Drive y más.
+plans_current_badge	Tu plan
+plans_choose	Elegir %1$s
+plans_manage	Gestionar la suscripción en Google Play
+plans_fine_print	Facturación mensual a través de Google Play. Cancela cuando quieras en Google Play. Superar un límite o cancelar nunca borra nada; solo no podrás añadir más dispositivos hasta que mejores el plan o archives algunos.
+plans_thanks	¡Gracias! Tu plan está activo.
+plans_pending	Tu pago está pendiente. El plan empezará cuando Google Play lo confirme.
+plans_cancelled	Compra cancelada.
+plans_unavailable	La facturación de Google Play no está disponible ahora. Revisa la conexión e inténtalo de nuevo.
+plans_error	Google Play no pudo completar la compra. Inténtalo de nuevo.
+plans_test_build	Los planes se aplican a la versión de Trackora de Google Play. Esta versión de prueba no tiene límite de dispositivos.
+plans_limit_reached	Tu plan permite %1$d dispositivos activos. Mejora el plan para añadir más o archiva los que ya no uses.
+plans_see	Ver planes
+plans_import_over	Tu plan permite %1$d dispositivos activos, así que solo se pueden añadir %2$d más. El resto no se importará. Mejora el plan en Planes para importarlos todos.

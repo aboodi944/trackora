@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plans_menu_group">اشتراک</string>
+    <string name="plans_title">طرح‌ها</string>
+    <string name="plans_menu_sub">رایگان، Starter و Pro</string>
+    <string name="plans_current">طرح فعلی: %1$s</string>
+    <string name="plans_usage">%1$d از %2$d دستگاه فعال استفاده شده</string>
+    <string name="plans_usage_unlimited">%1$d دستگاه فعال · بدون محدودیت</string>
+    <string name="plans_free">رایگان</string>
+    <string name="plans_starter">Starter</string>
+    <string name="plans_pro">Pro</string>
+    <string name="plans_free_price">رایگان</string>
+    <string name="plans_per_month">%1$s / ماه</string>
+    <string name="plans_price_loading">قیمت نمایش‌داده‌شده در Google Play</string>
+    <string name="plans_limit">تا %1$d دستگاه فعال</string>
+    <string name="plans_unlimited">دستگاه نامحدود</string>
+    <string name="plans_everything">همه امکانات: همگام‌سازی، تحویل امانی، ممیزی، تعمیرات، مجوزها، پشتیبان Drive و بیشتر.</string>
+    <string name="plans_current_badge">طرح شما</string>
+    <string name="plans_choose">انتخاب %1$s</string>
+    <string name="plans_manage">مدیریت اشتراک در Google Play</string>
+    <string name="plans_fine_print">پرداخت ماهانه از طریق Google Play. هر زمان از Google Play لغو کنید. عبور از محدودیت یا لغو هرگز چیزی را حذف نمی‌کند؛ فقط تا ارتقا یا بایگانی برخی دستگاه‌ها نمی‌توانید دستگاه تازه اضافه کنید.</string>
+    <string name="plans_thanks">سپاس! طرح شما فعال است.</string>
+    <string name="plans_pending">پرداخت شما در انتظار است. طرح پس از تأیید Google Play آغاز می‌شود.</string>
+    <string name="plans_cancelled">خرید لغو شد.</string>
+    <string name="plans_unavailable">پرداخت Google Play اکنون در دسترس نیست. اتصال را بررسی و دوباره تلاش کنید.</string>
+    <string name="plans_error">Google Play نتوانست خرید را کامل کند. دوباره تلاش کنید.</string>
+    <string name="plans_test_build">طرح‌ها برای نسخه Google Play برنامه Trackora اعمال می‌شوند. این نسخه آزمایشی محدودیت دستگاه ندارد.</string>
+    <string name="plans_limit_reached">طرح شما %1$d دستگاه فعال را مجاز می‌داند. برای افزودن بیشتر ارتقا دهید یا دستگاه‌هایی را که دیگر استفاده نمی‌کنید بایگانی کنید.</string>
+    <string name="plans_see">مشاهده طرح‌ها</string>
+    <string name="plans_import_over">طرح شما %1$d دستگاه فعال را مجاز می‌داند، پس فقط %2$d دستگاه دیگر قابل افزودن است. بقیه وارد نمی‌شوند. برای وارد کردن همه، از بخش طرح‌ها ارتقا دهید.</string>
+</resources>

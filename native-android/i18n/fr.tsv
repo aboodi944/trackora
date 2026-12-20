@@ -772,3 +772,31 @@ drive_error	Impossible de joindre Google Drive. Vérifiez votre connexion et ré
 drive_restore	Restaurer depuis Google Drive
 drive_restore_empty	Aucune sauvegarde Trackora trouvée dans votre Google Drive.
 tablet_select_device	Sélectionnez un appareil pour afficher ses détails ici.
+plans_menu_group	Abonnement
+plans_title	Forfaits
+plans_menu_sub	Gratuit, Starter et Pro
+plans_current	Forfait actuel : %1$s
+plans_usage	%1$d appareils actifs sur %2$d utilisés
+plans_usage_unlimited	%1$d appareils actifs · sans limite
+plans_free	Gratuit
+plans_starter	Starter
+plans_pro	Pro
+plans_free_price	Gratuit
+plans_per_month	%1$s / mois
+plans_price_loading	Prix indiqué par Google Play
+plans_limit	Jusqu'à %1$d appareils actifs
+plans_unlimited	Appareils illimités
+plans_everything	Toutes les fonctions incluses : synchronisation, prises en charge, audits, réparations, licences, sauvegarde Drive et plus.
+plans_current_badge	Votre forfait
+plans_choose	Choisir %1$s
+plans_manage	Gérer l'abonnement dans Google Play
+plans_fine_print	Facturé chaque mois via Google Play. Résiliable à tout moment dans Google Play. Dépasser une limite ou résilier ne supprime jamais rien ; vous ne pouvez simplement plus ajouter d'appareils avant de changer de forfait ou d'en archiver.
+plans_thanks	Merci ! Votre forfait est actif.
+plans_pending	Votre paiement est en attente. Le forfait démarrera dès que Google Play l'aura confirmé.
+plans_cancelled	Achat annulé.
+plans_unavailable	La facturation Google Play n'est pas disponible pour le moment. Vérifiez votre connexion et réessayez.
+plans_error	Google Play n'a pas pu finaliser l'achat. Réessayez.
+plans_test_build	Les forfaits s'appliquent à la version Google Play de Trackora. Cette version de test n'a pas de limite d'appareils.
+plans_limit_reached	Votre forfait autorise %1$d appareils actifs. Passez à un forfait supérieur pour en ajouter, ou archivez ceux que vous n'utilisez plus.
+plans_see	Voir les forfaits
+plans_import_over	Votre forfait autorise %1$d appareils actifs : seuls %2$d de plus peuvent être ajoutés. Le reste ne sera pas importé. Changez de forfait dans Forfaits pour tout importer.

@@ -772,3 +772,31 @@ drive_error	Google ドライブに接続できませんでした。接続を確�
 drive_restore	Google ドライブから復元
 drive_restore_empty	Google ドライブに Trackora のバックアップが見つかりませんでした。
 tablet_select_device	デバイスを選択すると、ここに詳細が表示されます。
+plans_menu_group	サブスクリプション
+plans_title	プラン
+plans_menu_sub	無料、Starter、Pro
+plans_current	現在のプラン: %1$s
+plans_usage	有効なデバイス %1$d / %2$d 台を使用中
+plans_usage_unlimited	有効なデバイス %1$d 台 · 上限なし
+plans_free	無料
+plans_starter	Starter
+plans_pro	Pro
+plans_free_price	無料
+plans_per_month	%1$s / 月
+plans_price_loading	Google Play に表示される価格
+plans_limit	有効なデバイス最大 %1$d 台
+plans_unlimited	デバイス数無制限
+plans_everything	すべての機能を利用できます: 同期、貸与管理、監査、修理、ライセンス、ドライブへのバックアップなど。
+plans_current_badge	現在のプラン
+plans_choose	%1$s を選択
+plans_manage	Google Play で定期購入を管理
+plans_fine_print	Google Play を通じて毎月請求されます。Google Play でいつでも解約できます。上限を超えたり解約したりしてもデータは削除されません。アップグレードするか一部をアーカイブするまで、デバイスを追加できなくなるだけです。
+plans_thanks	ありがとうございます。プランが有効になりました。
+plans_pending	お支払いを処理中です。Google Play で確認されるとプランが開始されます。
+plans_cancelled	購入をキャンセルしました。
+plans_unavailable	現在 Google Play の課金を利用できません。接続を確認してもう一度お試しください。
+plans_error	Google Play で購入を完了できませんでした。もう一度お試しください。
+plans_test_build	プランは Google Play 版の Trackora に適用されます。このテスト版にはデバイス数の上限はありません。
+plans_limit_reached	現在のプランでは有効なデバイスは %1$d 台までです。追加するにはアップグレードするか、使わなくなったデバイスをアーカイブしてください。
+plans_see	プランを見る
+plans_import_over	現在のプランでは有効なデバイスは %1$d 台までのため、追加できるのはあと %2$d 台です。残りはインポートされません。すべてインポートするには「プラン」でアップグレードしてください。

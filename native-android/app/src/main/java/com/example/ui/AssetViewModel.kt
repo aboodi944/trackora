@@ -103,8 +103,21 @@ typealias AccountSyncTransport = suspend (com.example.data.OutboxSession, () -> 
 class AssetViewModel(
     private val repository: AssetRepository,
     private val authGateway: AuthGateway = RealAuthGateway(),
-    private val syncTransport: AccountSyncTransport? = null
+    private val syncTransport: AccountSyncTransport? = null,
+    /** Current subscription plan, or null when plans are not enforced (debug builds and tests). */
+    private val currentPlan: (() -> com.example.data.Plan)? = null
 ) : ViewModel() {
+
+    /** Active (not archived) devices in the open workspace. */
+    fun activeDeviceCount(): Int = _inventoryState.value.assets.count { !it.isArchived }
+
+    /** The device limit of the current plan, or null when unlimited or not enforced. */
+    fun planLimit(): Int? = currentPlan?.invoke()?.deviceLimit
+
+    private fun planAllows(adding: Int = 1): Boolean {
+        val plan = currentPlan?.invoke() ?: return true
+        return com.example.data.PlanRules.canAdd(plan, activeDeviceCount(), adding)
+    }
 
     enum class TestSync { OFF, RUNNING, CHECKED, PENDING, CONFLICT, LOCAL_ONLY }
     private val sync = MutableStateFlow(TestSync.OFF)
@@ -408,6 +421,7 @@ class AssetViewModel(
     /** Creates one imported device in the workspace that was open when the import was reviewed. */
     suspend fun createImported(opened: WorkspaceInventoryState, draft: AssetDraft): AssetWriteResult? {
         if (!stillOpen(opened)) return null
+        if (!planAllows()) return AssetWriteResult.PlanLimit(planLimit() ?: 0)
         val result = repository.createAsset(opened.scope.id, draft)
         return result.takeIf { stillOpen(opened) }
     }
@@ -442,7 +456,8 @@ class AssetViewModel(
                 return@launch
             }
             val result = if (assetId == null) {
-                repository.createAsset(latestState.scope.id, draft)
+                if (!planAllows()) AssetWriteResult.PlanLimit(planLimit() ?: 0)
+                else repository.createAsset(latestState.scope.id, draft)
             } else {
                 val version = expectedVersion ?: 0L
                 repository.updateAsset(latestState.scope.id, assetId, version, draft)
@@ -586,14 +601,19 @@ class AssetViewModel(
             val transport: AccountSyncTransport? = if (authGateway is RealAuthGateway && (debugBuild || releaseBuild)) {
                 { session, current -> com.example.data.LegacyFirestoreSource.syncExisting(db, session, current) }
             } else null
-            return provideFactory(AssetRepository(db.assetDao()), authGateway, transport)
+            val plan: (() -> com.example.data.Plan)? = if (authGateway is RealAuthGateway && PlayBilling.enforced(context)) {
+                val billing = PlayBilling.get(context).also { it.connect() }
+                ({ billing.state.value.plan })
+            } else null
+            return provideFactory(AssetRepository(db.assetDao()), authGateway, transport, plan)
         }
 
-        fun provideFactory(repository: AssetRepository, authGateway: AuthGateway = RealAuthGateway(), transport: AccountSyncTransport? = null): ViewModelProvider.Factory {
+        fun provideFactory(repository: AssetRepository, authGateway: AuthGateway = RealAuthGateway(), transport: AccountSyncTransport? = null,
+            plan: (() -> com.example.data.Plan)? = null): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return AssetViewModel(repository, authGateway, transport) as T
+                    return AssetViewModel(repository, authGateway, transport, plan) as T
                 }
             }
         }
