@@ -1,5 +1,5 @@
 name: Trackora release bundle with Firebase config (encrypted handoff)
-# build 60 (2.0.0-alpha17)
+# build 61 (2.0.0-alpha18)
 # The Firebase config arrives encrypted to a key pair that exists only inside this
 # job; the finished bundle leaves encrypted to the requester's public key. Nothing
 # readable is ever committed. The real upload key never touches GitHub.
