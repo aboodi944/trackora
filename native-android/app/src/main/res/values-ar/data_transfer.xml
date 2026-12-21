@@ -81,4 +81,5 @@
     <string name="drive_error">تعذر الوصول إلى Google Drive. تحقق من الاتصال وحاول مرة أخرى.</string>
     <string name="drive_restore">الاستعادة من Google Drive</string>
     <string name="drive_restore_empty">لم يتم العثور على نسخ احتياطية من Trackora في Google Drive.</string>
+    <string name="data_export_xlsx">تصدير Excel</string>
 </resources>

@@ -81,4 +81,5 @@
     <string name="drive_error">No se pudo conectar con Google Drive. Revisa la conexión e inténtalo de nuevo.</string>
     <string name="drive_restore">Restaurar desde Google Drive</string>
     <string name="drive_restore_empty">No se encontraron copias de Trackora en tu Google Drive.</string>
+    <string name="data_export_xlsx">Exportar Excel</string>
 </resources>

@@ -78,6 +78,11 @@ internal fun writeText(context: Context, uri: Uri, text: String) {
         ?: throw java.io.IOException("No output stream")
 }
 
+internal fun writeBytes(context: Context, uri: Uri, bytes: ByteArray) {
+    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
+        ?: throw java.io.IOException("No output stream")
+}
+
 @Composable
 internal fun problemText(problem: ImportProblem): String = stringResource(when (problem) {
     ImportProblem.FILE_EMPTY -> R.string.data_problem_file_empty
@@ -131,6 +136,28 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
             } catch (c: CancellationException) { throw c } catch (_: Exception) { error = failed }
         }
     }
+    val xlsxLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val opened = viewModel.inventoryState.value
+        coroutine.launch {
+            try {
+                val db = com.example.data.AppDatabase.getDatabase(context)
+                val rows = opened.assets.filter { it.workspaceId == opened.scope.id && !it.isArchived }
+                val fin = financials.all(opened.scope).first()
+                val specs = com.example.data.SpecsRepository(db).all(opened.scope).first()
+                val licenses = com.example.data.LicenseRepository(db).licenses(opened.scope).first()
+                val custody = com.example.data.LoanRepository(db).loans(opened.scope).first()
+                val audits = com.example.data.AuditDatabase.get(context).dao().history(opened.scope.id)
+                val bytes = com.example.data.AssetXlsx.buildWorkbook(rows, fin, specs, licenses, custody, audits)
+                withContext(Dispatchers.IO) { writeBytes(context, uri, bytes) }
+                exportCount = rows.size
+                notice = null; error = null
+                notice = "export:${rows.size}"
+            } catch (c: CancellationException) { throw c } catch (_: Exception) { error = failed }
+        }
+    }
     val templateLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         coroutine.launch {
@@ -176,6 +203,10 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
                 Button(onClick = { exportLauncher.launch("trackora-devices-$today.csv") }, enabled = progress == null,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("data_export")) {
                     Text(stringResource(R.string.data_export) + " · " + active.size)
+                }
+                OutlinedButton(onClick = { xlsxLauncher.launch("trackora-workbook-$today.xlsx") }, enabled = progress == null,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("data_export_xlsx")) {
+                    Text(stringResource(R.string.data_export_xlsx) + " · " + active.size)
                 }
             }
             SectionCard(stringResource(R.string.data_import_title), stringResource(R.string.data_import_body)) {

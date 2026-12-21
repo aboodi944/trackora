@@ -81,4 +81,5 @@
     <string name="drive_error">دسترسی به Google Drive ممکن نشد. اتصال را بررسی و دوباره تلاش کنید.</string>
     <string name="drive_restore">بازیابی از Google Drive</string>
     <string name="drive_restore_empty">هیچ پشتیبان Trackora در Google Drive شما پیدا نشد.</string>
+    <string name="data_export_xlsx">خروجی Excel</string>
 </resources>

@@ -81,4 +81,5 @@
     <string name="drive_error">Google ドライブに接続できませんでした。接続を確認してもう一度お試しください。</string>
     <string name="drive_restore">Google ドライブから復元</string>
     <string name="drive_restore_empty">Google ドライブに Trackora のバックアップが見つかりませんでした。</string>
+    <string name="data_export_xlsx">Excel をエクスポート</string>
 </resources>
