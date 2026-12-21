@@ -120,6 +120,47 @@ class TrackoraUiRobolectricTest {
     }
 
     @Test
+    fun settingsGridAdaptsForWidthAndLargeText() {
+        assertTrue(com.example.ui.screens.settingsColumnCount(319f, 1f) == 1)
+        assertTrue(com.example.ui.screens.settingsColumnCount(320f, 1f) == 2)
+        assertTrue(com.example.ui.screens.settingsColumnCount(619f, 1f) == 2)
+        assertTrue(com.example.ui.screens.settingsColumnCount(620f, 1f) == 3)
+        assertTrue(com.example.ui.screens.settingsColumnCount(800f, 1.3f) == 1)
+    }
+
+    private fun checkCompactMore(dark: Boolean, rtl: Boolean, wide: Boolean) {
+        val scope = viewModel.inventoryState.value.scope
+        composeRule.setContent {
+            MyApplicationTheme(darkTheme = dark) { TrackoraApp(viewModel = viewModel) }
+        }
+        composeRule.onNodeWithTag("nav_settings").performClick().assertIsSelected()
+        val people = composeRule.onNodeWithTag("open_people").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        val custody = composeRule.onNodeWithTag("open_custody").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        val first = people.fetchSemanticsNode().boundsInRoot
+        val second = custody.fetchSemanticsNode().boundsInRoot
+        assertTrue(first.top == second.top)
+        assertTrue(if (rtl) first.left > second.left else first.left < second.left)
+        val reminder = composeRule.onNodeWithTag("open_reminders").assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(if (wide) reminder.top == first.top else reminder.top > first.top)
+
+        // All real lower destinations and controls remain reachable through the real scroll container.
+        listOf("open_loans", "open_reservations", "open_repairs", "open_locations",
+            "open_consumables", "open_licenses", "open_plans", "open_data",
+            "theme_system", "language_system", "open_privacy_policy", "open_account_deletion")
+            .forEach { tag -> composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed() }
+        people.performScrollTo().performClick()
+        composeRule.onNodeWithTag("people_screen").assertIsDisplayed()
+        composeRule.runOnIdle { assertTrue(viewModel.inventoryState.value.scope == scope) }
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h800dp")
+    fun compactMoreHasTwoColumnsAndKeepsRealRoutes() = checkCompactMore(false, false, false)
+
+    @Test @Config(qualifiers = "ar-ldrtl-w1280dp-h900dp")
+    fun compactMoreUsesThreeRtlColumnsAndKeepsRealRoutes() = checkCompactMore(true, true, true)
+
+    @Test
     fun `home starts clean and empty with no seeded assets`() {
         composeRule.setContent {
             MyApplicationTheme {
