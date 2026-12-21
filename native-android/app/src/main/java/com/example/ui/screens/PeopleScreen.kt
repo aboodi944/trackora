@@ -158,6 +158,10 @@ fun PeopleScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("people_import_open")) {
                         Text(stringResource(R.string.people_import))
                     }
+                    TextButton(onClick = { templateLauncher.launch("trackora-staff-template.csv") }, enabled = !busy,
+                        modifier = Modifier.testTag("people_import_get_template")) {
+                        Text(stringResource(R.string.people_import_template))
+                    }
                 }
                 importNotice?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("people_import_notice")) }
             }
