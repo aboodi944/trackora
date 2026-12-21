@@ -41,4 +41,5 @@
     <string name="loans_error_stale">تغيّرت الإعارة. حدّث القائمة.</string>
     <string name="loans_error_workspace">تغيّرت مساحة العمل. لم يُحفظ أي شيء.</string>
     <string name="loans_error_storage">تعذّر تحميل الإعارات أو حفظها.</string>
+    <string name="loans_extension_reason">سبب تمديد المدة</string>
 </resources>

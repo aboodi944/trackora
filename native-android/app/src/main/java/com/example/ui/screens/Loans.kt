@@ -49,6 +49,7 @@ import com.example.data.ActiveCustody
 import com.example.data.AppDatabase
 import com.example.data.CustodyEvent
 import com.example.data.CustodyLoan
+import com.example.data.CustodyLoanExtension
 import com.example.data.LicenseRules
 import com.example.data.LoanRepository
 import com.example.data.LoanResult
@@ -86,6 +87,7 @@ fun LoansScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
     var query by remember(scope, generation) { mutableStateOf("") }
     var editing by remember(scope, generation) { mutableStateOf<OutRow?>(null) }
     var due by remember(scope, generation) { mutableStateOf("") }
+    var reason by remember(scope, generation) { mutableStateOf("") }
     var notice by remember(scope, generation) { mutableStateOf<String?>(null) }
     var error by remember(scope, generation) { mutableStateOf<String?>(null) }
     var busy by remember(scope, generation) { mutableStateOf(false) }
@@ -195,14 +197,19 @@ fun LoansScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                             AssistChip(onClick = { bump(30) }, label = { Text(stringResource(R.string.loans_plus_30)) },
                                 modifier = Modifier.heightIn(min = 48.dp).testTag("loan_plus_30"))
                         }
+                        val extending = row.loan != null && due.isNotBlank() && due > row.loan.dueDate
+                        if (extending) OutlinedTextField(reason, { reason = it.take(CustodyLoanExtension.MAX_REASON_LENGTH) },
+                            singleLine = true, label = { Text(stringResource(R.string.loans_extension_reason)) },
+                            modifier = Modifier.fillMaxWidth().testTag("loan_reason"))
                         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("loan_error")) }
                         Button(
                             onClick = {
                                 run(savedNotice) {
-                                    repository.setDueDate(scope, row.active.assignmentEventId, row.loan?.revision, due, isCurrent = ::current)
+                                    repository.setDueDate(scope, row.active.assignmentEventId, row.loan?.revision, due,
+                                        reason = if (extending) reason else null, isCurrent = ::current)
                                 }
                             },
-                            enabled = !busy && due.isNotBlank(),
+                            enabled = !busy && due.isNotBlank() && (!extending || reason.isNotBlank()),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("loan_save")
                         ) { Text(stringResource(R.string.loans_save)) }
                         TextButton(onClick = { editing = null; error = null }, enabled = !busy,

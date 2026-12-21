@@ -41,4 +41,5 @@
     <string name="loans_error_stale">امانت تغییر کرده است. فهرست را تازه کنید.</string>
     <string name="loans_error_workspace">فضای کاری تغییر کرد. چیزی ذخیره نشد.</string>
     <string name="loans_error_storage">بارگذاری یا ذخیره امانت‌ها ممکن نشد.</string>
+    <string name="loans_extension_reason">دلیل تمدید</string>
 </resources>

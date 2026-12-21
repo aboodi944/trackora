@@ -41,4 +41,5 @@
     <string name="loans_error_stale">Le prêt a changé. Actualisez la liste.</string>
     <string name="loans_error_workspace">L\'espace de travail a changé. Rien n\'a été enregistré.</string>
     <string name="loans_error_storage">Impossible de charger ou d\'enregistrer les prêts.</string>
+    <string name="loans_extension_reason">Motif de la prolongation</string>
 </resources>

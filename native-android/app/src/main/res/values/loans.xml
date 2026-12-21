@@ -41,4 +41,5 @@
     <string name="loans_error_stale">The loan changed. Refresh the list.</string>
     <string name="loans_error_workspace">The workspace changed. Nothing was saved.</string>
     <string name="loans_error_storage">Loans could not be loaded or saved.</string>
+    <string name="loans_extension_reason">Reason for extending</string>
 </resources>

@@ -41,4 +41,5 @@
     <string name="loans_error_stale">El préstamo cambió. Actualiza la lista.</string>
     <string name="loans_error_workspace">El espacio de trabajo cambió. No se guardó nada.</string>
     <string name="loans_error_storage">No se pudieron cargar ni guardar los préstamos.</string>
+    <string name="loans_extension_reason">Motivo de la prórroga</string>
 </resources>
