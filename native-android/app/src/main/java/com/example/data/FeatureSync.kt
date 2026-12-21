@@ -158,6 +158,18 @@ class FeatureSync(
         db.delete("`${local.table}`", where, args)
     }
 
+    /**
+     * Records that have changes not yet reflected in the cloud: rows whose hash differs from the
+     * last synced hash (including rows never synced), plus synced rows that were deleted locally.
+     */
+    suspend fun unsyncedCount(workspaceId: String): Int {
+        val local = localRows(workspaceId)
+        val synced = stateDb.recordSyncDao().all(workspaceId).associateBy { it.recordId }
+        val changedOrNew = local.values.count { synced[it.id]?.hash != it.hash }
+        val deletedLocally = synced.keys.count { it !in local }
+        return changedOrNew + deletedLocally
+    }
+
     suspend fun sync(scope: WorkspaceScope.Account, isCurrent: () -> Boolean): FeatureSyncReport {
         if (!isCurrent()) return FeatureSyncReport(0, 0, true)
         val remoteRows = remote.list(scope.uid)?.filter { it.table in TABLES }?.associateBy { it.id }
