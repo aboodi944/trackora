@@ -82,4 +82,15 @@
     <string name="drive_restore">Restore from Google Drive</string>
     <string name="drive_restore_empty">No Trackora backups were found in your Google Drive.</string>
     <string name="data_export_xlsx">Export Excel</string>
+    <string name="clear_title">Clear local data</string>
+    <string name="clear_body">Removes the data stored on this phone. Your cloud copy is not changed. Clearing is blocked while changes are still waiting to upload.</string>
+    <string name="clear_button">Clear local data on this phone</string>
+    <string name="clear_blocked">Clearing is blocked: %1$d changes are still waiting to upload. Wait for them to sync, then try again.</string>
+    <string name="clear_confirm1_title">Clear data on this phone?</string>
+    <string name="clear_confirm1_body">Your cloud copy stays safe. The data stored on this phone will be removed.</string>
+    <string name="clear_confirm2_title">Are you sure?</string>
+    <string name="clear_confirm2_body">The local copy is removed from this phone now. Sign in again to download your data.</string>
+    <string name="clear_continue">Continue</string>
+    <string name="clear_done">Local data cleared on this phone. Sign in again to download your data.</string>
+    <string name="clear_failed">Could not clear local data. Please try again.</string>
 </resources>

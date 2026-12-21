@@ -82,4 +82,15 @@
     <string name="drive_restore">الاستعادة من Google Drive</string>
     <string name="drive_restore_empty">لم يتم العثور على نسخ احتياطية من Trackora في Google Drive.</string>
     <string name="data_export_xlsx">تصدير Excel</string>
+    <string name="clear_title">مسح البيانات المحلية</string>
+    <string name="clear_body">يحذف البيانات المخزنة على هذا الهاتف. النسخة السحابية لا تتغير. لا يمكن المسح طالما التغييرات ما زالت بانتظار الرفع.</string>
+    <string name="clear_button">مسح البيانات المحلية من هذا الهاتف</string>
+    <string name="clear_blocked">المسح متوقف: %1$d تغييرات ما زالت بانتظار الرفع. انتظر حتى تتم مزامنتها ثم حاول مرة أخرى.</string>
+    <string name="clear_confirm1_title">مسح البيانات من هذا الهاتف؟</string>
+    <string name="clear_confirm1_body">النسخة السحابية تبقى آمنة. ستُحذف البيانات المخزنة على هذا الهاتف.</string>
+    <string name="clear_confirm2_title">هل أنت متأكد؟</string>
+    <string name="clear_confirm2_body">ستُحذف النسخة المحلية من هذا الهاتف الآن. سجّل الدخول مرة أخرى لتنزيل بياناتك.</string>
+    <string name="clear_continue">متابعة</string>
+    <string name="clear_done">تم مسح البيانات المحلية من هذا الهاتف. سجّل الدخول مرة أخرى لتنزيل بياناتك.</string>
+    <string name="clear_failed">تعذّر مسح البيانات المحلية. حاول مرة أخرى.</string>
 </resources>

@@ -82,4 +82,15 @@
     <string name="drive_restore">Google ドライブから復元</string>
     <string name="drive_restore_empty">Google ドライブに Trackora のバックアップが見つかりませんでした。</string>
     <string name="data_export_xlsx">Excel をエクスポート</string>
+    <string name="clear_title">ローカルデータを削除</string>
+    <string name="clear_body">この端末に保存されたデータを削除します。クラウド上のデータは変わりません。未送信の変更が残っている間は削除できません。</string>
+    <string name="clear_button">この端末のローカルデータを削除</string>
+    <string name="clear_blocked">削除できません：%1$d件の変更がまだ送信待ちです。同期が終わってから再度お試しください。</string>
+    <string name="clear_confirm1_title">この端末のデータを削除しますか？</string>
+    <string name="clear_confirm1_body">クラウド上のデータは安全です。この端末に保存されたデータが削除されます。</string>
+    <string name="clear_confirm2_title">本当によろしいですか？</string>
+    <string name="clear_confirm2_body">この端末のローカルコピーを今すぐ削除します。データを再ダウンロードするには再度サインインしてください。</string>
+    <string name="clear_continue">続ける</string>
+    <string name="clear_done">この端末のローカルデータを削除しました。データを再ダウンロードするには再度サインインしてください。</string>
+    <string name="clear_failed">ローカルデータを削除できませんでした。もう一度お試しください。</string>
 </resources>

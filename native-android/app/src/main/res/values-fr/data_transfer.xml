@@ -82,4 +82,15 @@
     <string name="drive_restore">Restaurer depuis Google Drive</string>
     <string name="drive_restore_empty">Aucune sauvegarde Trackora trouvée dans votre Google Drive.</string>
     <string name="data_export_xlsx">Exporter en Excel</string>
+    <string name="clear_title">Effacer les données locales</string>
+    <string name="clear_body">Supprime les données stockées sur ce téléphone. La copie dans le cloud ne change pas. L’effacement est bloqué tant que des modifications attendent d’être envoyées.</string>
+    <string name="clear_button">Effacer les données locales de ce téléphone</string>
+    <string name="clear_blocked">Effacement bloqué : %1$d modifications attendent encore d’être envoyées. Attendez la synchronisation, puis réessayez.</string>
+    <string name="clear_confirm1_title">Effacer les données de ce téléphone ?</string>
+    <string name="clear_confirm1_body">La copie dans le cloud reste intacte. Les données stockées sur ce téléphone seront supprimées.</string>
+    <string name="clear_confirm2_title">Êtes-vous sûr ?</string>
+    <string name="clear_confirm2_body">La copie locale est supprimée de ce téléphone maintenant. Reconnectez-vous pour télécharger vos données.</string>
+    <string name="clear_continue">Continuer</string>
+    <string name="clear_done">Données locales effacées de ce téléphone. Reconnectez-vous pour télécharger vos données.</string>
+    <string name="clear_failed">Impossible d’effacer les données locales. Réessayez.</string>
 </resources>

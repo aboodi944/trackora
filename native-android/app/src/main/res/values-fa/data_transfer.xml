@@ -82,4 +82,15 @@
     <string name="drive_restore">بازیابی از Google Drive</string>
     <string name="drive_restore_empty">هیچ پشتیبان Trackora در Google Drive شما پیدا نشد.</string>
     <string name="data_export_xlsx">خروجی Excel</string>
+    <string name="clear_title">پاک‌سازی داده‌های محلی</string>
+    <string name="clear_body">داده‌های ذخیره‌شده روی این تلفن حذف می‌شوند. نسخه ابری تغییر نمی‌کند. تا وقتی تغییرات در انتظار ارسال هستند، پاک‌سازی انجام نمی‌شود.</string>
+    <string name="clear_button">پاک‌سازی داده‌های محلی از این تلفن</string>
+    <string name="clear_blocked">پاک‌سازی انجام نشد: %1$d تغییر هنوز در انتظار ارسال است. صبر کنید تا همگام شوند و دوباره امتحان کنید.</string>
+    <string name="clear_confirm1_title">داده‌های این تلفن پاک شوند؟</string>
+    <string name="clear_confirm1_body">نسخه ابری محفوظ می‌ماند. داده‌های ذخیره‌شده روی این تلفن حذف می‌شوند.</string>
+    <string name="clear_confirm2_title">مطمئن هستید؟</string>
+    <string name="clear_confirm2_body">نسخه محلی همین حالا از این تلفن حذف می‌شود. برای دانلود داده‌هایتان دوباره وارد شوید.</string>
+    <string name="clear_continue">ادامه</string>
+    <string name="clear_done">داده‌های محلی این تلفن پاک شد. برای دانلود داده‌هایتان دوباره وارد شوید.</string>
+    <string name="clear_failed">پاک‌سازی داده‌های محلی انجام نشد. دوباره امتحان کنید.</string>
 </resources>

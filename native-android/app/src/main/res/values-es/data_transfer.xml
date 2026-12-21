@@ -82,4 +82,15 @@
     <string name="drive_restore">Restaurar desde Google Drive</string>
     <string name="drive_restore_empty">No se encontraron copias de Trackora en tu Google Drive.</string>
     <string name="data_export_xlsx">Exportar Excel</string>
+    <string name="clear_title">Borrar datos locales</string>
+    <string name="clear_body">Elimina los datos guardados en este teléfono. La copia en la nube no cambia. No se puede borrar mientras haya cambios pendientes de subir.</string>
+    <string name="clear_button">Borrar datos locales de este teléfono</string>
+    <string name="clear_blocked">No se puede borrar: %1$d cambios siguen pendientes de subir. Espera a que se sincronicen y vuelve a intentarlo.</string>
+    <string name="clear_confirm1_title">¿Borrar los datos de este teléfono?</string>
+    <string name="clear_confirm1_body">La copia en la nube se mantiene a salvo. Los datos guardados en este teléfono se eliminarán.</string>
+    <string name="clear_confirm2_title">¿Estás seguro?</string>
+    <string name="clear_confirm2_body">La copia local se elimina de este teléfono ahora. Vuelve a iniciar sesión para descargar tus datos.</string>
+    <string name="clear_continue">Continuar</string>
+    <string name="clear_done">Datos locales borrados de este teléfono. Vuelve a iniciar sesión para descargar tus datos.</string>
+    <string name="clear_failed">No se pudieron borrar los datos locales. Inténtalo de nuevo.</string>
 </resources>

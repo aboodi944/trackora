@@ -24,11 +24,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -120,6 +122,7 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
     val today = LicenseRules.today()
     var exportCount by remember { mutableStateOf(0) }
     val exportedMessage = stringResource(R.string.data_exported, exportCount)
+    var clearStep by remember { mutableIntStateOf(0) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -247,6 +250,46 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
                 }
             }
             backupSection()
+            SectionCard(stringResource(R.string.clear_title), stringResource(R.string.clear_body)) {
+                OutlinedButton(
+                    onClick = {
+                        coroutine.launch {
+                            val db = com.example.data.AppDatabase.getDatabase(context)
+                            val check = withContext(Dispatchers.IO) { com.example.data.LocalDataReset.check(db) }
+                            if (check.allowed) { error = null; clearStep = 1 }
+                            else { notice = null; error = context.getString(R.string.clear_blocked, check.total) }
+                        }
+                    },
+                    enabled = progress == null,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("data_clear_local")
+                ) { Text(stringResource(R.string.clear_button)) }
+            }
+            if (clearStep == 1) AlertDialog(
+                onDismissRequest = { clearStep = 0 },
+                title = { Text(stringResource(R.string.clear_confirm1_title)) },
+                text = { Text(stringResource(R.string.clear_confirm1_body)) },
+                confirmButton = { TextButton(onClick = { clearStep = 2 }) { Text(stringResource(R.string.clear_continue)) } },
+                dismissButton = { TextButton(onClick = { clearStep = 0 }) { Text(stringResource(R.string.cancel)) } }
+            )
+            if (clearStep == 2) AlertDialog(
+                onDismissRequest = { clearStep = 0 },
+                title = { Text(stringResource(R.string.clear_confirm2_title)) },
+                text = { Text(stringResource(R.string.clear_confirm2_body)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        clearStep = 0
+                        coroutine.launch {
+                            val db = com.example.data.AppDatabase.getDatabase(context)
+                            when (val outcome = com.example.data.LocalDataReset.clear(db)) {
+                                is com.example.data.LocalDataReset.Outcome.Cleared -> { error = null; notice = context.getString(R.string.clear_done) }
+                                is com.example.data.LocalDataReset.Outcome.Blocked -> { notice = null; error = context.getString(R.string.clear_blocked, outcome.check.total) }
+                                com.example.data.LocalDataReset.Outcome.Failed -> { notice = null; error = context.getString(R.string.clear_failed) }
+                            }
+                        }
+                    }) { Text(stringResource(R.string.clear_button)) }
+                },
+                dismissButton = { TextButton(onClick = { clearStep = 0 }) { Text(stringResource(R.string.cancel)) } }
+            )
         }
     }
 }
