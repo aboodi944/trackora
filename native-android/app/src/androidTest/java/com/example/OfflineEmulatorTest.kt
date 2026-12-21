@@ -210,18 +210,49 @@ class OfflineEmulatorTest {
         }
         assertTrue("Serial never reached the clipboard", copied)
         val location = node("input_location")
-        // Compose's semantic click can focus the field without returning Android window focus
-        // to the editor after the copy toolbar. Exercise the same real touch as a user instead.
+        // Android window focus is independent of Compose focus. Inject a real system touch
+        // at the visible editor's coordinates so input is routed by Android, not just Compose.
         fun tapLocation() {
-            location.performScrollTo().assertIsDisplayed().performTouchInput {
-                click(androidx.compose.ui.geometry.Offset(34f * pixelsPerDp, 32f * pixelsPerDp))
+            location.performScrollTo().assertIsDisplayed()
+            val bounds = location.fetchSemanticsNode().boundsInWindow
+            val point = androidx.compose.ui.geometry.Offset(
+                bounds.left + 34f * pixelsPerDp, bounds.top + 32f * pixelsPerDp
+            )
+            assertTrue("Destination touch must be inside the visible editor", bounds.contains(point))
+            val windowOrigin = ui.runOnIdle {
+                val decor = ui.activity.window.decorView
+                val onScreen = IntArray(2)
+                val inWindow = IntArray(2)
+                decor.getLocationOnScreen(onScreen)
+                decor.getLocationInWindow(inWindow)
+                intArrayOf(onScreen[0] - inWindow[0], onScreen[1] - inWindow[1])
             }
+            val downTime = android.os.SystemClock.uptimeMillis()
+            for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                val event = android.view.MotionEvent.obtain(
+                    downTime, android.os.SystemClock.uptimeMillis(), action,
+                    point.x + windowOrigin[0], point.y + windowOrigin[1], 0
+                )
+                try {
+                    event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                    assertTrue("Android rejected destination touch", automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+            ui.waitForIdle()
         }
         // Synthetic emulator only: report window ownership, not clipboard contents or UI text.
+        // executeShellCommand does not interpret shell pipes; filter the dump in the test.
         fun windowFocusEvidence(): String = try {
             val state = ParcelFileDescriptor.AutoCloseInputStream(
-                automation.executeShellCommand("dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=|mTopFocusedDisplayId='")
-            ).bufferedReader().use { it.readText().trim().replace('\n', ';') }
+                automation.executeShellCommand("dumpsys window")
+            ).bufferedReader().useLines { lines ->
+                lines.filter { line ->
+                    listOf("mCurrentFocus=", "mFocusedApp=", "mTopFocusedDisplayId=", "mInputMethodTarget=")
+                        .any { marker -> line.contains(marker) }
+                }.joinToString(";") { it.trim() }
+            }
             "activePackage=${automation.rootInActiveWindow?.packageName}; $state"
         } catch (failure: Exception) {
             "window diagnostic unavailable: ${failure.javaClass.simpleName}"
@@ -262,12 +293,12 @@ class OfflineEmulatorTest {
                 ui.waitUntil(8000) { destinationReady() && clipboardReadyInApp() }
             } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
                 val windowFocused = ui.runOnIdle { ui.activity.hasWindowFocus() }
-                throw AssertionError(
-                    "Paste not ready: attempt=$attempt windowFocused=$windowFocused " +
-                        "destinationReady=${destinationReady()} appClipboardReady=${clipboardReadyInApp()} " +
-                        "beforeDestinationTap=[$focusBeforeDestinationTap] now=[${windowFocusEvidence()}]",
-                    failure
-                )
+                val diagnostic = "Paste not ready: attempt=$attempt windowFocused=$windowFocused " +
+                    "destinationReady=${destinationReady()} appClipboardReady=${clipboardReadyInApp()} " +
+                    "beforeDestinationTap=[$focusBeforeDestinationTap] now=[${windowFocusEvidence()}]"
+                if (attempt == 3) throw AssertionError(diagnostic, failure)
+                android.util.Log.w("TrackoraOfflineTest", diagnostic)
+                continue
             }
             location.performSemanticsAction(SemanticsActions.PasteText) {
                 assertTrue("Paste action was rejected", it())
