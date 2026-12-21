@@ -76,13 +76,16 @@ jobs:
         run: |
           set -euo pipefail
           o="$RUNNER_TEMP/outrepo"; mkdir "$o"
+          aab=native-android/app/build/outputs/bundle/release/app-release.aab
+          aab_sha=$(sha256sum "$aab" | cut -d' ' -f1)
+          echo "AAB_SHA256=${aab_sha}" | tee -a "$GITHUB_STEP_SUMMARY"
           openssl rand -hex 32 > "$RUNNER_TEMP/out.key"
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -pass "file:$RUNNER_TEMP/out.key" \
             -in native-android/app/build/outputs/bundle/release/app-release.aab -out "$o/aab.enc"
           openssl pkeyutl -encrypt -pubin -inkey "$RUNNER_TEMP/in/client.pub" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
             -in "$RUNNER_TEMP/out.key" -out "$o/key.enc"
           cd "$o"; git init -q; git checkout -q -b out; echo "${GITHUB_RUN_ID}" > run_id
-          git add . && git commit -qm "encrypted bundle for run ${GITHUB_RUN_ID}"
+          git add . && git commit -qm "encrypted bundle for run ${GITHUB_RUN_ID}" -m "app-release.aab sha256 (before encryption): ${aab_sha}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" out:native-2.0-release-66-handoff-out
 # build 62 handoff run
 # build 63 handoff run
