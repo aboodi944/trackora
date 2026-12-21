@@ -95,6 +95,11 @@ class LocationsUiRobolectricTest {
             ui.onNodeWithTag("location_notes").performTextInput("Second floor")
             click("location_save")
 
+            // Saving is asynchronous. The screen closes the dialog only after LocationResult.Saved.
+            // Wait for that success signal before reading the committed row from Room.
+            ui.waitUntil(10_000) {
+                ui.onAllNodes(hasTestTag("location_save")).fetchSemanticsNodes().isEmpty()
+            }
             val location = runBlocking { locations.locations(WorkspaceScope.DEFAULT).first().single() }
             ui.waitUntil(10_000) { ui.onAllNodes(hasText("North Clinic")).fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("Code: 001").assertExists()
