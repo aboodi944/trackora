@@ -44,4 +44,17 @@ class AssetXlsxTest {
         )).getValue("xl/worksheets/sheet1.xml")
         assertEquals(3, Regex("<row r=\"").findAll(sheet).count())
     }
+
+    @Test
+    fun workbookHasFourSheetsInOrder() {
+        val bytes = AssetXlsx.buildWorkbook(
+            assets = emptyList(), financials = emptyList(), specs = emptyList(),
+            licenses = emptyList(), custody = emptyList(), audits = emptyList()
+        )
+        val workbook = entries(bytes)["xl/workbook.xml"] ?: error("no workbook.xml")
+        val order = listOf(AssetXlsx.ASSETS_SHEET, ReportSheets.LICENSES_SHEET, ReportSheets.CUSTODY_SHEET, ReportSheets.AUDIT_SHEET)
+        val positions = order.map { workbook.indexOf("name=\"$it\"") }
+        assertTrue(positions.all { it >= 0 })
+        assertEquals(positions.sorted(), positions)
+    }
 }
