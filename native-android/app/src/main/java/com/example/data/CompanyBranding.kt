@@ -11,6 +11,7 @@ import androidx.room.Query
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import java.io.ByteArrayOutputStream
+import androidx.room.ColumnInfo
 import java.io.InputStream
 
 @Entity(tableName = "company_branding", primaryKeys = ["workspaceId"])
@@ -19,7 +20,8 @@ data class CompanyBranding(
     val companyName: String,
     val logoPngBase64: String?,
     val revision: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    @ColumnInfo(defaultValue = "'KWD'") val currencyCode: String = WorkspaceCurrency.DEFAULT
 ) {
     companion object { const val DEFAULT_NAME = "Trackora" }
 }
@@ -66,7 +68,7 @@ class CompanyBrandingRepository(private val db: AppDatabase) {
             return@withTransaction CompanyBrandingResult.Invalid
         val existing = db.brandingDao().current(scope.id)
         if (expectedRevision != existing?.revision) return@withTransaction CompanyBrandingResult.Stale
-        val saved = CompanyBranding(scope.id, name, logoPngBase64, (existing?.revision ?: 0) + 1, now)
+        val saved = CompanyBranding(scope.id, name, logoPngBase64, (existing?.revision ?: 0) + 1, now, existing?.currencyCode ?: WorkspaceCurrency.DEFAULT)
         if (!isCurrent()) return@withTransaction CompanyBrandingResult.WorkspaceChanged
         db.brandingDao().upsert(saved)
         if (!isCurrent()) throw WorkspaceChangedAbort()
