@@ -7,6 +7,10 @@ import androidx.lifecycle.ViewModelProvider
 import android.content.res.Configuration
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.runtime.mutableStateOf
 import com.example.ui.theme.ThemeMode
@@ -32,6 +36,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import com.example.data.AssetDraft
+import com.example.data.AssetCategory
+import com.example.data.AssetWriteResult
+import com.example.data.WorkspaceScope
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -386,6 +393,82 @@ class TrackoraUiRobolectricTest {
             composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("asset_item_IT-0500")).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("asset_item_IT-0500").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h800dp")
+    fun assetControlsSearchClearAndFilterRealScopedInventory() =
+        verifyExpressiveAssetControls(dark = false, rtl = false)
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
+    fun assetControlsRemainReachableInArabicDarkMode() =
+        verifyExpressiveAssetControls(dark = true, rtl = true)
+
+    private fun verifyExpressiveAssetControls(dark: Boolean, rtl: Boolean) {
+        val scope = viewModel.inventoryState.value.scope
+        val repo = AssetRepository(db.assetDao())
+        runBlocking {
+            assertTrue(repo.createAsset(scope.id, AssetDraft("0007", "HP", "Elite", "000421",
+                category = AssetCategory.LAPTOP)) is AssetWriteResult.Success)
+            assertTrue(repo.createAsset(scope.id, AssetDraft("0009", "Dell", "OptiPlex", "421",
+                category = AssetCategory.DESKTOP)) is AssetWriteResult.Success)
+            assertTrue(repo.createAsset(WorkspaceScope.Account("other_asset_controls_fixture").id,
+                AssetDraft("OTHER-0007", "HP", "Elite", "000421")) is AssetWriteResult.Success)
+        }
+        composeRule.setContent { MyApplicationTheme(darkTheme = dark) { TrackoraApp(viewModel) } }
+        composeRule.waitUntil(10_000) {
+            viewModel.inventoryState.value.assets.map { it.assetTag }.toSet() == setOf("0007", "0009")
+        }
+        composeRule.onNodeWithTag("nav_assets").performClick()
+        val search = composeRule.onNodeWithTag("search_asset_input")
+        val scan = composeRule.onNodeWithTag("scan_to_find_button")
+        val filters = composeRule.onNodeWithTag("toggle_filters_button")
+        search.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        scan.assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        filters.assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertIsNotSelected()
+        val searchBounds = search.getUnclippedBoundsInRoot()
+        val scanBounds = scan.getUnclippedBoundsInRoot()
+        assertTrue(if (rtl) scanBounds.right <= searchBounds.left else searchBounds.right <= scanBounds.left)
+
+        fun awaitResults(vararg tags: String) {
+            composeRule.waitUntil(10_000) {
+                viewModel.inventoryState.value.computeFilteredAssets().map { it.assetTag }.toSet() == tags.toSet()
+            }
+            composeRule.waitForIdle()
+        }
+
+        search.performTextInput("000421")
+        search.performImeAction()
+        awaitResults("0007")
+        composeRule.onNodeWithTag("asset_item_0007").assertIsDisplayed()
+        composeRule.onNodeWithTag("asset_card_serial", useUnmergedTree = true).assertTextEquals("000421")
+        composeRule.onNodeWithTag("asset_item_0009").assertDoesNotExist()
+        composeRule.onNodeWithTag("asset_item_OTHER-0007").assertDoesNotExist()
+        composeRule.onNodeWithTag("clear_search_button").assertHeightIsAtLeast(48.dp).performClick()
+        awaitResults("0007", "0009")
+
+        filters.performClick()
+        composeRule.onNodeWithTag("asset_advanced_filters").assertIsDisplayed()
+        composeRule.onNodeWithTag("filter_category_DESKTOP").performScrollTo().performClick().assertIsSelected()
+        awaitResults("0009")
+        filters.assertIsSelected().performClick()
+        composeRule.onNodeWithTag("asset_advanced_filters").assertDoesNotExist()
+        filters.assertIsSelected()
+        composeRule.onNodeWithTag("asset_item_0009").assertIsDisplayed()
+        composeRule.onNodeWithTag("asset_item_0007").assertDoesNotExist()
+
+        filters.performClick()
+        composeRule.onNodeWithTag("filter_category_all").performScrollTo().performClick().assertIsSelected()
+        awaitResults("0007", "0009")
+        filters.assertIsNotSelected().performClick()
+        composeRule.onNodeWithTag("filter_archived_chip").performScrollTo().performClick().assertIsSelected()
+        awaitResults()
+        filters.assertIsSelected()
+        composeRule.onNodeWithTag("asset_advanced_filters").assertDoesNotExist()
+        composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
+        composeRule.onNodeWithTag("filter_active_chip").performScrollTo().performClick().assertIsSelected()
+        awaitResults("0007", "0009")
+        filters.assertIsNotSelected()
+        composeRule.runOnIdle { assertTrue(viewModel.inventoryState.value.scope == scope) }
     }
 
     @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
