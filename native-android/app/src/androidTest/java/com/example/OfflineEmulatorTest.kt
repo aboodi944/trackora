@@ -221,12 +221,34 @@ class OfflineEmulatorTest {
         }
         assertEquals("Copied serial was lost before paste", "000719",
             readClipboard(clipboard))
-        // The app can read the clipboard only while its window has focus; the selection toolbar can
-        // hold focus briefly, so wait for it and repeat the user's paste a few times if needed.
+        // Android's clipboard access is focus-gated. The shell-assisted read above proves copy,
+        // but not that the app can read its clip. Wait for the actual destination and an ordinary
+        // (non-shell) clipboard read before invoking Paste; never swallow a focus timeout.
+        fun clipboardReadyInApp(): Boolean = ui.runOnIdle {
+            ui.activity.hasWindowFocus() && try {
+                clipboard.primaryClip?.getItemAt(0)?.text?.toString() == "000719"
+            } catch (_: SecurityException) {
+                false
+            }
+        }
+        fun destinationReady(): Boolean {
+            val state = location.fetchSemanticsNode().config
+            return state.contains(SemanticsProperties.Focused) &&
+                state[SemanticsProperties.Focused] && state.contains(SemanticsActions.PasteText)
+        }
         var pasted = false
         for (attempt in 1..3) {
-            try { ui.waitUntil(5000) { ui.runOnIdle { ui.activity.hasWindowFocus() } } } catch (_: androidx.compose.ui.test.ComposeTimeoutException) { }
             if (attempt > 1) location.performClick()
+            try {
+                ui.waitUntil(8000) { destinationReady() && clipboardReadyInApp() }
+            } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+                val windowFocused = ui.runOnIdle { ui.activity.hasWindowFocus() }
+                throw AssertionError(
+                    "Paste not ready: attempt=$attempt windowFocused=$windowFocused " +
+                        "destinationReady=${destinationReady()} appClipboardReady=${clipboardReadyInApp()}",
+                    failure
+                )
+            }
             location.performSemanticsAction(SemanticsActions.PasteText) {
                 assertTrue("Paste action was rejected", it())
             }
@@ -237,6 +259,13 @@ class OfflineEmulatorTest {
                 true
             } catch (_: androidx.compose.ui.test.ComposeTimeoutException) { false }
             if (pasted) break
+        }
+        if (!pasted) {
+            android.util.Log.w(
+                "TrackoraOfflineTest",
+                "Paste action accepted but expected text absent: destinationReady=${destinationReady()} " +
+                    "appClipboardReady=${clipboardReadyInApp()}"
+            )
         }
         assertTrue("Paste never inserted the copied serial", pasted)
         assertEquals("000719", serial.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
