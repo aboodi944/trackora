@@ -102,11 +102,13 @@ object AssetCsv {
         }
     }
 
-    fun template(): String = CsvCodec.write(listOf(HEADERS, listOf(
+    fun template(): String = CsvCodec.write(templateRows())
+
+    internal fun templateRows(): List<List<String>> = listOf(HEADERS, listOf(
         "LAP-001", "SN12345", "Dell", "Latitude 7440", "laptop", "available", "Head office",
         "2026-01-15", "2029-01-15", "450", "50", "36",
         "Intel Core i7", "16 GB", "512 GB SSD", "Windows 11", "AA:BB:CC:DD:EE:FF", "10.0.0.20", "IT", ""
-    )))
+    ))
 
     private fun key(header: String) = header.trim().lowercase()
         .replace(Regex("\\s*\\([a-z]{3}\\)$"), "").replace(Regex("[ _.-]"), "")

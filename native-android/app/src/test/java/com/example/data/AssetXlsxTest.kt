@@ -57,4 +57,12 @@ class AssetXlsxTest {
         assertTrue(positions.all { it >= 0 })
         assertEquals(positions.sorted(), positions)
     }
+
+    @Test
+    fun templateMatchesCsvTemplateRows() {
+        val sheet = entries(AssetXlsx.template())["xl/worksheets/sheet1.xml"] ?: error("no sheet")
+        assertTrue(sheet.contains("LAP-001"))
+        assertTrue(sheet.contains("Asset Tag"))
+        assertTrue(AssetCsv.template().removePrefix("\uFEFF").lines().first().startsWith("Asset Tag"))
+    }
 }

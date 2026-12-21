@@ -24,4 +24,7 @@ object AssetXlsx {
         XlsxSheet(ReportSheets.CUSTODY_SHEET, ReportSheets.custodyRows(custody)),
         XlsxSheet(ReportSheets.AUDIT_SHEET, ReportSheets.auditRows(audits))
     ))
+
+    /** Excel import template: the same headers and sample row as [AssetCsv.template]. */
+    fun template(): ByteArray = XlsxWriter.write(listOf(XlsxSheet(ASSETS_SHEET, AssetCsv.templateRows())))
 }
