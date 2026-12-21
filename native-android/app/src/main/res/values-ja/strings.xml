@@ -259,4 +259,22 @@
     <string name="tablet_select_device">デバイスを選択すると、ここに詳細が表示されます。</string>
     <string name="home_assigned_share">割り当て済み: %1$d%%</string>
     <string name="dynamic_color_title">壁紙の色を使う</string>
+    <string name="people_import">リストを取り込む</string>
+    <string name="people_import_title">スタッフを取り込む</string>
+    <string name="people_import_body">1人につき1行のCSVまたはExcelファイルをアップロードしてください。社員IDまたは勤務先メールが同じ人は更新され、それ以外は追加されます。社員IDかメールを入力しておくと、再度取り込んでも重複せず更新されます。</string>
+    <string name="people_import_summary">新規 %1$d · 更新 %2$d · 要修正 %3$d</string>
+    <string name="people_import_template">テンプレートをダウンロード</string>
+    <string name="people_import_confirm">%1$d人を取り込む</string>
+    <string name="people_import_done">追加 %1$d、更新 %2$d、スキップ %3$d。</string>
+    <string name="people_import_row_error">%1$d行目: %2$s</string>
+    <string name="people_import_more">ほか %1$d件の問題</string>
+    <string name="people_import_err_empty">ファイルに人が含まれていません。</string>
+    <string name="people_import_err_many">行数が多すぎます。2,000行以下に分けてください。</string>
+    <string name="people_import_err_columns">ファイルには「名前」の列が必要です。</string>
+    <string name="people_import_err_unreadable">ファイルを読み込めませんでした。</string>
+    <string name="people_import_err_name">名前がありません。</string>
+    <string name="people_import_err_details">メールアドレスまたは項目が正しくありません。</string>
+    <string name="people_import_err_duplicate">同じ社員IDまたはメールがファイル内に2回あります。</string>
+    <string name="people_import_err_conflict">この社員IDとメールは別々の2人に属しています。</string>
+    <string name="people_import_too_big">このファイルは大きすぎて取り込めません。</string>
 </resources>

@@ -285,4 +285,22 @@
     <string name="locations_asset_not_available">Not currently available</string>
     <string name="tablet_select_device">Select a device to see its details here.</string>
     <string name="dynamic_color_title">Use wallpaper colours</string>
+    <string name="people_import">Import list</string>
+    <string name="people_import_title">Import staff</string>
+    <string name="people_import_body">Upload a CSV or Excel file with one row per person. A person with the same employee ID or work email is updated; everyone else is added. Add an employee ID or email so that importing again updates people instead of adding them twice.</string>
+    <string name="people_import_summary">%1$d new · %2$d to update · %3$d need fixing</string>
+    <string name="people_import_template">Download template</string>
+    <string name="people_import_confirm">Import %1$d people</string>
+    <string name="people_import_done">Added %1$d, updated %2$d, skipped %3$d.</string>
+    <string name="people_import_row_error">Row %1$d: %2$s</string>
+    <string name="people_import_more">…and %1$d more problems</string>
+    <string name="people_import_err_empty">The file has no people in it.</string>
+    <string name="people_import_err_many">Too many rows. Split the file into parts of 2,000 rows or fewer.</string>
+    <string name="people_import_err_columns">The file needs a Name column.</string>
+    <string name="people_import_err_unreadable">The file could not be read.</string>
+    <string name="people_import_err_name">Name is missing.</string>
+    <string name="people_import_err_details">An email address or a field is not valid.</string>
+    <string name="people_import_err_duplicate">The same employee ID or email appears twice in the file.</string>
+    <string name="people_import_err_conflict">This employee ID and email belong to two different people.</string>
+    <string name="people_import_too_big">That file is too large to import.</string>
 </resources>

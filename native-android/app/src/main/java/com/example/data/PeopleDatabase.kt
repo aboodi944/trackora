@@ -109,6 +109,36 @@ class PeopleRepository(
         PeopleResult.Saved
     } }
 
+    /** Applies a previewed import in one transaction. Rows that clash with data stored since the preview are skipped. */
+    suspend fun importPeople(
+        scope: WorkspaceScope, rows: List<PeopleImportRow>, now: Long, isCurrent: () -> Boolean
+    ): PeopleImportOutcome? = CustodyWriteLock.lock { db.withTransaction {
+        if (!isCurrent()) return@withTransaction null
+        var created = 0
+        var updated = 0
+        var skipped = 0
+        for (row in rows) {
+            val d = row.draft.cleaned()
+            val old = row.existing?.let { dao.get(scope.id, it.id) }
+            if (!d.isValid() || (row.existing != null && old == null)) { skipped++; continue }
+            val employee = normalized(d.employeeId)
+            val email = normalized(d.workEmail)
+            val id = old?.id ?: UUID.randomUUID().toString()
+            if (dao.duplicates(scope.id, id, employee, email) > 0) { skipped++; continue }
+            if (old == null) {
+                dao.insert(PersonRow(scope.id, id, d.name, d.employeeId, d.workEmail, d.department, d.notes,
+                    employee, email, now, now))
+                created++
+            } else {
+                check(dao.update(old.copy(name = d.name, employeeId = d.employeeId, workEmail = d.workEmail,
+                    department = d.department, notes = d.notes, normalizedEmployeeId = employee,
+                    normalizedEmail = email, updatedAt = now, revision = old.revision + 1)) == 1)
+                updated++
+            }
+        }
+        PeopleImportOutcome(created, updated, skipped)
+    } }
+
     suspend fun setArchived(
         scope: WorkspaceScope, expected: PersonRow, archived: Boolean, now: Long, isCurrent: () -> Boolean
     ): PeopleResult = CustodyWriteLock.lock { db.withTransaction {

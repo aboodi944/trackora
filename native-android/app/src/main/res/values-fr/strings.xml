@@ -259,4 +259,22 @@
     <string name="tablet_select_device">Sélectionnez un appareil pour afficher ses détails ici.</string>
     <string name="home_assigned_share">Attribués : %1$d%%</string>
     <string name="dynamic_color_title">Utiliser les couleurs du fond d’écran</string>
+    <string name="people_import">Importer la liste</string>
+    <string name="people_import_title">Importer le personnel</string>
+    <string name="people_import_body">Importez un fichier CSV ou Excel avec une ligne par personne. Une personne ayant le même identifiant ou le même e-mail professionnel est mise à jour ; les autres sont ajoutées. Ajoutez un identifiant ou un e-mail pour qu\'une nouvelle importation mette à jour au lieu de dupliquer.</string>
+    <string name="people_import_summary">%1$d nouveaux · %2$d à mettre à jour · %3$d à corriger</string>
+    <string name="people_import_template">Télécharger le modèle</string>
+    <string name="people_import_confirm">Importer %1$d personnes</string>
+    <string name="people_import_done">%1$d ajoutés, %2$d mis à jour, %3$d ignorés.</string>
+    <string name="people_import_row_error">Ligne %1$d : %2$s</string>
+    <string name="people_import_more">…et %1$d autres problèmes</string>
+    <string name="people_import_err_empty">Le fichier ne contient aucune personne.</string>
+    <string name="people_import_err_many">Trop de lignes. Divisez le fichier en parties de 2 000 lignes ou moins.</string>
+    <string name="people_import_err_columns">Le fichier doit contenir une colonne Nom.</string>
+    <string name="people_import_err_unreadable">Le fichier n\'a pas pu être lu.</string>
+    <string name="people_import_err_name">Le nom est manquant.</string>
+    <string name="people_import_err_details">Une adresse e-mail ou un champ n\'est pas valide.</string>
+    <string name="people_import_err_duplicate">Le même identifiant ou e-mail apparaît deux fois dans le fichier.</string>
+    <string name="people_import_err_conflict">Cet identifiant et cet e-mail appartiennent à deux personnes différentes.</string>
+    <string name="people_import_too_big">Ce fichier est trop volumineux pour être importé.</string>
 </resources>

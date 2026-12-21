@@ -259,4 +259,22 @@
     <string name="tablet_select_device">یک دستگاه را انتخاب کنید تا جزئیات آن اینجا نمایش داده شود.</string>
     <string name="home_assigned_share">واگذارشده: %1$d٪</string>
     <string name="dynamic_color_title">استفاده از رنگ‌های تصویر زمینه</string>
+    <string name="people_import">وارد کردن فهرست</string>
+    <string name="people_import_title">وارد کردن کارکنان</string>
+    <string name="people_import_body">یک فایل CSV یا Excel با یک ردیف برای هر نفر بارگذاری کنید. فردی که شناسه کارمندی یا ایمیل کاری یکسان دارد به‌روز می‌شود و بقیه اضافه می‌شوند. شناسه یا ایمیل را وارد کنید تا وارد کردن دوباره، افراد را دو بار اضافه نکند.</string>
+    <string name="people_import_summary">%1$d جدید · %2$d برای به‌روزرسانی · %3$d نیازمند اصلاح</string>
+    <string name="people_import_template">دانلود الگو</string>
+    <string name="people_import_confirm">وارد کردن %1$d نفر</string>
+    <string name="people_import_done">%1$d افزوده، %2$d به‌روز، %3$d رد شد.</string>
+    <string name="people_import_row_error">ردیف %1$d: %2$s</string>
+    <string name="people_import_more">و %1$d مشکل دیگر</string>
+    <string name="people_import_err_empty">فایل هیچ فردی ندارد.</string>
+    <string name="people_import_err_many">ردیف‌ها زیادند. فایل را به بخش‌های ۲٬۰۰۰ ردیفی یا کمتر تقسیم کنید.</string>
+    <string name="people_import_err_columns">فایل به ستون نام نیاز دارد.</string>
+    <string name="people_import_err_unreadable">فایل خوانده نشد.</string>
+    <string name="people_import_err_name">نام وارد نشده است.</string>
+    <string name="people_import_err_details">ایمیل یا یکی از فیلدها معتبر نیست.</string>
+    <string name="people_import_err_duplicate">همان شناسه یا ایمیل دو بار در فایل آمده است.</string>
+    <string name="people_import_err_conflict">این شناسه و ایمیل متعلق به دو فرد متفاوت است.</string>
+    <string name="people_import_too_big">این فایل برای وارد کردن بیش از حد بزرگ است.</string>
 </resources>

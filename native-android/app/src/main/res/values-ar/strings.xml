@@ -285,4 +285,22 @@
     <string name="locations_asset_not_available">غير متاح حالياً</string>
     <string name="tablet_select_device">اختر جهازًا لعرض تفاصيله هنا.</string>
     <string name="dynamic_color_title">استخدام ألوان الخلفية</string>
+    <string name="people_import">استيراد قائمة</string>
+    <string name="people_import_title">استيراد الموظفين</string>
+    <string name="people_import_body">ارفع ملف CSV أو Excel يحتوي على صف لكل شخص. الشخص الذي له نفس الرقم الوظيفي أو البريد نفسه يتم تحديثه، وغيره يُضاف جديداً. أضف الرقم الوظيفي أو البريد حتى لا يتكرر الشخص عند الاستيراد مرة أخرى.</string>
+    <string name="people_import_summary">%1$d جديد · %2$d للتحديث · %3$d يحتاج إلى تصحيح</string>
+    <string name="people_import_template">تنزيل النموذج</string>
+    <string name="people_import_confirm">استيراد %1$d شخصاً</string>
+    <string name="people_import_done">تمت إضافة %1$d، وتحديث %2$d، وتخطي %3$d.</string>
+    <string name="people_import_row_error">الصف %1$d: %2$s</string>
+    <string name="people_import_more">و%1$d مشكلة أخرى</string>
+    <string name="people_import_err_empty">الملف لا يحتوي على أشخاص.</string>
+    <string name="people_import_err_many">عدد الصفوف كبير جداً. قسّم الملف إلى أجزاء من 2000 صف أو أقل.</string>
+    <string name="people_import_err_columns">الملف يحتاج إلى عمود الاسم.</string>
+    <string name="people_import_err_unreadable">تعذّرت قراءة الملف.</string>
+    <string name="people_import_err_name">الاسم مفقود.</string>
+    <string name="people_import_err_details">البريد الإلكتروني أو أحد الحقول غير صالح.</string>
+    <string name="people_import_err_duplicate">الرقم الوظيفي أو البريد نفسه يظهر مرتين في الملف.</string>
+    <string name="people_import_err_conflict">هذا الرقم الوظيفي وهذا البريد يخصّان شخصين مختلفين.</string>
+    <string name="people_import_too_big">الملف كبير جداً للاستيراد.</string>
 </resources>

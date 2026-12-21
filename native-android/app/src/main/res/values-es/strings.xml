@@ -259,4 +259,22 @@
     <string name="tablet_select_device">Selecciona un dispositivo para ver aquí sus detalles.</string>
     <string name="home_assigned_share">Asignados: %1$d%%</string>
     <string name="dynamic_color_title">Usar colores del fondo de pantalla</string>
+    <string name="people_import">Importar lista</string>
+    <string name="people_import_title">Importar personal</string>
+    <string name="people_import_body">Sube un archivo CSV o Excel con una fila por persona. Una persona con el mismo ID de empleado o correo de trabajo se actualiza; las demás se añaden. Añade un ID o un correo para que al importar de nuevo se actualicen en lugar de duplicarse.</string>
+    <string name="people_import_summary">%1$d nuevos · %2$d para actualizar · %3$d para corregir</string>
+    <string name="people_import_template">Descargar plantilla</string>
+    <string name="people_import_confirm">Importar %1$d personas</string>
+    <string name="people_import_done">Añadidos %1$d, actualizados %2$d, omitidos %3$d.</string>
+    <string name="people_import_row_error">Fila %1$d: %2$s</string>
+    <string name="people_import_more">…y %1$d problemas más</string>
+    <string name="people_import_err_empty">El archivo no contiene personas.</string>
+    <string name="people_import_err_many">Demasiadas filas. Divide el archivo en partes de 2.000 filas o menos.</string>
+    <string name="people_import_err_columns">El archivo necesita una columna Nombre.</string>
+    <string name="people_import_err_unreadable">No se pudo leer el archivo.</string>
+    <string name="people_import_err_name">Falta el nombre.</string>
+    <string name="people_import_err_details">Un correo o un campo no es válido.</string>
+    <string name="people_import_err_duplicate">El mismo ID de empleado o correo aparece dos veces en el archivo.</string>
+    <string name="people_import_err_conflict">Este ID de empleado y este correo pertenecen a dos personas distintas.</string>
+    <string name="people_import_too_big">Ese archivo es demasiado grande para importarlo.</string>
 </resources>
