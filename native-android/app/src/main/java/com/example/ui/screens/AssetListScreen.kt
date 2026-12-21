@@ -79,6 +79,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -128,7 +130,9 @@ fun AssetListScreen(
     var showFilters by remember { mutableStateOf(false) }
     var showSavedViews by remember(state.scope, state.generation) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
-    val hasActiveFilter = selectedCategory != null || selectedAvailability != null
+    val hasAdvancedFilter = selectedCategory != null || selectedAvailability != null
+    val hasActiveFilter = hasAdvancedFilter || showArchived || warrantyOnly
+    val highlightFilters = showFilters || hasActiveFilter
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -186,7 +190,7 @@ fun AssetListScreen(
         }
     }
     LaunchedEffect(selectedCategory, selectedAvailability) {
-        if (hasActiveFilter) showFilters = true
+        if (hasAdvancedFilter) showFilters = true
     }
 
 
@@ -208,19 +212,25 @@ fun AssetListScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { showFilters = !showFilters },
-                        modifier = Modifier.testTag("toggle_filters_button")
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (highlightFilters) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.background
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.FilterList,
-                            contentDescription = stringResource(R.string.cd_toggle_filters),
-                            tint = if (showFilters || hasActiveFilter) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        )
+                        IconButton(
+                            onClick = { showFilters = !showFilters },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("toggle_filters_button")
+                                .semantics { selected = hasActiveFilter }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FilterList,
+                                contentDescription = stringResource(R.string.cd_toggle_filters),
+                                tint = if (highlightFilters) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -252,59 +262,69 @@ fun AssetListScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .widthIn(max = 600.dp)
+                    .fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    modifier = Modifier.fillMaxWidth().testTag("asset_search_controls"),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { viewModel.setSearchQuery(it) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("search_asset_input"),
-                            placeholder = {
-                                Text(
-                                    text = stringResource(R.string.search_hint),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                            trailingIcon = {
-                                if (searchQuery.isNotEmpty()) {
-                                    IconButton(
-                                        onClick = { viewModel.setSearchQuery("") },
-                                        modifier = Modifier.testTag("clear_search_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Clear,
-                                            contentDescription = stringResource(R.string.cd_clear_search)
-                                        )
-                                    }
-                                }
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
-                        )
-                    }
-
-                    IconButton(
-                        onClick = ::startScan,
-                        modifier = Modifier
-                            .testTag("scan_to_find_button")
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.QrCodeScanner,
-                            contentDescription = stringResource(R.string.scan_to_find),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { viewModel.setSearchQuery(it) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("search_asset_input"),
+                                placeholder = {
+                                    Text(
+                                        text = stringResource(R.string.search_hint),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(
+                                            onClick = { viewModel.setSearchQuery("") },
+                                            modifier = Modifier.size(48.dp).testTag("clear_search_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Clear,
+                                                contentDescription = stringResource(R.string.cd_clear_search)
+                                            )
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(20.dp),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            IconButton(
+                                onClick = ::startScan,
+                                modifier = Modifier.size(48.dp).testTag("scan_to_find_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.QrCodeScanner,
+                                    contentDescription = stringResource(R.string.scan_to_find),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -435,12 +455,13 @@ fun AssetListScreen(
                     exit = shrinkVertically() + fadeOut()
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 6.dp)
+                            .testTag("asset_advanced_filters")
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),
@@ -460,13 +481,15 @@ fun AssetListScreen(
                                 FilterChip(
                                     selected = selectedCategory == null,
                                     onClick = { viewModel.setCategoryFilter(null) },
-                                    label = { Text(stringResource(R.string.filter_all)) }
+                                    label = { Text(stringResource(R.string.filter_all)) },
+                                    modifier = Modifier.testTag("filter_category_all")
                                 )
                                 AssetCategory.entries.forEach { cat ->
                                     FilterChip(
                                         selected = selectedCategory == cat,
                                         onClick = { viewModel.setCategoryFilter(cat) },
-                                        label = { Text(stringResource(cat.labelRes())) }
+                                        label = { Text(stringResource(cat.labelRes())) },
+                                        modifier = Modifier.testTag("filter_category_${cat.name}")
                                     )
                                 }
                             }
@@ -485,13 +508,15 @@ fun AssetListScreen(
                                 FilterChip(
                                     selected = selectedAvailability == null,
                                     onClick = { viewModel.setAvailabilityFilter(null) },
-                                    label = { Text(stringResource(R.string.filter_all)) }
+                                    label = { Text(stringResource(R.string.filter_all)) },
+                                    modifier = Modifier.testTag("filter_availability_all")
                                 )
                                 AssetAvailability.entries.forEach { avail ->
                                     FilterChip(
                                         selected = selectedAvailability == avail,
                                         onClick = { viewModel.setAvailabilityFilter(avail) },
-                                        label = { Text(stringResource(avail.labelRes())) }
+                                        label = { Text(stringResource(avail.labelRes())) },
+                                        modifier = Modifier.testTag("filter_availability_${avail.name}")
                                     )
                                 }
                             }
@@ -538,8 +563,8 @@ fun AssetListScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier
-                        .fillMaxWidth()
                         .widthIn(max = 600.dp)
+                        .fillMaxWidth()
                         .weight(1f)
                         .testTag("asset_list"),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
