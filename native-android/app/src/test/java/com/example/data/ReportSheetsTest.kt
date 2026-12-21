@@ -42,4 +42,17 @@ class ReportSheetsTest {
         assertEquals("2", rows[1][4])
         assertEquals("T-2", rows[2][0])
     }
+
+    @Test
+    fun auditRowsNewestFirstWithMissingCount() {
+        val rows = ReportSheets.auditRows(listOf(
+            AuditHistoryEntry("a1", "Warehouse", startedAt = 1, completedAt = 5, expectedCount = 10, verifiedCount = 7),
+            AuditHistoryEntry("a2", null, startedAt = 2, completedAt = 9, expectedCount = 3, verifiedCount = 3)
+        ))
+        assertEquals(ReportSheets.AUDIT_HEADERS, rows[0])
+        assertEquals("", rows[1][0])
+        assertEquals("0", rows[1][5])
+        assertEquals("Warehouse", rows[2][0])
+        assertEquals("3", rows[2][5])
+    }
 }

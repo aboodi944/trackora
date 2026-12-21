@@ -7,6 +7,11 @@ package com.example.data
 object ReportSheets {
     const val LICENSES_SHEET = "Licenses"
     const val CUSTODY_SHEET = "Custody"
+    const val AUDIT_SHEET = "Audit Status"
+
+    val AUDIT_HEADERS = listOf(
+        "Location", "Started At", "Completed At", "Expected", "Verified", "Missing"
+    )
 
     val LICENSE_HEADERS = listOf(
         "Name", "Vendor", "Category", "Total Seats", "Used Seats", "Annual Cost", "Renewal Date", "Notes", "Archived"
@@ -52,6 +57,23 @@ object ReportSheets {
                 )
             }
         return listOf(CUSTODY_HEADERS) + body
+    }
+
+    /** Completed audits, newest first. Missing is expected minus verified, never negative. */
+    fun auditRows(history: List<AuditHistoryEntry>): List<List<String>> {
+        val body = history
+            .sortedByDescending { it.completedAt }
+            .map { a ->
+                listOf(
+                    a.location.orEmpty(),
+                    a.startedAt.toString(),
+                    a.completedAt.toString(),
+                    a.expectedCount.toString(),
+                    a.verifiedCount.toString(),
+                    (a.expectedCount - a.verifiedCount).coerceAtLeast(0).toString()
+                )
+            }
+        return listOf(AUDIT_HEADERS) + body
     }
 
     /** Thousandths to a plain decimal with three places, e.g. 12500 -> "12.500". */
