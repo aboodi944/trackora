@@ -1,0 +1,47 @@
+package com.example.data
+
+import java.util.zip.ZipInputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AssetXlsxTest {
+    private fun asset(id: String, tag: String, location: String) = AssetEntity(
+        id, "ws", tag, AssetValidator.normalizeTag(tag), "Dell", "Latitude", "SN-$id", location,
+        AssetCategory.LAPTOP.storageKey, AssetAvailability.AVAILABLE.storageKey, false,
+        version = 1, createdAt = 1, updatedAt = 1
+    )
+
+    private fun entries(bytes: ByteArray): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        ZipInputStream(bytes.inputStream()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                out[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
+            }
+        }
+        return out
+    }
+
+    @Test fun assetsSheetUsesCsvHeadersAndSortsByTag() {
+        val bytes = AssetXlsx.build(
+            listOf(asset("b", "LT-2", "Lab"), asset("a", "LT-1", "Office")), emptyList()
+        )
+        val files = entries(bytes)
+        val workbook = files.getValue("xl/workbook.xml")
+        assertTrue(workbook.contains("<sheet name=\"${AssetXlsx.ASSETS_SHEET}\""))
+
+        val sheet = files.getValue("xl/worksheets/sheet1.xml")
+        assertTrue(sheet.contains(">Asset Tag</t>"))
+        assertTrue(sheet.contains(">Notes</t>"))
+        // Rows are sorted by tag, so LT-1 appears before LT-2.
+        assertTrue(sheet.indexOf(">LT-1</t>") in 0 until sheet.indexOf(">LT-2</t>"))
+    }
+
+    @Test fun assetsSheetHasOneRowPerAssetPlusHeader() {
+        val sheet = entries(AssetXlsx.build(
+            listOf(asset("a", "LT-1", "Lab"), asset("b", "LT-2", "Lab")), emptyList()
+        )).getValue("xl/worksheets/sheet1.xml")
+        assertEquals(3, Regex("<row r=\"").findAll(sheet).count())
+    }
+}

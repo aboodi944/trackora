@@ -79,10 +79,14 @@ object AssetCsv {
         "missing" to AssetAvailability.MISSING
     )
 
-    fun export(assets: List<AssetEntity>, financials: List<AssetFinancials>, specs: List<AssetSpecs> = emptyList()): String {
+    fun export(assets: List<AssetEntity>, financials: List<AssetFinancials>, specs: List<AssetSpecs> = emptyList()): String =
+        CsvCodec.write(exportRows(assets, financials, specs))
+
+    /** Header row followed by one row per asset, shared by the CSV and XLSX exports. */
+    fun exportRows(assets: List<AssetEntity>, financials: List<AssetFinancials>, specs: List<AssetSpecs> = emptyList()): List<List<String>> {
         val byAsset = financials.associateBy { it.assetId }
         val specsByAsset = specs.associateBy { it.assetId }
-        val rows = listOf(HEADERS) + assets.sortedBy { it.assetTag.lowercase() }.map { a ->
+        return listOf(HEADERS) + assets.sortedBy { it.assetTag.lowercase() }.map { a ->
             val f = byAsset[a.id]
             listOf(
                 a.assetTag, a.serialNumber, a.manufacturer, a.model, a.category.lowercase(),
@@ -96,7 +100,6 @@ object AssetCsv {
                     sp?.department, sp?.notes).map { it.orEmpty() }
             }
         }
-        return CsvCodec.write(rows)
     }
 
     fun template(): String = CsvCodec.write(listOf(HEADERS, listOf(
