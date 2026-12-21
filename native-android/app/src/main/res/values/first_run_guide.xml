@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="firstrun_title">Welcome to Trackora</string>
+    <string name="firstrun_progress">Step %1$d of %2$d</string>
+    <string name="firstrun_next">Next</string>
+    <string name="firstrun_back">Back</string>
+    <string name="firstrun_finish">Get started</string>
+    <string name="firstrun_skip">Skip</string>
+    <string name="firstrun_1_title">Add your first device</string>
+    <string name="firstrun_1_body">Scan a barcode or type a tag to add a device, or import a whole list from a CSV or Excel file.</string>
+    <string name="firstrun_2_title">Hand over with custody</string>
+    <string name="firstrun_2_body">Give a device to a person and record its condition when it leaves and when it comes back.</string>
+    <string name="firstrun_3_title">Check locations with an audit</string>
+    <string name="firstrun_3_body">Walk a room, scan its tags, and see what is missing or in the wrong place.</string>
+    <string name="firstrun_4_title">Your data stays on this phone</string>
+    <string name="firstrun_4_body">Use Backup to save a copy, and turn on Google Drive backup to keep it automatic.</string>
+</resources>

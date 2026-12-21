@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.ui.screens.FirstRunGuideHost
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -147,6 +148,7 @@ fun TrackoraApp(
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     key(state.scope.id, state.generation) {
         val navController = rememberNavController()
+        FirstRunGuideHost()
         // One-shot request lives only in the currently open workspace/generation.
         var requestScan by remember { mutableStateOf(false) }
         val navBackStackEntry by navController.currentBackStackEntryAsState()

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="firstrun_title">به Trackora خوش آمدید</string>
+    <string name="firstrun_progress">مرحله %1$d از %2$d</string>
+    <string name="firstrun_next">بعدی</string>
+    <string name="firstrun_back">قبلی</string>
+    <string name="firstrun_finish">شروع کنید</string>
+    <string name="firstrun_skip">رد کردن</string>
+    <string name="firstrun_1_title">اولین دستگاه را اضافه کنید</string>
+    <string name="firstrun_1_body">برای افزودن دستگاه بارکد را اسکن کنید یا برچسب را تایپ کنید، یا فهرست کامل را از فایل CSV یا Excel وارد کنید.</string>
+    <string name="firstrun_2_title">تحویل با عهده</string>
+    <string name="firstrun_2_body">دستگاه را به یک نفر بدهید و وضعیت آن را هنگام تحویل و بازگشت ثبت کنید.</string>
+    <string name="firstrun_3_title">بررسی مکان‌ها با حسابرسی</string>
+    <string name="firstrun_3_body">اتاق را بگردید، برچسب‌ها را اسکن کنید و ببینید چه چیزی گم شده یا در جای اشتباه است.</string>
+    <string name="firstrun_4_title">داده‌های شما روی این گوشی می‌ماند</string>
+    <string name="firstrun_4_body">از پشتیبان‌گیری برای ذخیره یک نسخه استفاده کنید و پشتیبان‌گیری گوگل درایو را روشن کنید تا خودکار شود.</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="firstrun_title">Bienvenido a Trackora</string>
+    <string name="firstrun_progress">Paso %1$d de %2$d</string>
+    <string name="firstrun_next">Siguiente</string>
+    <string name="firstrun_back">Atrás</string>
+    <string name="firstrun_finish">Empezar</string>
+    <string name="firstrun_skip">Omitir</string>
+    <string name="firstrun_1_title">Añade tu primer equipo</string>
+    <string name="firstrun_1_body">Escanea un código de barras o escribe una etiqueta para añadir un equipo, o importa una lista completa desde un archivo CSV o Excel.</string>
+    <string name="firstrun_2_title">Entrega con custodia</string>
+    <string name="firstrun_2_body">Asigna un equipo a una persona y registra su estado al entregarlo y al recibirlo de vuelta.</string>
+    <string name="firstrun_3_title">Revisa ubicaciones con una auditoría</string>
+    <string name="firstrun_3_body">Recorre una sala, escanea sus etiquetas y ve qué falta o está en el lugar equivocado.</string>
+    <string name="firstrun_4_title">Tus datos se quedan en este teléfono</string>
+    <string name="firstrun_4_body">Usa la copia de seguridad para guardar una copia, y activa la copia en Google Drive para que sea automática.</string>
+</resources>

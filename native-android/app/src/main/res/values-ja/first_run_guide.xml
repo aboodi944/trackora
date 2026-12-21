@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="firstrun_title">Trackoraへようこそ</string>
+    <string name="firstrun_progress">ステップ %1$d / %2$d</string>
+    <string name="firstrun_next">次へ</string>
+    <string name="firstrun_back">戻る</string>
+    <string name="firstrun_finish">はじめる</string>
+    <string name="firstrun_skip">スキップ</string>
+    <string name="firstrun_1_title">最初の機器を追加</string>
+    <string name="firstrun_1_body">バーコードをスキャンするかタグを入力して機器を追加します。CSVやExcelファイルで一覧をまとめて取り込むこともできます。</string>
+    <string name="firstrun_2_title">管理記録つきで引き渡し</string>
+    <string name="firstrun_2_body">機器を人に渡すとき、そして戻ったときの状態を記録します。</string>
+    <string name="firstrun_3_title">監査で場所を確認</string>
+    <string name="firstrun_3_body">部屋を回ってタグをスキャンし、不足している機器や違う場所にある機器を確認します。</string>
+    <string name="firstrun_4_title">データはこの端末に保存されます</string>
+    <string name="firstrun_4_body">バックアップで控えを保存し、Googleドライブのバックアップを有効にすると自動で保存されます。</string>
+</resources>

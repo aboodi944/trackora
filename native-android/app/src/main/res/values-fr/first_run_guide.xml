@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="firstrun_title">Bienvenue dans Trackora</string>
+    <string name="firstrun_progress">Étape %1$d sur %2$d</string>
+    <string name="firstrun_next">Suivant</string>
+    <string name="firstrun_back">Retour</string>
+    <string name="firstrun_finish">Commencer</string>
+    <string name="firstrun_skip">Passer</string>
+    <string name="firstrun_1_title">Ajoutez votre premier appareil</string>
+    <string name="firstrun_1_body">Scannez un code-barres ou saisissez une étiquette pour ajouter un appareil, ou importez toute une liste depuis un fichier CSV ou Excel.</string>
+    <string name="firstrun_2_title">Remettre avec une prise en charge</string>
+    <string name="firstrun_2_body">Confiez un appareil à une personne et notez son état au départ comme au retour.</string>
+    <string name="firstrun_3_title">Vérifier les emplacements avec un inventaire</string>
+    <string name="firstrun_3_body">Parcourez une pièce, scannez ses étiquettes et repérez ce qui manque ou se trouve au mauvais endroit.</string>
+    <string name="firstrun_4_title">Vos données restent sur ce téléphone</string>
+    <string name="firstrun_4_body">Utilisez la sauvegarde pour enregistrer une copie, et activez la sauvegarde Google Drive pour qu\'elle soit automatique.</string>
+</resources>
