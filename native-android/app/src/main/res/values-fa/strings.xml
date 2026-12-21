@@ -258,4 +258,5 @@
     <string name="locations_asset_not_available">در حال حاضر در دسترس نیست</string>
     <string name="tablet_select_device">یک دستگاه را انتخاب کنید تا جزئیات آن اینجا نمایش داده شود.</string>
     <string name="home_assigned_share">واگذارشده: %1$d٪</string>
+    <string name="dynamic_color_title">استفاده از رنگ‌های تصویر زمینه</string>
 </resources>

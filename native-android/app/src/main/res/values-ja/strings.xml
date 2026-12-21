@@ -258,4 +258,5 @@
     <string name="locations_asset_not_available">現在利用できません</string>
     <string name="tablet_select_device">デバイスを選択すると、ここに詳細が表示されます。</string>
     <string name="home_assigned_share">割り当て済み: %1$d%%</string>
+    <string name="dynamic_color_title">壁紙の色を使う</string>
 </resources>

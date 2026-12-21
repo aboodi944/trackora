@@ -121,10 +121,14 @@ class MainActivity : ComponentActivity() {
                     else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
-            MyApplicationTheme(darkTheme = dark) {
+            var dynamicColor by remember { mutableStateOf(preferences.getBoolean("dynamic_color", false)) }
+            MyApplicationTheme(darkTheme = dark, dynamicColor = dynamicColor) {
                 TrackoraApp(themeMode = mode, onThemeModeChange = {
                     mode = it
                     preferences.edit().putString("theme", it.name).apply()
+                }, dynamicColor = dynamicColor, onDynamicColorChange = {
+                    dynamicColor = it
+                    preferences.edit().putBoolean("dynamic_color", it).apply()
                 })
                 PlayUpdateReminder()
             }
@@ -136,7 +140,9 @@ class MainActivity : ComponentActivity() {
 fun TrackoraApp(
     viewModel: AssetViewModel = viewModel(factory = AssetViewModel.provideFactory(LocalContext.current)),
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    onThemeModeChange: (ThemeMode) -> Unit = {}
+    onThemeModeChange: (ThemeMode) -> Unit = {},
+    dynamicColor: Boolean = false,
+    onDynamicColorChange: (Boolean) -> Unit = {}
 ) {
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     key(state.scope.id, state.generation) {
@@ -353,6 +359,7 @@ fun TrackoraApp(
             }
             composable(ROUTE_SETTINGS) {
                 SettingsScreen(viewModel = viewModel, themeMode = themeMode, onThemeModeChange = onThemeModeChange,
+                    dynamicColor = dynamicColor, onDynamicColorChange = onDynamicColorChange,
                     onPeople = { navController.navigate(ROUTE_PEOPLE) { launchSingleTop = true } },
                     onCustody = { navController.navigate(ROUTE_CUSTODY) { launchSingleTop = true } },
                     onLocations = { navController.navigate(ROUTE_LOCATIONS) { launchSingleTop = true } },

@@ -87,6 +87,8 @@ fun SettingsScreen(
     viewModel: AssetViewModel,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeModeChange: (ThemeMode) -> Unit = {},
+    dynamicColor: Boolean = false,
+    onDynamicColorChange: (Boolean) -> Unit = {},
     onPeople: (() -> Unit)? = null,
     onCustody: (() -> Unit)? = null,
     onLocations: (() -> Unit)? = null,
@@ -362,6 +364,13 @@ fun SettingsScreen(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.semantics { heading() }
                         )
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.dynamic_color_title), modifier = Modifier.weight(1f))
+                                androidx.compose.material3.Switch(checked = dynamicColor, onCheckedChange = onDynamicColorChange,
+                                    modifier = Modifier.testTag("settings_dynamic_color"))
+                            }
+                        }
                         SettingsGrid(ThemeMode.entries, compactChoices = true) { mode, modifier, _ ->
                             val selected = mode == themeMode
                             val label = when (mode) {
