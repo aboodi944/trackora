@@ -210,7 +210,24 @@ class OfflineEmulatorTest {
         }
         assertTrue("Serial never reached the clipboard", copied)
         val location = node("input_location")
-        location.performScrollTo().performClick()
+        // Compose's semantic click can focus the field without returning Android window focus
+        // to the editor after the copy toolbar. Exercise the same real touch as a user instead.
+        fun tapLocation() {
+            location.performScrollTo().assertIsDisplayed().performTouchInput {
+                click(androidx.compose.ui.geometry.Offset(34f * pixelsPerDp, 32f * pixelsPerDp))
+            }
+        }
+        // Synthetic emulator only: report window ownership, not clipboard contents or UI text.
+        fun windowFocusEvidence(): String = try {
+            val state = ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=|mTopFocusedDisplayId='")
+            ).bufferedReader().use { it.readText().trim().replace('\n', ';') }
+            "activePackage=${automation.rootInActiveWindow?.packageName}; $state"
+        } catch (failure: Exception) {
+            "window diagnostic unavailable: ${failure.javaClass.simpleName}"
+        }
+        val focusBeforeDestinationTap = windowFocusEvidence()
+        tapLocation()
         location.assertIsFocused()
         location.performTextClearance()
         ui.waitUntil(8000) {
@@ -238,14 +255,17 @@ class OfflineEmulatorTest {
         }
         var pasted = false
         for (attempt in 1..3) {
-            if (attempt > 1) location.performClick()
+            // If the ordinary clipboard read is not ready after clearing, explicitly touch the
+            // destination again rather than using a semantic focus change or clipboard privilege.
+            if (attempt > 1 || !clipboardReadyInApp()) tapLocation()
             try {
                 ui.waitUntil(8000) { destinationReady() && clipboardReadyInApp() }
             } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
                 val windowFocused = ui.runOnIdle { ui.activity.hasWindowFocus() }
                 throw AssertionError(
                     "Paste not ready: attempt=$attempt windowFocused=$windowFocused " +
-                        "destinationReady=${destinationReady()} appClipboardReady=${clipboardReadyInApp()}",
+                        "destinationReady=${destinationReady()} appClipboardReady=${clipboardReadyInApp()} " +
+                        "beforeDestinationTap=[$focusBeforeDestinationTap] now=[${windowFocusEvidence()}]",
                     failure
                 )
             }
