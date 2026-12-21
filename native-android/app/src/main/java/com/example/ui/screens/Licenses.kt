@@ -55,6 +55,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.WorkspaceCurrency
 import com.example.data.AppDatabase
 import com.example.data.LicenseCategory
 import com.example.data.LicenseDraft
@@ -241,6 +242,7 @@ fun LicensesScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun LicenseCard(license: SoftwareLicense, today: String, onClick: () -> Unit) {
+    val currency = rememberWorkspaceCurrency(license.workspaceId)
     val state = LicenseRules.renewalState(license, today)
     val days = LicenseRules.daysUntil(license.renewalDate, today)
     Card(
@@ -252,7 +254,7 @@ private fun LicenseCard(license: SoftwareLicense, today: String, onClick: () -> 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(license.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.licenses_per_year, RepairRules.formatCost(license.annualCostMilli)),
+                Text(stringResource(R.string.licenses_per_year, WorkspaceCurrency.format(license.annualCostMilli, currency)),
                     fontWeight = FontWeight.SemiBold)
             }
             Text(

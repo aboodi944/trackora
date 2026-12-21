@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.WorkspaceCurrency
 import com.example.data.AppDatabase
 import com.example.data.AssetEntity
 import com.example.data.FinancialRules
@@ -58,6 +59,7 @@ internal fun rememberFinancialsRepository(): FinancialsRepository {
 
 @Composable
 internal fun AssetFinancialsCard(viewModel: AssetViewModel, asset: AssetEntity) {
+    val currency = rememberWorkspaceCurrency(asset.workspaceId)
     val state by viewModel.inventoryState.collectAsStateWithLifecycle()
     val opened = remember(asset.workspaceId, asset.id) { viewModel.inventoryState.value }
     fun isCurrent(): Boolean = viewModel.inventoryState.value.let {
@@ -83,16 +85,16 @@ internal fun AssetFinancialsCard(viewModel: AssetViewModel, asset: AssetEntity) 
                 Text(stringResource(R.string.fin_empty), modifier = Modifier.testTag("fin_empty"))
             } else {
                 if (f.purchaseDate.isNotEmpty() || f.purchaseCostMilli > 0) {
-                    Text(stringResource(R.string.fin_purchased, f.purchaseDate.ifEmpty { "—" }, RepairRules.formatCost(f.purchaseCostMilli)))
+                    Text(stringResource(R.string.fin_purchased, f.purchaseDate.ifEmpty { "—" }, WorkspaceCurrency.format(f.purchaseCostMilli, currency)))
                 }
                 if (f.purchaseCostMilli > 0 && f.purchaseDate.isNotEmpty()) {
                     val d = FinancialRules.depreciation(f, today)
                     Text(
-                        if (d.fullyDepreciated) stringResource(R.string.fin_fully_depreciated, RepairRules.formatCost(f.residualValueMilli))
-                        else stringResource(R.string.fin_book_value, RepairRules.formatCost(d.bookValueMilli), d.percent),
+                        if (d.fullyDepreciated) stringResource(R.string.fin_fully_depreciated, WorkspaceCurrency.format(f.residualValueMilli, currency))
+                        else stringResource(R.string.fin_book_value, WorkspaceCurrency.format(d.bookValueMilli, currency), d.percent),
                         fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("fin_book_value")
                     )
-                    Text(stringResource(R.string.fin_monthly, RepairRules.formatCost(d.monthlyMilli), f.lifespanMonths),
+                    Text(stringResource(R.string.fin_monthly, WorkspaceCurrency.format(d.monthlyMilli, currency), f.lifespanMonths),
                         style = MaterialTheme.typography.bodySmall)
                 }
                 val days = LicenseRules.daysUntil(f.warrantyExpires, today)

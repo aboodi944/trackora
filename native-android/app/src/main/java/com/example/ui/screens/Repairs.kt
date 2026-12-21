@@ -56,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.WorkspaceCurrency
 import com.example.data.AppDatabase
 import com.example.data.AssetAvailability
 import com.example.data.AssetEntity
@@ -168,6 +169,7 @@ private fun RepairsPanel(
     onClose: () -> Unit
 ) {
     val scope = remember(asset.workspaceId) { com.example.data.WorkspaceScope.fromId(asset.workspaceId) }
+    val currency = rememberWorkspaceCurrency(asset.workspaceId)
     var form by remember(asset.id) { mutableStateOf<RepairFormMode?>(null) }
     var notice by remember(asset.id) { mutableStateOf<Int?>(null) }
     val current = form
@@ -223,6 +225,7 @@ private fun RepairsPanel(
                     RepairTicketCard(
                         repository = repository,
                         scope = scope,
+                        currency = currency,
                         ticket = ticket,
                         canUpdate = ticket.isActive && eligible,
                         isCurrent = isCurrent,
@@ -243,6 +246,7 @@ private fun RepairsPanel(
 private fun RepairTicketCard(
     repository: RepairRepository,
     scope: com.example.data.WorkspaceScope,
+    currency: String,
     ticket: RepairTicket,
     canUpdate: Boolean,
     isCurrent: () -> Boolean,
@@ -265,7 +269,7 @@ private fun RepairTicketCard(
             Text(ticket.issue, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 ticket.technician.ifBlank { stringResource(R.string.repairs_unassigned) } + " · " +
-                    RepairRules.formatCost(ticket.costMilli)
+                    WorkspaceCurrency.format(ticket.costMilli, currency)
             )
             if (ticket.loggedComplete) {
                 Text(stringResource(R.string.repairs_logged_badge), style = MaterialTheme.typography.bodySmall,
@@ -301,7 +305,7 @@ private fun RepairTicketCard(
                             Text(formatDate(event.createdAt) + " · " + stringResource(repairStatusLabel(event.repairStatus)),
                                 style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                             Text(event.technician.ifBlank { stringResource(R.string.repairs_unassigned) } + " · " +
-                                RepairRules.formatCost(event.costMilli), style = MaterialTheme.typography.bodySmall)
+                                WorkspaceCurrency.format(event.costMilli, currency), style = MaterialTheme.typography.bodySmall)
                             if (event.note.isNotBlank()) Text(event.note, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -474,6 +478,7 @@ private data class RepairRow(val key: String, val assetId: String, val asset: As
 fun RepairsScreen(viewModel: AssetViewModel, onBack: () -> Unit, onOpenAsset: (String) -> Unit) {
     val inventory by viewModel.inventoryState.collectAsStateWithLifecycle()
     val scope = inventory.scope
+    val currency = rememberWorkspaceCurrency(scope.id)
     val repository = rememberRepairRepository()
     val ticketFlow = remember(repository, scope) { repository.allTickets(scope) }
     val tickets by ticketFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -545,7 +550,7 @@ fun RepairsScreen(viewModel: AssetViewModel, onBack: () -> Unit, onOpenAsset: (S
                         Text(stringResource(R.string.repairs_report_empty), modifier = Modifier.testTag("repairs_report_empty"))
                     }
                     else -> items(visible, key = { it.key }) { row ->
-                        RepairReportRow(row, onOpen = {
+                        RepairReportRow(row, currency, onOpen = {
                             if (row.asset != null && !row.asset.isArchived) onOpenAsset(row.assetId)
                         })
                     }
@@ -556,7 +561,7 @@ fun RepairsScreen(viewModel: AssetViewModel, onBack: () -> Unit, onOpenAsset: (S
 }
 
 @Composable
-private fun RepairReportRow(row: RepairRow, onOpen: () -> Unit) {
+private fun RepairReportRow(row: RepairRow, currency: String, onOpen: () -> Unit) {
     val ticket = row.ticket
     val openable = row.asset != null && !row.asset.isArchived
     Card(
@@ -579,7 +584,7 @@ private fun RepairReportRow(row: RepairRow, onOpen: () -> Unit) {
             if (ticket != null) {
                 Text(ticket.issue)
                 Text(ticket.technician.ifBlank { stringResource(R.string.repairs_unassigned) } + " · " +
-                    RepairRules.formatCost(ticket.costMilli), style = MaterialTheme.typography.bodySmall)
+                    WorkspaceCurrency.format(ticket.costMilli, currency), style = MaterialTheme.typography.bodySmall)
                 Text(
                     ticket.resolvedAt?.let { stringResource(R.string.repairs_closed_on, formatDate(it)) }
                         ?: stringResource(R.string.repairs_opened_on, formatDate(ticket.createdAt)),
