@@ -60,15 +60,19 @@ class CompanyBrandingRepository(private val db: AppDatabase) {
         companyName: String,
         logoPngBase64: String?,
         now: Long,
+        currencyCode: String? = null,
         isCurrent: () -> Boolean
     ): CompanyBrandingResult = try { db.withTransaction {
         if (!isCurrent()) return@withTransaction CompanyBrandingResult.WorkspaceChanged
         val name = companyName.trim()
         if (!CompanyBrandingValidation.validName(name) || !CompanyBrandingValidation.validLogo(logoPngBase64))
             return@withTransaction CompanyBrandingResult.Invalid
+        val chosenCurrency = if (currencyCode == null) null else WorkspaceCurrency.normalize(currencyCode)
+        if (currencyCode != null && chosenCurrency == null) return@withTransaction CompanyBrandingResult.Invalid
         val existing = db.brandingDao().current(scope.id)
         if (expectedRevision != existing?.revision) return@withTransaction CompanyBrandingResult.Stale
-        val saved = CompanyBranding(scope.id, name, logoPngBase64, (existing?.revision ?: 0) + 1, now, existing?.currencyCode ?: WorkspaceCurrency.DEFAULT)
+        val saved = CompanyBranding(scope.id, name, logoPngBase64, (existing?.revision ?: 0) + 1, now,
+            chosenCurrency ?: existing?.currencyCode ?: WorkspaceCurrency.DEFAULT)
         if (!isCurrent()) return@withTransaction CompanyBrandingResult.WorkspaceChanged
         db.brandingDao().upsert(saved)
         if (!isCurrent()) throw WorkspaceChangedAbort()

@@ -13,4 +13,5 @@
     <string name="branding_logo_invalid">Elige un logotipo PNG o JPEG válido de hasta 2 MB y 2048 × 2048 píxeles.</string>
     <string name="branding_stale">La marca cambió. Revisa los valores actuales e inténtalo de nuevo.</string>
     <string name="branding_workspace_changed">El espacio de trabajo cambió. La marca no se guardó.</string>
+    <string name="branding_currency">Moneda</string>
 </resources>

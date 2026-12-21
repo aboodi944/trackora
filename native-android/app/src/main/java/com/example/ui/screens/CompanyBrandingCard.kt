@@ -20,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,11 +45,15 @@ import com.example.data.CompanyBranding
 import com.example.data.CompanyBrandingRepository
 import com.example.data.CompanyBrandingResult
 import com.example.data.CompanyBrandingValidation
+import com.example.data.WorkspaceCurrency
 import com.example.data.WorkspaceScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 
 internal val LocalCompanyBrandingRepository = staticCompositionLocalOf<CompanyBrandingRepository?> { null }
 
@@ -69,18 +74,21 @@ internal fun CompanyBrandingCard(
         mutableStateOf(stored?.companyName ?: CompanyBranding.DEFAULT_NAME)
     }
     var logo by remember(scope.id, stored?.revision) { mutableStateOf(stored?.logoPngBase64) }
+    var currency by remember(scope.id, stored?.revision) {
+        mutableStateOf(stored?.currencyCode ?: WorkspaceCurrency.DEFAULT)
+    }
     var busy by remember(scope.id) { mutableStateOf(false) }
     var error by remember(scope.id) { mutableStateOf<Int?>(null) }
     val coroutine = rememberCoroutineScope()
 
-    fun save(name: String, selectedLogo: String?) {
+    fun save(name: String, selectedLogo: String?, selectedCurrency: String) {
         if (busy) return
         busy = true; error = null
         // Resume on the UI thread after the IO save: the Toast and Compose state need it.
         coroutine.launch(Dispatchers.Main.immediate) {
             val result = withContext(Dispatchers.IO) {
                 repository.save(scope, stored?.revision, name, selectedLogo,
-                    System.currentTimeMillis(), isCurrent)
+                    System.currentTimeMillis(), selectedCurrency, isCurrent)
             }
             busy = false
             when (result) {
@@ -145,7 +153,18 @@ internal fun CompanyBrandingCard(
                 }
                 error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.testTag("branding_error")) }
-                Button(onClick = { save(companyName, logo) }, enabled = !busy,
+                Text(stringResource(R.string.branding_currency), style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WorkspaceCurrency.codes.forEach { code ->
+                        FilterChip(
+                            selected = currency == code,
+                            onClick = { if (!busy) currency = code },
+                            label = { Text(code) },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("branding_currency_$code")
+                        )
+                    }
+                }
+                Button(onClick = { save(companyName, logo, currency) }, enabled = !busy,
                     modifier = Modifier.fillMaxWidth().testTag("branding_save")) {
                     Text(stringResource(R.string.branding_save))
                 }

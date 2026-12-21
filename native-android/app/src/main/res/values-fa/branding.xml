@@ -13,4 +13,5 @@
     <string name="branding_logo_invalid">یک لوگوی PNG یا JPEG معتبر تا ۲ مگابایت و ۲۰۴۸ × ۲۰۴۸ پیکسل انتخاب کنید.</string>
     <string name="branding_stale">هویت تغییر کرده است. مقادیر فعلی را بررسی و دوباره تلاش کنید.</string>
     <string name="branding_workspace_changed">فضای کاری تغییر کرد. هویت ذخیره نشد.</string>
+    <string name="branding_currency">واحد پول</string>
 </resources>

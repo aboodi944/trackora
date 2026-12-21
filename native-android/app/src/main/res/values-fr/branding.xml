@@ -13,4 +13,5 @@
     <string name="branding_logo_invalid">Choisissez un logo PNG ou JPEG valide, de 2 Mo et 2048 × 2048 pixels maximum.</string>
     <string name="branding_stale">L\'identité a changé. Vérifiez les valeurs actuelles et réessayez.</string>
     <string name="branding_workspace_changed">L\'espace de travail a changé. L\'identité n\'a pas été enregistrée.</string>
+    <string name="branding_currency">Devise</string>
 </resources>

@@ -13,4 +13,5 @@
     <string name="branding_logo_invalid">2 MB 以下、2048 × 2048 ピクセル以内の有効な PNG または JPEG ロゴを選択してください。</string>
     <string name="branding_stale">ブランドが変更されました。現在の値を確認してもう一度お試しください。</string>
     <string name="branding_workspace_changed">ワークスペースが変更されました。ブランドは保存されませんでした。</string>
+    <string name="branding_currency">通貨</string>
 </resources>

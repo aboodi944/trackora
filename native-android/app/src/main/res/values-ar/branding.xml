@@ -12,4 +12,5 @@
     <string name="branding_logo_invalid">اختر شعار PNG أو JPEG صالحًا بحجم لا يتجاوز 2 ميجابايت وأبعاد 2048 × 2048 بكسل.</string>
     <string name="branding_stale">تغيّرت الهوية. راجع القيم الحالية وحاول مرة أخرى.</string>
     <string name="branding_workspace_changed">تغيّرت مساحة العمل. لم يتم حفظ الهوية.</string>
+    <string name="branding_currency">العملة</string>
 </resources>
