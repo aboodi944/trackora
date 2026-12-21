@@ -5,6 +5,27 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.AssignmentTurnedIn
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -124,13 +145,13 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 600.dp),
+                    .widthIn(max = 800.dp)
+                    .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 val operations = listOfNotNull(
@@ -230,20 +251,7 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                    }
-                }
-
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text(
                             text = stringResource(R.string.settings_storage_section),
                             style = MaterialTheme.typography.titleSmall,
@@ -354,7 +362,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.semantics { heading() }
                         )
-                        ThemeMode.entries.forEach { mode ->
+                        SettingsGrid(ThemeMode.entries, compactChoices = true) { mode, modifier, _ ->
                             val selected = mode == themeMode
                             val label = when (mode) {
                                 ThemeMode.SYSTEM -> R.string.theme_system
@@ -362,15 +370,15 @@ fun SettingsScreen(
                                 ThemeMode.DARK -> R.string.theme_dark
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = modifier.heightIn(min = 48.dp)
                                     .selectable(selected, role = Role.RadioButton) { onThemeModeChange(mode) }
                                     .testTag("theme_${mode.name.lowercase(java.util.Locale.ROOT)}")
                                     .padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 RadioButton(selected = selected, onClick = null)
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -488,21 +496,97 @@ internal fun PrivacyAndAccountCard(
 }
 
 
+// Base density on the actual content width after the adaptive app navigation takes its space.
+internal fun settingsColumnCount(widthDp: Float, fontScale: Float): Int = when {
+    fontScale >= 1.3f || widthDp < 320f -> 1
+    widthDp >= 620f -> 3
+    else -> 2
+}
+
+@Composable
+private fun <T> SettingsGrid(
+    items: List<T>,
+    modifier: Modifier = Modifier,
+    compactChoices: Boolean = false,
+    item: @Composable (T, Modifier, Boolean) -> Unit
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val fontScale = LocalDensity.current.fontScale
+        val columns = (if (compactChoices && maxWidth.value >= 280f && fontScale < 1.3f)
+            maxOf(2, settingsColumnCount(maxWidth.value, fontScale))
+        else settingsColumnCount(maxWidth.value, fontScale))
+            .coerceAtMost(items.size.coerceAtLeast(1))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items.chunked(columns).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    row.forEach { entry ->
+                        item(entry, Modifier.weight(1f).fillMaxHeight(), columns == 1)
+                    }
+                    repeat(columns - row.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MenuGroup(title: String, rows: List<Triple<String, Pair<Int, Int>, () -> Unit>>) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp))
-        Card(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) {
-            rows.forEachIndexed { index, (tag, labels, onClick) ->
-                if (index > 0) androidx.compose.material3.HorizontalDivider()
-                Column(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).testTag(tag)
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
+        SettingsGrid(rows) { (tag, labels, onClick), modifier, singleColumn ->
+            val description = stringResource(labels.second)
+            val icon = when (tag) {
+                "open_people" -> Icons.Outlined.People
+                "open_custody" -> Icons.Outlined.AssignmentTurnedIn
+                "open_reminders" -> Icons.Outlined.Notifications
+                "open_loans" -> Icons.Outlined.EventAvailable
+                "open_reservations" -> Icons.Outlined.Event
+                "open_repairs" -> Icons.Outlined.Build
+                "open_locations" -> Icons.Outlined.Place
+                "open_consumables" -> Icons.Outlined.Inventory2
+                "open_licenses" -> Icons.Outlined.VpnKey
+                "open_plans" -> Icons.Outlined.WorkspacePremium
+                else -> Icons.Outlined.Storage
+            }
+            Card(
+                modifier = modifier.heightIn(min = 64.dp).testTag(tag)
+                    .then(if (singleColumn) Modifier else Modifier.semantics {
+                        contentDescription = description
+                    }),
+                onClick = onClick,
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().fillMaxHeight()
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(stringResource(labels.first), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(labels.second), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Surface(
+                        modifier = Modifier.size(32.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(stringResource(labels.first), style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold)
+                        if (singleColumn) Text(description, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -531,10 +615,10 @@ private fun LanguageCard() {
                 modifier = Modifier.semantics { heading() }
             )
             val options = listOf("" to stringResource(R.string.language_system)) + com.example.ui.AppLanguage.supported
-            options.forEach { (tag, label) ->
+            SettingsGrid(options, compactChoices = true) { (tag, label), modifier, _ ->
                 val selected = tag == current
                 Row(
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = modifier.heightIn(min = 48.dp)
                         .selectable(selected, role = Role.RadioButton) {
                             if (!selected && com.example.ui.AppLanguage.set(context, tag)) {
                                 current = tag
@@ -551,8 +635,8 @@ private fun LanguageCard() {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(selected = selected, onClick = null)
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 }
             }
         }
