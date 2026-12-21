@@ -93,4 +93,5 @@
     <string name="clear_continue">Continuer</string>
     <string name="clear_done">Données locales effacées de ce téléphone. Reconnectez-vous pour télécharger vos données.</string>
     <string name="clear_failed">Impossible d’effacer les données locales. Réessayez.</string>
+    <string name="data_template_xlsx">Modèle Excel</string>
 </resources>

@@ -55,6 +55,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal fun readLimitedBytes(context: Context, uri: Uri, limit: Int): ByteArray? {
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val bytes = input.readNBytesCompat(limit + 1)
+        return if (bytes.size > limit) null else bytes
+    }
+    throw java.io.IOException("No input stream")
+}
+
 internal fun readLimitedText(context: Context, uri: Uri, limit: Int): String? {
     context.contentResolver.openInputStream(uri)?.use { input ->
         val bytes = input.readNBytesCompat(limit + 1)
@@ -168,13 +176,25 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
             catch (c: CancellationException) { throw c } catch (_: Exception) { error = failed }
         }
     }
+    val templateXlsxLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutine.launch {
+            try { withContext(Dispatchers.IO) { writeBytes(context, uri, com.example.data.AssetXlsx.template()) } }
+            catch (c: CancellationException) { throw c } catch (_: Exception) { error = failed }
+        }
+    }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val opened = viewModel.inventoryState.value
         coroutine.launch {
             try {
-                val text = withContext(Dispatchers.IO) { readLimitedText(context, uri, AssetCsv.MAX_BYTES) }
-                if (text == null) { error = tooBig; return@launch }
+                val bytes = withContext(Dispatchers.IO) { readLimitedBytes(context, uri, AssetCsv.MAX_BYTES) }
+                if (bytes == null) { error = tooBig; return@launch }
+                val text = if (com.example.data.XlsxReader.isXlsx(bytes)) {
+                    com.example.data.CsvCodec.write(com.example.data.XlsxReader.firstSheetRows(bytes))
+                } else String(bytes, Charsets.UTF_8)
                 val tags = opened.assets.filter { it.workspaceId == opened.scope.id }.map { it.assetTag }.toSet()
                 val result = withContext(Dispatchers.Default) { AssetCsv.preview(text, tags) }
                 if (viewModel.isStillOpen(opened)) { preview = result; previewState = opened; notice = null; error = null }
@@ -217,7 +237,11 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("data_template")) {
                     Text(stringResource(R.string.data_template))
                 }
-                Button(onClick = { importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv", "application/octet-stream")) },
+                OutlinedButton(onClick = { templateXlsxLauncher.launch("trackora-template.xlsx") }, enabled = progress == null,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("data_template_xlsx")) {
+                    Text(stringResource(R.string.data_template_xlsx))
+                }
+                Button(onClick = { importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv", "application/octet-stream", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) },
                     enabled = progress == null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("data_choose_file")) {
                     Text(stringResource(R.string.data_choose_file))
                 }

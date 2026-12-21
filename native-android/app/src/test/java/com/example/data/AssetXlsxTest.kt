@@ -65,4 +65,12 @@ class AssetXlsxTest {
         assertTrue(sheet.contains("Asset Tag"))
         assertTrue(AssetCsv.template().removePrefix("\uFEFF").lines().first().startsWith("Asset Tag"))
     }
+
+    @Test
+    fun excelTemplateImportsThroughTheSamePreviewAsCsv() {
+        val text = CsvCodec.write(XlsxReader.firstSheetRows(AssetXlsx.template()))
+        val result = AssetCsv.preview(text, emptySet())
+        assertTrue(result.errors.toString(), result.canImport)
+        assertEquals(1, result.rows.size)
+    }
 }

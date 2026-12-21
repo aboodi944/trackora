@@ -93,4 +93,5 @@
     <string name="clear_continue">ادامه</string>
     <string name="clear_done">داده‌های محلی این تلفن پاک شد. برای دانلود داده‌هایتان دوباره وارد شوید.</string>
     <string name="clear_failed">پاک‌سازی داده‌های محلی انجام نشد. دوباره امتحان کنید.</string>
+    <string name="data_template_xlsx">قالب Excel</string>
 </resources>

@@ -93,4 +93,5 @@
     <string name="clear_continue">続ける</string>
     <string name="clear_done">この端末のローカルデータを削除しました。データを再ダウンロードするには再度サインインしてください。</string>
     <string name="clear_failed">ローカルデータを削除できませんでした。もう一度お試しください。</string>
+    <string name="data_template_xlsx">Excel テンプレート</string>
 </resources>

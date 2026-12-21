@@ -93,4 +93,5 @@
     <string name="clear_continue">Continuar</string>
     <string name="clear_done">Datos locales borrados de este teléfono. Vuelve a iniciar sesión para descargar tus datos.</string>
     <string name="clear_failed">No se pudieron borrar los datos locales. Inténtalo de nuevo.</string>
+    <string name="data_template_xlsx">Plantilla de Excel</string>
 </resources>

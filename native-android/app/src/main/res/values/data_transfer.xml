@@ -93,4 +93,5 @@
     <string name="clear_continue">Continue</string>
     <string name="clear_done">Local data cleared on this phone. Sign in again to download your data.</string>
     <string name="clear_failed">Could not clear local data. Please try again.</string>
+    <string name="data_template_xlsx">Excel template</string>
 </resources>
