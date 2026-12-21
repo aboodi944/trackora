@@ -21,7 +21,7 @@ object LocalDataReset {
     internal fun assetPending(db: AppDatabase): Int = count(db, "SELECT COUNT(*) FROM pending_mutations WHERE status = 'PENDING'")
 
     /** Feature rows across all workspaces. Each one is unsynced until the feature sync records it. */
-    internal fun featureRows(db: AppDatabase): Int = FeatureSync.TABLES.sumOf { table ->
+    internal fun featureRows(db: AppDatabase): Int = (FeatureSync.TABLES + "custody_loan_extensions").sumOf { table ->
         try { count(db, "SELECT COUNT(*) FROM `$table`") } catch (_: SQLiteException) { 0 }
     }
 

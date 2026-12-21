@@ -199,7 +199,7 @@ fun LoansScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                         Button(
                             onClick = {
                                 run(savedNotice) {
-                                    repository.setDueDate(scope, row.active.assignmentEventId, row.loan?.revision, due, ::current)
+                                    repository.setDueDate(scope, row.active.assignmentEventId, row.loan?.revision, due, isCurrent = ::current)
                                 }
                             },
                             enabled = !busy && due.isNotBlank(),

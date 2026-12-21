@@ -134,6 +134,7 @@ class LoanRepository(
         assignmentEventId: String,
         expectedRevision: Long?,
         rawDue: String,
+        reason: String? = null,
         isCurrent: () -> Boolean
     ): LoanResult = LoanWriteLock.lock {
         if (!isCurrent()) return@lock LoanResult.WorkspaceChanged
@@ -164,6 +165,14 @@ class LoanRepository(
                     val stamp = maxOf(now, existing.updatedAt)
                     if (dao.update(scope.id, assignmentEventId, existing.revision, due, extensions, stamp) != 1)
                         return@withTransaction LoanResult.Stale
+                    if (reason != null && due > existing.dueDate) {
+                        val seq = db.loanExtensionDao().lastSeq(scope.id, assignmentEventId) + 1
+                        db.loanExtensionDao().insert(CustodyLoanExtension(
+                            workspaceId = scope.id, assignmentEventId = assignmentEventId, seq = seq,
+                            fromDate = existing.dueDate, toDate = due,
+                            reason = reason.trim().take(CustodyLoanExtension.MAX_REASON_LENGTH),
+                            createdAt = stamp))
+                    }
                     LoanResult.Saved(existing.copy(dueDate = due, extensions = extensions,
                         revision = existing.revision + 1, updatedAt = stamp))
                 }
