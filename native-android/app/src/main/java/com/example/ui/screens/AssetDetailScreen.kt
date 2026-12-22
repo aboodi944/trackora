@@ -423,24 +423,22 @@ fun AssetDetailScreen(
 }
 
 @Composable
-private fun AssetInfoRow(
+internal fun AssetInfoRow(
     label: String,
     value: String,
     identifier: Boolean = false,
     valueTag: String? = null
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag("asset_info_row"),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(0.9f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        SelectionContainer(modifier = Modifier.weight(1.1f)) {
+        SelectionContainer {
             Text(
                 text = value,
                 style = if (identifier) {
