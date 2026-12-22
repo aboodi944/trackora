@@ -14,4 +14,5 @@
     <string name="firstrun_3_body">اتاق را بگردید، برچسب‌ها را اسکن کنید و ببینید چه چیزی گم شده یا در جای اشتباه است.</string>
     <string name="firstrun_4_title">داده‌های شما روی این گوشی می‌ماند</string>
     <string name="firstrun_4_body">از پشتیبان‌گیری برای ذخیره یک نسخه استفاده کنید و پشتیبان‌گیری گوگل درایو را روشن کنید تا خودکار شود.</string>
+    <string name="sounds_title">صداها هنگام اسکن و تحویل</string>
 </resources>

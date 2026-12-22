@@ -14,4 +14,5 @@
     <string name="firstrun_3_body">Walk a room, scan its tags, and see what is missing or in the wrong place.</string>
     <string name="firstrun_4_title">Your data stays on this phone</string>
     <string name="firstrun_4_body">Use Backup to save a copy, and turn on Google Drive backup to keep it automatic.</string>
+    <string name="sounds_title">Sounds on scan and sign-off</string>
 </resources>

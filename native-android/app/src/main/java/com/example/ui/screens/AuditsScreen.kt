@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.SoundFeedback
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -135,6 +136,11 @@ fun AuditsScreen(viewModel: AssetViewModel) {
         if (!isCurrent()) return
         snapshot = snapshot?.copy(draft = result.draft)
         lastScan = result.status
+        when (result.status) {
+            AuditScanStatus.VERIFIED, AuditScanStatus.ALREADY_VERIFIED -> SoundFeedback.play(context, SoundFeedback.Cue.SCAN)
+            AuditScanStatus.INVALID -> Unit
+            else -> SoundFeedback.play(context, SoundFeedback.Cue.WARNING)
+        }
         if (result.status != AuditScanStatus.INVALID) input = ""
     }
 

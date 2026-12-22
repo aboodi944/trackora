@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.SoundFeedback
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -144,7 +145,7 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                 val saved = repository.assignAssets(scope, choices.map {
                     CustodyRepository.HandoverSelection(it.asset.id, it.asset.version, it.revision)
                 }, person.id, person.revision, draft, System.currentTimeMillis(), ::current)
-                if (current()) { result(saved); if (saved is CustodyResult.Saved || saved is CustodyResult.SavedBatch) assignOpen = false }
+                if (current()) { result(saved); if (saved is CustodyResult.Saved || saved is CustodyResult.SavedBatch) { assignOpen = false; SoundFeedback.play(context, SoundFeedback.Cue.DONE) } }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { if (current()) error = R.string.custody_storage_error }
             finally { if (current()) busy = false }
@@ -169,7 +170,7 @@ fun CustodyScreen(viewModel: AssetViewModel, onBack: () -> Unit) {
                     val saved = repository.returnAssets(scope, selected.map {
                         CustodyRepository.ReturnSelection(it.asset.id, requireNotNull(it.assignmentId), it.asset.version)
                     }, draft, System.currentTimeMillis(), ::current)
-                    if (current()) { result(saved); if (saved is CustodyResult.Saved || saved is CustodyResult.SavedBatch) returnActive = null }
+                    if (current()) { result(saved); if (saved is CustodyResult.Saved || saved is CustodyResult.SavedBatch) { returnActive = null; SoundFeedback.play(context, SoundFeedback.Cue.DONE) } }
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { if (current()) error = R.string.custody_storage_error }
                 finally { if (current()) busy = false }

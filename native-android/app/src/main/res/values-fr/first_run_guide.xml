@@ -14,4 +14,5 @@
     <string name="firstrun_3_body">Parcourez une pièce, scannez ses étiquettes et repérez ce qui manque ou se trouve au mauvais endroit.</string>
     <string name="firstrun_4_title">Vos données restent sur ce téléphone</string>
     <string name="firstrun_4_body">Utilisez la sauvegarde pour enregistrer une copie, et activez la sauvegarde Google Drive pour qu\'elle soit automatique.</string>
+    <string name="sounds_title">Sons au scan et à la remise</string>
 </resources>

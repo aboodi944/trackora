@@ -371,6 +371,7 @@ fun SettingsScreen(
                                     modifier = Modifier.testTag("settings_dynamic_color"))
                             }
                         }
+                        com.example.ui.SoundFeedbackSettingRow()
                         SettingsGrid(ThemeMode.entries, compactChoices = true) { mode, modifier, _ ->
                             val selected = mode == themeMode
                             val label = when (mode) {

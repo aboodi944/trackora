@@ -14,4 +14,5 @@
     <string name="firstrun_3_body">部屋を回ってタグをスキャンし、不足している機器や違う場所にある機器を確認します。</string>
     <string name="firstrun_4_title">データはこの端末に保存されます</string>
     <string name="firstrun_4_body">バックアップで控えを保存し、Googleドライブのバックアップを有効にすると自動で保存されます。</string>
+    <string name="sounds_title">スキャンと引き渡しの効果音</string>
 </resources>
