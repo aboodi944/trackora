@@ -55,6 +55,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * "Clear local data" stays hidden until signing in restores assets from the cloud.
+ * Without that restore, clearing this device would leave an empty workspace.
+ */
+internal const val LOCAL_CLEAR_ENABLED = false
+
 internal fun readLimitedBytes(context: Context, uri: Uri, limit: Int): ByteArray? {
     context.contentResolver.openInputStream(uri)?.use { input ->
         val bytes = input.readNBytesCompat(limit + 1)
@@ -274,7 +280,7 @@ fun DataTransferScreen(viewModel: AssetViewModel, onBack: () -> Unit, backupSect
                 }
             }
             backupSection()
-            SectionCard(stringResource(R.string.clear_title), stringResource(R.string.clear_body)) {
+            if (LOCAL_CLEAR_ENABLED) SectionCard(stringResource(R.string.clear_title), stringResource(R.string.clear_body)) {
                 OutlinedButton(
                     onClick = {
                         coroutine.launch {
