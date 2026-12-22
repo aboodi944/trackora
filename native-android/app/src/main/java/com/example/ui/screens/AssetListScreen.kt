@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.SoundFeedback
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -172,13 +173,23 @@ fun AssetListScreen(
             if (rawValue == null) return@launch
             if (!ScanField.TAG.accepts(rawValue) && !ScanField.SERIAL.accepts(rawValue)) {
                 scanMessage = context.getString(R.string.scan_invalid)
+                SoundFeedback.play(context, SoundFeedback.Cue.WARNING)
                 return@launch
             }
             val matches = latestState.assets.filter { it.workspaceId == captured.scope.id && matchesCode(it, rawValue) }
             when (matches.size) {
-                0 -> scanMessage = context.getString(R.string.scan_no_match)
-                1 -> onNavigateToDetail(matches.single().id)
-                else -> matchingAssetsForSelection = rawValue to matches
+                0 -> {
+                    scanMessage = context.getString(R.string.scan_no_match)
+                    SoundFeedback.play(context, SoundFeedback.Cue.WARNING)
+                }
+                1 -> {
+                    SoundFeedback.play(context, SoundFeedback.Cue.SCAN)
+                    onNavigateToDetail(matches.single().id)
+                }
+                else -> {
+                    SoundFeedback.play(context, SoundFeedback.Cue.SCAN)
+                    matchingAssetsForSelection = rawValue to matches
+                }
             }
         }
     }
