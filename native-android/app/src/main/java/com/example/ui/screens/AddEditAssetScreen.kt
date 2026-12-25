@@ -7,6 +7,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.CancellationException
@@ -24,7 +25,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -45,6 +47,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
@@ -192,7 +195,8 @@ fun AddEditAssetScreen(
     @Composable fun ScanButton(field: ScanField) {
         IconButton(
             enabled = activeForm() && !scanning && review == null,
-            modifier = Modifier.testTag(field.id),
+            modifier = Modifier.size(48.dp).testTag(field.id),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary),
             onClick = {
                 if (!scanning && review == null && activeForm()) {
                     focusManager.clearFocus()
@@ -295,7 +299,7 @@ fun AddEditAssetScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = requestExit,
-                        modifier = Modifier.testTag("back_button")
+                        modifier = Modifier.size(48.dp).testTag("back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -332,8 +336,8 @@ fun AddEditAssetScreen(
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 600.dp),
+                        .widthIn(max = 600.dp)
+                        .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     AnimatedVisibility(visible = staleVersionConflict != null || notFoundError || custodyError != null || planLimitError != null) {
@@ -376,232 +380,234 @@ fun AddEditAssetScreen(
                         }
                     }
 
-                    val tagHasError = AssetValidationError.TAG_TOO_LONG in lengthErrors || duplicateTagError || AssetValidationError.TAG_REQUIRED in fieldErrors
-                    OutlinedTextField(
-                        value = draft.assetTag,
-                        onValueChange = {
-                            scanError = null
-                            draft = draft.copy(assetTag = it)
-                            fieldErrors = fieldErrors - AssetValidationError.TAG_REQUIRED
-                            duplicateTagError = false
-                        },
-                        label = { Text(stringResource(R.string.asset_tag_required)) },
-                        trailingIcon = { ScanButton(ScanField.TAG) },
-                        isError = tagHasError || scanError?.first == ScanField.TAG,
-                        supportingText = {
-                            val text = when {
-                                scanError?.first == ScanField.TAG -> stringResource(scanError?.second ?: R.string.scan_invalid)
-                                AssetValidationError.TAG_TOO_LONG in lengthErrors -> limitMessage(AssetValidationError.TAG_TOO_LONG)
-                                AssetValidationError.TAG_REQUIRED in fieldErrors -> stringResource(R.string.error_tag_required)
-                                duplicateTagError -> stringResource(R.string.error_tag_unique)
-                                else -> stringResource(R.string.asset_tag_supporting)
-                            }
-                            Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                        },
-                        textStyle = TextStyle(fontFamily = TrackoraMonoFontFamily),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Characters,
-                            imeAction = ImeAction.Next
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_asset_tag")
-                    )
-
-                    val manufacturerHasError = AssetValidationError.MANUFACTURER_TOO_LONG in lengthErrors || AssetValidationError.MANUFACTURER_REQUIRED in fieldErrors
-                    OutlinedTextField(
-                        value = draft.manufacturer,
-                        onValueChange = {
-                            draft = draft.copy(manufacturer = it)
-                            fieldErrors = fieldErrors - AssetValidationError.MANUFACTURER_REQUIRED
-                        },
-                        label = { Text(stringResource(R.string.manufacturer_required)) },
-                        isError = manufacturerHasError,
-                        supportingText = if (manufacturerHasError) {
-                            { Text(if (AssetValidationError.MANUFACTURER_TOO_LONG in lengthErrors) limitMessage(AssetValidationError.MANUFACTURER_TOO_LONG)
-                                else stringResource(R.string.error_manufacturer_required)) }
-                        } else {
-                            null
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Words,
-                            imeAction = ImeAction.Next
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_manufacturer")
-                    )
-
-                    val modelHasError = AssetValidationError.MODEL_TOO_LONG in lengthErrors || AssetValidationError.MODEL_REQUIRED in fieldErrors
-                    OutlinedTextField(
-                        value = draft.model,
-                        onValueChange = {
-                            draft = draft.copy(model = it)
-                            fieldErrors = fieldErrors - AssetValidationError.MODEL_REQUIRED
-                        },
-                        label = { Text(stringResource(R.string.model_required)) },
-                        isError = modelHasError,
-                        supportingText = if (modelHasError) {
-                            { Text(if (AssetValidationError.MODEL_TOO_LONG in lengthErrors) limitMessage(AssetValidationError.MODEL_TOO_LONG)
-                                else stringResource(R.string.error_model_required)) }
-                        } else {
-                            null
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Words,
-                            imeAction = ImeAction.Next
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_model")
-                    )
-
-                    OutlinedTextField(
-                        value = draft.serialNumber,
-                        onValueChange = {
-                            scanError = null
-                            draft = draft.copy(serialNumber = it)
-                        },
-                        trailingIcon = { ScanButton(ScanField.SERIAL) },
-                        isError = scanError?.first == ScanField.SERIAL || AssetValidationError.SERIAL_TOO_LONG in lengthErrors,
-                        label = { Text(stringResource(R.string.serial_number)) },
-                        supportingText = {
-                            val message = scanError?.takeIf { it.first == ScanField.SERIAL }?.second
-                            Text(when {
-                                message != null -> stringResource(message)
-                                AssetValidationError.SERIAL_TOO_LONG in lengthErrors -> limitMessage(AssetValidationError.SERIAL_TOO_LONG)
-                                else -> stringResource(R.string.serial_number_supporting)
-                            },
-                                Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                        },
-                        textStyle = TextStyle(fontFamily = TrackoraMonoFontFamily),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Ascii,
-                            imeAction = ImeAction.Next
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_serial")
-                    )
-
-                    OutlinedTextField(
-                        value = draft.location,
-                        onValueChange = { draft = draft.copy(location = it) },
-                        label = { Text(stringResource(R.string.location)) },
-                        isError = AssetValidationError.LOCATION_TOO_LONG in lengthErrors,
-                        supportingText = {
-                            Text(if (AssetValidationError.LOCATION_TOO_LONG in lengthErrors)
-                                limitMessage(AssetValidationError.LOCATION_TOO_LONG)
-                            else stringResource(R.string.location_supporting))
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = { focusManager.clearFocus() }
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("input_location")
-                    )
-
-                    ExposedDropdownMenuBox(
-                        expanded = categoryExpanded,
-                        onExpandedChange = { categoryExpanded = it },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    AssetFormSection(R.string.asset_form_identity, "asset_form_identity_section") {
+                        val tagHasError = AssetValidationError.TAG_TOO_LONG in lengthErrors || duplicateTagError || AssetValidationError.TAG_REQUIRED in fieldErrors
                         OutlinedTextField(
-                            value = stringResource(draft.category.labelRes()),
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(stringResource(R.string.category)) },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded)
+                            value = draft.assetTag,
+                            onValueChange = {
+                                scanError = null
+                                draft = draft.copy(assetTag = it)
+                                fieldErrors = fieldErrors - AssetValidationError.TAG_REQUIRED
+                                duplicateTagError = false
                             },
+                            label = { Text(stringResource(R.string.asset_tag_required)) },
+                            trailingIcon = { ScanButton(ScanField.TAG) },
+                            isError = tagHasError || scanError?.first == ScanField.TAG,
+                            supportingText = {
+                                val text = when {
+                                    scanError?.first == ScanField.TAG -> stringResource(scanError?.second ?: R.string.scan_invalid)
+                                    AssetValidationError.TAG_TOO_LONG in lengthErrors -> limitMessage(AssetValidationError.TAG_TOO_LONG)
+                                    AssetValidationError.TAG_REQUIRED in fieldErrors -> stringResource(R.string.error_tag_required)
+                                    duplicateTagError -> stringResource(R.string.error_tag_unique)
+                                    else -> stringResource(R.string.asset_tag_supporting)
+                                }
+                                Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            },
+                            textStyle = TextStyle(fontFamily = TrackoraMonoFontFamily),
+                            singleLine = true,
                             shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Characters,
+                                imeAction = ImeAction.Next
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                            ),
                             modifier = Modifier
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth()
-                                .testTag("picker_category")
+                                .testTag("input_asset_tag")
                         )
-                        ExposedDropdownMenu(
+
+                        val manufacturerHasError = AssetValidationError.MANUFACTURER_TOO_LONG in lengthErrors || AssetValidationError.MANUFACTURER_REQUIRED in fieldErrors
+                        OutlinedTextField(
+                            value = draft.manufacturer,
+                            onValueChange = {
+                                draft = draft.copy(manufacturer = it)
+                                fieldErrors = fieldErrors - AssetValidationError.MANUFACTURER_REQUIRED
+                            },
+                            label = { Text(stringResource(R.string.manufacturer_required)) },
+                            isError = manufacturerHasError,
+                            supportingText = if (manufacturerHasError) {
+                                { Text(if (AssetValidationError.MANUFACTURER_TOO_LONG in lengthErrors) limitMessage(AssetValidationError.MANUFACTURER_TOO_LONG)
+                                    else stringResource(R.string.error_manufacturer_required)) }
+                            } else {
+                                null
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Words,
+                                imeAction = ImeAction.Next
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("input_manufacturer")
+                        )
+
+                        val modelHasError = AssetValidationError.MODEL_TOO_LONG in lengthErrors || AssetValidationError.MODEL_REQUIRED in fieldErrors
+                        OutlinedTextField(
+                            value = draft.model,
+                            onValueChange = {
+                                draft = draft.copy(model = it)
+                                fieldErrors = fieldErrors - AssetValidationError.MODEL_REQUIRED
+                            },
+                            label = { Text(stringResource(R.string.model_required)) },
+                            isError = modelHasError,
+                            supportingText = if (modelHasError) {
+                                { Text(if (AssetValidationError.MODEL_TOO_LONG in lengthErrors) limitMessage(AssetValidationError.MODEL_TOO_LONG)
+                                    else stringResource(R.string.error_model_required)) }
+                            } else {
+                                null
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Words,
+                                imeAction = ImeAction.Next
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("input_model")
+                        )
+
+                        OutlinedTextField(
+                            value = draft.serialNumber,
+                            onValueChange = {
+                                scanError = null
+                                draft = draft.copy(serialNumber = it)
+                            },
+                            trailingIcon = { ScanButton(ScanField.SERIAL) },
+                            isError = scanError?.first == ScanField.SERIAL || AssetValidationError.SERIAL_TOO_LONG in lengthErrors,
+                            label = { Text(stringResource(R.string.serial_number)) },
+                            supportingText = {
+                                val message = scanError?.takeIf { it.first == ScanField.SERIAL }?.second
+                                Text(when {
+                                    message != null -> stringResource(message)
+                                    AssetValidationError.SERIAL_TOO_LONG in lengthErrors -> limitMessage(AssetValidationError.SERIAL_TOO_LONG)
+                                    else -> stringResource(R.string.serial_number_supporting)
+                                },
+                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            },
+                            textStyle = TextStyle(fontFamily = TrackoraMonoFontFamily),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Ascii,
+                                imeAction = ImeAction.Next
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("input_serial")
+                        )
+                    }
+
+                    AssetFormSection(R.string.asset_form_organization, "asset_form_organization_section") {
+                        OutlinedTextField(
+                            value = draft.location,
+                            onValueChange = { draft = draft.copy(location = it) },
+                            label = { Text(stringResource(R.string.location)) },
+                            isError = AssetValidationError.LOCATION_TOO_LONG in lengthErrors,
+                            supportingText = {
+                                Text(if (AssetValidationError.LOCATION_TOO_LONG in lengthErrors)
+                                    limitMessage(AssetValidationError.LOCATION_TOO_LONG)
+                                else stringResource(R.string.location_supporting))
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = { focusManager.clearFocus() }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("input_location")
+                        )
+
+                        ExposedDropdownMenuBox(
                             expanded = categoryExpanded,
-                            onDismissRequest = { categoryExpanded = false }
+                            onExpandedChange = { categoryExpanded = it },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            AssetCategory.entries.forEach { categoryOption ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(categoryOption.labelRes())) },
-                                    onClick = {
-                                        draft = draft.copy(category = categoryOption)
-                                        categoryExpanded = false
-                                    },
-                                    modifier = Modifier.testTag("category_option_${categoryOption.storageKey}")
-                                )
+                            OutlinedTextField(
+                                value = stringResource(draft.category.labelRes()),
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(stringResource(R.string.category)) },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth()
+                                    .testTag("picker_category")
+                            )
+                            ExposedDropdownMenu(
+                                expanded = categoryExpanded,
+                                onDismissRequest = { categoryExpanded = false }
+                            ) {
+                                AssetCategory.entries.forEach { categoryOption ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(categoryOption.labelRes())) },
+                                        onClick = {
+                                            draft = draft.copy(category = categoryOption)
+                                            categoryExpanded = false
+                                        },
+                                        modifier = Modifier.testTag("category_option_${categoryOption.storageKey}")
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    ExposedDropdownMenuBox(
-                        expanded = availabilityExpanded,
-                        onExpandedChange = { if (draft.availability != AssetAvailability.ASSIGNED) availabilityExpanded = it },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        OutlinedTextField(
-                            value = stringResource(draft.availability.labelRes()),
-                            onValueChange = {},
-                            readOnly = true,
-                            enabled = draft.availability != AssetAvailability.ASSIGNED,
-                            label = { Text(stringResource(R.string.availability)) },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = availabilityExpanded)
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth()
-                                .testTag("picker_availability")
-                        )
-                        ExposedDropdownMenu(
+                        ExposedDropdownMenuBox(
                             expanded = availabilityExpanded,
-                            onDismissRequest = { availabilityExpanded = false }
+                            onExpandedChange = { if (draft.availability != AssetAvailability.ASSIGNED) availabilityExpanded = it },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            AssetAvailability.entries.filter { it != AssetAvailability.ASSIGNED }.forEach { availabilityOption ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(availabilityOption.labelRes())) },
-                                    onClick = {
-                                        draft = draft.copy(availability = availabilityOption)
-                                        availabilityExpanded = false
-                                    },
-                                    modifier = Modifier.testTag("availability_option_${availabilityOption.storageKey}")
-                                )
+                            OutlinedTextField(
+                                value = stringResource(draft.availability.labelRes()),
+                                onValueChange = {},
+                                readOnly = true,
+                                enabled = draft.availability != AssetAvailability.ASSIGNED,
+                                label = { Text(stringResource(R.string.availability)) },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = availabilityExpanded)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth()
+                                    .testTag("picker_availability")
+                            )
+                            ExposedDropdownMenu(
+                                expanded = availabilityExpanded,
+                                onDismissRequest = { availabilityExpanded = false }
+                            ) {
+                                AssetAvailability.entries.filter { it != AssetAvailability.ASSIGNED }.forEach { availabilityOption ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(availabilityOption.labelRes())) },
+                                        onClick = {
+                                            draft = draft.copy(availability = availabilityOption)
+                                            availabilityExpanded = false
+                                        },
+                                        modifier = Modifier.testTag("availability_option_${availabilityOption.storageKey}")
+                                    )
+                                }
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -611,7 +617,7 @@ fun AddEditAssetScreen(
                             onClick = requestExit,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("cancel_asset_button")
                         ) {
                             Text(stringResource(R.string.cancel))
@@ -619,10 +625,10 @@ fun AddEditAssetScreen(
                         Button(
                             onClick = attemptSave,
                             enabled = !isSaving && !notFoundError && !scanning && review == null && lengthErrors.isEmpty(),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .weight(2f)
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("save_asset_button")
                         ) {
                             Text(
@@ -631,7 +637,7 @@ fun AddEditAssetScreen(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.heightIn(min = 8.dp))
                 }
             }
         }
@@ -665,5 +671,28 @@ fun AddEditAssetScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun AssetFormSection(title: Int, tag: String, content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag(tag),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() }
+            )
+            content()
+        }
     }
 }

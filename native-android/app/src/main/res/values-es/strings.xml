@@ -258,4 +258,6 @@
     <string name="locations_asset_not_available">No disponible actualmente</string>
     <string name="tablet_select_device">Selecciona un dispositivo para ver aquí sus detalles.</string>
     <string name="home_assigned_share">Asignados: %1$d%%</string>
+    <string name="asset_form_identity">Identidad del activo</string>
+    <string name="asset_form_organization">Ubicación y estado</string>
 </resources>

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelProvider
 import android.content.res.Configuration
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
@@ -362,6 +363,57 @@ class TrackoraUiRobolectricTest {
         assertTrue(print.getUnclippedBoundsInRoot().top < metadata.top)
         print.performClick()
         composeRule.onNodeWithTag("save_label_pdf").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "en-w800dp-h900dp")
+    fun groupedAssetFormUsesCenteredWidthAndSavesExactValues() = verifyGroupedAssetForm(false)
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
+    fun groupedAssetFormRemainsReachableInArabicDark() = verifyGroupedAssetForm(true)
+
+    private fun verifyGroupedAssetForm(rtl: Boolean) {
+        val scope = viewModel.inventoryState.value.scope
+        composeRule.setContent { MyApplicationTheme(darkTheme = rtl) { TrackoraApp(viewModel) } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_add_asset_button").performClick()
+        val identity = composeRule.onNodeWithTag("asset_form_identity_section")
+        val organization = composeRule.onNodeWithTag("asset_form_organization_section")
+        val identityBounds = identity.getUnclippedBoundsInRoot()
+        val organizationBounds = organization.getUnclippedBoundsInRoot()
+        assertTrue(identityBounds.right - identityBounds.left <= 600.dp)
+        assertTrue(identityBounds.left == organizationBounds.left && identityBounds.right == organizationBounds.right)
+        assertTrue(identityBounds.bottom <= organizationBounds.top)
+        val tag = composeRule.onNodeWithTag("input_asset_tag")
+        val scan = composeRule.onNodeWithTag("scan_tag", useUnmergedTree = true)
+        tag.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        scan.assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        val tagBounds = tag.getUnclippedBoundsInRoot()
+        val scanBounds = scan.getUnclippedBoundsInRoot()
+        assertTrue(if (rtl) scanBounds.left - tagBounds.left < tagBounds.right - scanBounds.right
+            else tagBounds.right - scanBounds.right < scanBounds.left - tagBounds.left)
+        tag.performTextInput("FORM-0008")
+        composeRule.onNodeWithTag("input_manufacturer").performScrollTo().performTextInput("Dell")
+        composeRule.onNodeWithTag("input_model").performScrollTo().performTextInput("Display")
+        composeRule.onNodeWithTag("input_serial").performScrollTo().performTextInput("000192")
+        composeRule.onNodeWithTag("scan_serial", useUnmergedTree = true).performScrollTo()
+            .assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        // Preserve keyboard Next across the two surfaced groups.
+        composeRule.onNodeWithTag("input_serial").performImeAction()
+        composeRule.onNodeWithTag("input_location").performScrollTo().assertIsFocused().performTextInput("Lab")
+        composeRule.onNodeWithTag("picker_category").performScrollTo().performClick()
+        composeRule.onNodeWithTag("category_option_MONITOR").performClick()
+        composeRule.onNodeWithTag("picker_availability").performScrollTo().performClick()
+        composeRule.onNodeWithTag("availability_option_RESERVED").performClick()
+        composeRule.onNodeWithTag("cancel_asset_button").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithTag("save_asset_button").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            .performClick()
+        composeRule.waitUntil(10_000) {
+            viewModel.inventoryState.value.assets.any {
+                it.assetTag == "FORM-0008" && it.serialNumber == "000192" &&
+                    it.location == "Lab" && it.category == "MONITOR" && it.availability == "RESERVED"
+            }
+        }
+        composeRule.runOnIdle { assertTrue(viewModel.inventoryState.value.scope == scope) }
     }
 
     @Test

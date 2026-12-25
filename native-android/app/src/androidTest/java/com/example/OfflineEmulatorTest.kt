@@ -3,6 +3,7 @@ package com.example
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -77,6 +78,12 @@ class OfflineEmulatorTest {
         waitForTag("home_empty_card")
         node("home_add_asset_button").performClick()
         waitForTag("input_asset_tag")
+        // Sections must be reachable on the real phone, not merely represented in a preview.
+        ui.onNodeWithText(ui.activity.getString(R.string.asset_form_identity)).assertIsDisplayed()
+        node("scan_tag").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        node("input_location").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText(ui.activity.getString(R.string.asset_form_organization)).performScrollTo().assertIsDisplayed()
+        node("save_asset_button").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         val values = mapOf("input_asset_tag" to "EMU-701", "input_manufacturer" to "Test",
             "input_model" to "Offline", "input_serial" to "000719", "input_location" to "Lab")
         for (field in values.keys) {
