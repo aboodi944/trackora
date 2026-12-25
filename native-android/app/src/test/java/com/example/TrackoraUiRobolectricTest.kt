@@ -321,16 +321,22 @@ class TrackoraUiRobolectricTest {
     }
 
     @Test @Config(qualifiers = "en-w1280dp-h900dp")
-    fun largeScreenShowsDeviceListAndDetailsSideBySide() {
+    fun largeScreenShowsDeviceListAndDetailsSideBySide() = checkDetailTablet(dark = false)
+
+    @Test @Config(qualifiers = "ar-ldrtl-w1280dp-h900dp")
+    fun arabicDarkTabletDetailKeepsExactValuesAndMirrorsIdentityTiles() = checkDetailTablet(dark = true)
+
+    private fun checkDetailTablet(dark: Boolean) {
         runBlocking {
             AssetRepository(db.assetDao()).createAsset(viewModel.inventoryState.value.scope.id,
                 AssetDraft("IT-0901", "Dell", "Latitude", "0042", "Lab"))
         }
-        composeRule.setContent { MyApplicationTheme { TrackoraApp(viewModel = viewModel) } }
+        composeRule.setContent { MyApplicationTheme(darkTheme = dark) { TrackoraApp(viewModel = viewModel) } }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("nav_assets").performClick()
         composeRule.onNodeWithTag("assets_two_pane").assertIsDisplayed()
-        composeRule.onNodeWithText("Select a device to see its details here.").assertIsDisplayed()
+        composeRule.onNodeWithTag("assets_detail_pane").assertIsDisplayed()
+        if (!dark) composeRule.onNodeWithText("Select a device to see its details here.").assertIsDisplayed()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("asset_item_IT-0901")).fetchSemanticsNodes().isNotEmpty()
         }
@@ -341,7 +347,21 @@ class TrackoraUiRobolectricTest {
         // The list stays on screen next to the details.
         composeRule.onNodeWithTag("asset_item_IT-0901").assertIsDisplayed()
         composeRule.onNodeWithTag("detail_serial_value").assertTextEquals("0042")
+        composeRule.onNodeWithTag("detail_location_value").assertTextEquals("Lab")
+        composeRule.onNodeWithTag("detail_asset_tag_value").assertTextEquals("IT-0901")
         composeRule.onNodeWithTag("nav_assets").assertIsSelected()
+        val card = composeRule.onNodeWithTag("detail_identity_card").getUnclippedBoundsInRoot()
+        assertTrue(card.right - card.left <= 600.dp)
+        val serial = composeRule.onNodeWithTag("detail_serial_tile").getUnclippedBoundsInRoot()
+        val location = composeRule.onNodeWithTag("detail_location_tile").getUnclippedBoundsInRoot()
+        assertTrue(serial.top == location.top)
+        assertTrue(if (dark) serial.left > location.left else serial.left < location.left)
+        val print = composeRule.onNodeWithTag("print_label_button").performScrollTo()
+            .assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        val metadata = composeRule.onNodeWithTag("detail_metadata_card").getUnclippedBoundsInRoot()
+        assertTrue(print.getUnclippedBoundsInRoot().top < metadata.top)
+        print.performClick()
+        composeRule.onNodeWithTag("save_label_pdf").assertIsDisplayed()
     }
 
     @Test
@@ -524,6 +544,9 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("detail_serial_value").assertTextEquals("000008421")
         composeRule.onNodeWithTag("detail_location_value").assertTextEquals(location)
         composeRule.onNodeWithTag("detail_status_badge").assertIsDisplayed()
+        val serial = composeRule.onNodeWithTag("detail_serial_tile").getUnclippedBoundsInRoot()
+        val locationTile = composeRule.onNodeWithTag("detail_location_tile").getUnclippedBoundsInRoot()
+        assertTrue(serial.top < locationTile.top)
         composeRule.onNodeWithTag("edit_asset_button").assertHeightIsAtLeast(48.dp).assertIsDisplayed()
         composeRule.onNodeWithTag("print_label_button").performScrollTo().assertHeightIsAtLeast(48.dp).assertIsDisplayed()
         composeRule.onNodeWithTag("asset_transfer_history_button").performScrollTo().assertIsDisplayed()

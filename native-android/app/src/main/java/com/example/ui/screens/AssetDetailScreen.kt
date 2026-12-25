@@ -4,12 +4,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -57,7 +59,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.AssetAvailability
@@ -97,7 +98,7 @@ fun AssetDetailScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = onNavigateBack,
-                        modifier = Modifier.testTag("back_button")
+                        modifier = Modifier.size(48.dp).testTag("back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -159,8 +160,8 @@ fun AssetDetailScreen(
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 600.dp),
+                        .widthIn(max = 600.dp)
+                        .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     AnimatedVisibility(visible = conflictVersion != null) {
@@ -185,91 +186,138 @@ fun AssetDetailScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(
+                            // Wallet-like identity: the long equipment title can use the
+                            // full card width instead of competing with the tag icon.
+                            Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.Top
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Default.LocalOffer,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                }
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.Top
                                     ) {
-                                        SelectionContainer {
-                                            Text(
-                                                text = currentAsset.assetTag,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                                    .testTag("detail_asset_tag_value"),
-                                                style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Ltr),
-                                                fontFamily = TrackoraMonoFontFamily,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
+                                        Surface(
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = MaterialTheme.colorScheme.surface,
+                                            modifier = Modifier.size(44.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.LocalOffer,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(22.dp)
+                                                )
+                                            }
+                                        }
+                                        Column(
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = MaterialTheme.colorScheme.surface,
+                                                contentColor = MaterialTheme.colorScheme.onSurface
+                                            ) {
+                                                SelectionContainer {
+                                                    Text(
+                                                        text = currentAsset.assetTag,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                            .testTag("detail_asset_tag_value"),
+                                                        style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr),
+                                                        fontFamily = TrackoraMonoFontFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                            AvailabilityBadge(availability = availability, modifier = Modifier.testTag("detail_status_badge"))
                                         }
                                     }
-                                    AvailabilityBadge(availability = availability, modifier = Modifier.testTag("detail_status_badge"))
                                     SelectionContainer {
                                         Text(
                                             text = "${currentAsset.manufacturer} ${currentAsset.model}",
-                                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                                            style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.testTag("detail_equipment_title")
+                                            modifier = Modifier.testTag("detail_equipment_title").semantics { heading() }
                                         )
                                     }
                                 }
                             }
 
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    AssetInfoRow(stringResource(R.string.manufacturer), currentAsset.manufacturer)
-                                    AssetInfoRow(stringResource(R.string.model), currentAsset.model)
-                                    AssetInfoRow(
+                            // Prioritize the two facts typically needed while locating
+                            // or identifying a device. Keep every value selectable.
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                val sideBySide = maxWidth >= 400.dp && LocalDensity.current.fontScale < 1.3f
+                                val serialTile: @Composable (Modifier) -> Unit = { tileModifier ->
+                                    AssetIdentityTile(
                                         label = stringResource(R.string.serial_number),
                                         value = currentAsset.serialNumber.ifEmpty { stringResource(R.string.not_specified) },
                                         identifier = currentAsset.serialNumber.isNotEmpty(),
-                                        valueTag = "detail_serial_value"
+                                        valueTag = "detail_serial_value",
+                                        modifier = tileModifier.testTag("detail_serial_tile")
                                     )
-                                    AssetInfoRow(
-                                        stringResource(R.string.location),
-                                        currentAsset.location.ifEmpty { stringResource(R.string.not_specified) },
-                                        valueTag = "detail_location_value"
-                                    )
-                                    AssetInfoRow(stringResource(R.string.category), stringResource(category.labelRes()))
                                 }
+                                val locationTile: @Composable (Modifier) -> Unit = { tileModifier ->
+                                    AssetIdentityTile(
+                                        label = stringResource(R.string.location),
+                                        value = currentAsset.location.ifEmpty { stringResource(R.string.not_specified) },
+                                        valueTag = "detail_location_value",
+                                        modifier = tileModifier.testTag("detail_location_tile")
+                                    )
+                                }
+                                if (sideBySide) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        serialTile(Modifier.weight(1f))
+                                        locationTile(Modifier.weight(1f))
+                                    }
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        serialTile(Modifier.fillMaxWidth())
+                                        locationTile(Modifier.fillMaxWidth())
+                                    }
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AssetInfoRow(stringResource(R.string.manufacturer), currentAsset.manufacturer)
+                                AssetInfoRow(stringResource(R.string.model), currentAsset.model)
+                                AssetInfoRow(stringResource(R.string.category), stringResource(category.labelRes()))
                             }
                         }
                     }
 
+                    // Group the actual operational actions before the administrative
+                    // fields. These are the existing scoped controls, not new routes.
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().testTag("detail_actions_group"),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            LabelButton(currentAsset)
+                            AssetTransferHistoryButton(viewModel, currentAsset)
+                            AssetRepairsButton(viewModel, currentAsset)
+                        }
+                    }
+
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag("detail_metadata_card"),
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -310,9 +358,6 @@ fun AssetDetailScreen(
                         }
                     }
 
-                    LabelButton(currentAsset)
-                    AssetTransferHistoryButton(viewModel, currentAsset)
-                    AssetRepairsButton(viewModel, currentAsset)
                     AssetFinancialsCard(viewModel, currentAsset)
                     AssetSpecsCard(viewModel, currentAsset)
                     OutlinedButton(
@@ -335,7 +380,7 @@ fun AssetDetailScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("archive_asset_button")
                     ) {
                         Icon(
@@ -419,6 +464,43 @@ fun AssetDetailScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun AssetIdentityTile(
+    label: String,
+    value: String,
+    valueTag: String,
+    modifier: Modifier = Modifier,
+    identifier: Boolean = false
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            SelectionContainer {
+                Text(
+                    text = value,
+                    style = if (identifier) MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr)
+                        else MaterialTheme.typography.bodyLarge,
+                    fontFamily = if (identifier) TrackoraMonoFontFamily else null,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth().testTag(valueTag)
+                )
+            }
+        }
     }
 }
 

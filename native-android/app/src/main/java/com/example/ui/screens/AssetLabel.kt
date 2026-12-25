@@ -19,6 +19,9 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -189,8 +192,15 @@ internal fun LabelButton(asset: AssetEntity) {
             catch (_: Exception) { feedback(labelSaveFailed) }
         }
     }
-    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()
-        .height(48.dp).testTag("print_label_button")) { Text(title) }
+    Button(
+        onClick = { open = true },
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("print_label_button")
+    ) {
+        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(title)
+    }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
         title = { Text(title) },
