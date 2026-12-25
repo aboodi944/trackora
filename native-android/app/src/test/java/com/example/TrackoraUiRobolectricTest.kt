@@ -30,11 +30,13 @@ import com.example.data.AppDatabase
 import com.example.data.AssetRepository
 import com.example.ui.AssetViewModel
 import com.example.ui.theme.MyApplicationTheme
-import org.junit.After
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
 import com.example.data.AssetDraft
 import com.example.data.AssetCategory
 import com.example.data.AssetWriteResult
@@ -50,12 +52,24 @@ import java.util.Locale
 @Config(sdk = [36])
 class TrackoraUiRobolectricTest {
 
-    @get:Rule
-    val composeRule = createComposeRule()
+    private val composeRule = createComposeRule()
 
     private lateinit var db: AppDatabase
     private val store = ViewModelStore()
     private lateinit var viewModel: AssetViewModel
+
+    // Dispose the Compose host and its collectors before closing the Room fixture.
+    // Keep @Before inside the Compose rule so initialization runs in the same test context.
+    @get:Rule
+    val rules: TestRule = RuleChain.outerRule(object : ExternalResource() {
+        override fun after() {
+            try {
+                store.clear()
+            } finally {
+                if (this@TrackoraUiRobolectricTest::db.isInitialized) db.close()
+            }
+        }
+    }).around(composeRule)
 
     @Before
     fun setUp() {
@@ -99,12 +113,6 @@ class TrackoraUiRobolectricTest {
 
     @Test @Config(qualifiers = "ar-ldrtl")
     fun localOnlyStatusArabic() = checkSyncLabels("جارٍ المزامنة…", "أصول محلية فقط", "متوقفة", SyncOutcome.LOCAL_ONLY)
-
-    @After
-    fun tearDown() {
-        store.clear()
-        db.close()
-    }
 
     @Test @Config(qualifiers = "en")
     fun appearancePickerChangesSelectedThemeWithoutChangingWorkspace() {

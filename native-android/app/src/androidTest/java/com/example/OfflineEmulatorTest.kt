@@ -151,6 +151,72 @@ class OfflineEmulatorTest {
         val serial = node("input_serial")
         serial.performScrollTo()
         val pixelsPerDp = ui.activity.resources.displayMetrics.density
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        // Android window focus is independent of Compose focus. Report only synthetic-emulator
+        // focus metadata, including at the first destination-focus failure, not clipboard data.
+        fun appWindowFocused(): Boolean = ui.runOnIdle { ui.activity.hasWindowFocus() }
+        fun fieldFocused(field: SemanticsNodeInteraction): Boolean {
+            val state = field.fetchSemanticsNode().config
+            return state.contains(SemanticsProperties.Focused) && state[SemanticsProperties.Focused]
+        }
+        fun windowFocusEvidence(): String = try {
+            val state = ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("dumpsys window")
+            ).bufferedReader().useLines { lines ->
+                lines.filter { line ->
+                    listOf("mCurrentFocus=", "mFocusedApp=", "mTopFocusedDisplayId=",
+                        "mInputMethodTarget=", "imeInputTarget", "imeLayeringTarget", "imeControlTarget")
+                        .any { marker -> line.contains(marker) }
+                }.take(12).joinToString(";") { it.trim() }
+            }
+            val root = automation.rootInActiveWindow
+            "activePackage=${root?.packageName}; activeClass=${root?.className}; $state"
+        } catch (failure: Exception) {
+            "window diagnostic unavailable: ${failure.javaClass.simpleName}"
+        }
+        var launcherRecovered = false
+        // The prior API35 runner proved an unrelated Nexus Launcher ANR was stealing the actual
+        // window focus. Recover only that exact external dialog, only on the disposable emulator.
+        // Never dismiss a Trackora or unidentified ANR, reset data, or manufacture clipboard text.
+        fun recoverKnownLauncherAnr(): Boolean {
+            if (launcherRecovered || appWindowFocused()) return false
+            val evidence = windowFocusEvidence()
+            val parts = evidence.split(';').map { it.trim() }
+            val exactLauncherAnr = parts.any {
+                it.startsWith("mCurrentFocus=Window{") &&
+                    it.endsWith("Application Not Responding: com.google.android.apps.nexuslauncher}")
+            }
+            val trackoraIsTarget = parts.any {
+                it.startsWith("mFocusedApp=ActivityRecord{") &&
+                    it.contains(" com.trackora.itassets.debug/com.example.MainActivity ")
+            }
+            if (!parts.contains("activePackage=android") || !exactLauncherAnr || !trackoraIsTarget) {
+                return false
+            }
+            assertTrue("Launcher recovery is restricted to a disposable Android emulator",
+                android.os.Build.HARDWARE in setOf("ranchu", "goldfish"))
+            launcherRecovered = true
+            android.util.Log.w("TrackoraOfflineTest", "Recovering exact external launcher ANR: $evidence")
+            ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("am force-stop --user current com.google.android.apps.nexuslauncher")
+            ).bufferedReader().use { it.readText() }
+            return true
+        }
+        fun awaitAppWindowFocus() {
+            recoverKnownLauncherAnr()
+            try {
+                ui.waitUntil(8000) { appWindowFocused() }
+            } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+                if (!recoverKnownLauncherAnr()) throw failure
+                ui.waitUntil(8000) { appWindowFocused() }
+            }
+        }
+        // Prove the app is genuinely focused before selecting text or sampling its screenshot.
+        try {
+            awaitAppWindowFocus()
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            throw AssertionError("Serial editor never gained Android window focus: ${windowFocusEvidence()}", failure)
+        }
         // Press inside the serial, above the supporting text. Do not synthesize selection.
         serial.performTouchInput {
             longClick(androidx.compose.ui.geometry.Offset(34f * pixelsPerDp, 32f * pixelsPerDp))
@@ -162,7 +228,6 @@ class OfflineEmulatorTest {
         ui.waitForIdle()
         // Check the composited window, not just the underlying Compose semantics.
         // Exclude the navigation bar, keyboard and status bar. Never persist the image.
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val capture = requireNotNull(automation.takeScreenshot())
         val screen = try {
             requireNotNull(capture.copy(Bitmap.Config.ARGB_8888, false))
@@ -210,24 +275,77 @@ class OfflineEmulatorTest {
         }
         assertTrue("Serial never reached the clipboard", copied)
         val location = node("input_location")
-        // Compose's semantic click can focus the field without returning Android window focus
-        // to the editor after the copy toolbar. Exercise the same real touch as a user instead.
-        fun tapLocation() {
-            location.performScrollTo().assertIsDisplayed().performTouchInput {
-                click(androidx.compose.ui.geometry.Offset(34f * pixelsPerDp, 32f * pixelsPerDp))
+        // Do not send a screen touch while another system window owns input. Wait for the
+        // actual app window to regain focus, then route a touch to the visible editor.
+        fun tapLocation(): String {
+            location.performScrollTo().assertIsDisplayed()
+            val bounds = location.fetchSemanticsNode().boundsInWindow
+            val point = androidx.compose.ui.geometry.Offset(
+                bounds.left + 34f * pixelsPerDp, bounds.top + 32f * pixelsPerDp
+            )
+            assertTrue("Destination touch must be inside the visible editor", bounds.contains(point))
+            val (windowOrigin, visibleFrame) = ui.runOnIdle {
+                val decor = ui.activity.window.decorView
+                val onScreen = IntArray(2)
+                val inWindow = IntArray(2)
+                decor.getLocationOnScreen(onScreen)
+                decor.getLocationInWindow(inWindow)
+                val visible = android.graphics.Rect()
+                decor.getWindowVisibleDisplayFrame(visible)
+                intArrayOf(onScreen[0] - inWindow[0], onScreen[1] - inWindow[1]) to visible
             }
-        }
-        // Synthetic emulator only: report window ownership, not clipboard contents or UI text.
-        fun windowFocusEvidence(): String = try {
-            val state = ParcelFileDescriptor.AutoCloseInputStream(
-                automation.executeShellCommand("dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=|mTopFocusedDisplayId='")
-            ).bufferedReader().use { it.readText().trim().replace('\n', ';') }
-            "activePackage=${automation.rootInActiveWindow?.packageName}; $state"
-        } catch (failure: Exception) {
-            "window diagnostic unavailable: ${failure.javaClass.simpleName}"
+            val x = point.x + windowOrigin[0]
+            val y = point.y + windowOrigin[1]
+            val geometry = "bounds=$bounds touch=($x,$y) visibleFrame=$visibleFrame"
+            assertTrue("Destination lies outside visible window: $geometry",
+                visibleFrame.contains(x.toInt(), y.toInt()))
+            if (!appWindowFocused()) {
+                throw AssertionError("App lost Android focus before destination touch: ${windowFocusEvidence()}")
+            }
+            val downTime = android.os.SystemClock.uptimeMillis()
+            for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                val event = android.view.MotionEvent.obtain(
+                    downTime, android.os.SystemClock.uptimeMillis(), action, x, y, 0
+                )
+                try {
+                    event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                    assertTrue("Android rejected destination touch: $geometry", automation.injectInputEvent(event, true))
+                } finally {
+                    event.recycle()
+                }
+            }
+            ui.waitForIdle()
+            return geometry
         }
         val focusBeforeDestinationTap = windowFocusEvidence()
-        tapLocation()
+        var touchGeometry = "not injected"
+        var firstFocusFailure: String? = null
+        try {
+            awaitAppWindowFocus()
+            touchGeometry = tapLocation()
+            // Android input injection returns before every resulting focus change is observable.
+            ui.waitUntil(8000) { appWindowFocused() && fieldFocused(location) }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            firstFocusFailure = "initial destination focus timed out: appFocused=${appWindowFocused()} " +
+                "serialFocused=${fieldFocused(serial)} locationFocused=${fieldFocused(location)} " +
+                "geometry=[$touchGeometry] before=[$focusBeforeDestinationTap] now=[${windowFocusEvidence()}]"
+            // If the app and source genuinely still have focus, use the real serial field's
+            // existing keyboard Next action (moveFocus Down), not a synthetic focus assignment.
+            if (!appWindowFocused() || !fieldFocused(serial)) {
+                throw AssertionError(firstFocusFailure, failure)
+            }
+            serial.performImeAction()
+            try {
+                ui.waitUntil(8000) { appWindowFocused() && fieldFocused(location) }
+            } catch (nextFailure: androidx.compose.ui.test.ComposeTimeoutException) {
+                throw AssertionError("$firstFocusFailure; keyboard Next failed: ${windowFocusEvidence()}", nextFailure)
+            }
+        } catch (failure: AssertionError) {
+            throw AssertionError(
+                "Destination touch failed: geometry=[$touchGeometry] before=[$focusBeforeDestinationTap] " +
+                    "now=[${windowFocusEvidence()}]", failure
+            )
+        }
         location.assertIsFocused()
         location.performTextClearance()
         ui.waitUntil(8000) {
@@ -257,17 +375,24 @@ class OfflineEmulatorTest {
         for (attempt in 1..3) {
             // If the ordinary clipboard read is not ready after clearing, explicitly touch the
             // destination again rather than using a semantic focus change or clipboard privilege.
-            if (attempt > 1 || !clipboardReadyInApp()) tapLocation()
             try {
+                if (attempt > 1 || !clipboardReadyInApp()) {
+                    awaitAppWindowFocus()
+                    touchGeometry = tapLocation()
+                }
                 ui.waitUntil(8000) { destinationReady() && clipboardReadyInApp() }
             } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
                 val windowFocused = ui.runOnIdle { ui.activity.hasWindowFocus() }
-                throw AssertionError(
-                    "Paste not ready: attempt=$attempt windowFocused=$windowFocused " +
-                        "destinationReady=${destinationReady()} appClipboardReady=${clipboardReadyInApp()} " +
-                        "beforeDestinationTap=[$focusBeforeDestinationTap] now=[${windowFocusEvidence()}]",
-                    failure
-                )
+                val diagnostic = "Paste not ready: attempt=$attempt windowFocused=$windowFocused " +
+                    "destinationReady=${destinationReady()} appClipboardReady=${clipboardReadyInApp()} " +
+                    "initialFocusFailure=[$firstFocusFailure] geometry=[$touchGeometry] " +
+                    "beforeDestinationTap=[$focusBeforeDestinationTap] now=[${windowFocusEvidence()}]"
+                if (attempt == 3) throw AssertionError(diagnostic, failure)
+                android.util.Log.w("TrackoraOfflineTest", diagnostic)
+                continue
+            } catch (failure: AssertionError) {
+                throw AssertionError("Paste destination touch failed: initialFocusFailure=[$firstFocusFailure] " +
+                    "geometry=[$touchGeometry] now=[${windowFocusEvidence()}]", failure)
             }
             location.performSemanticsAction(SemanticsActions.PasteText) {
                 assertTrue("Paste action was rejected", it())
