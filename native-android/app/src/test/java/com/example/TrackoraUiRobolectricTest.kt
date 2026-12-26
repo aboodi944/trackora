@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelProvider
 import android.content.res.Configuration
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -32,6 +33,7 @@ import com.example.data.AssetRepository
 import com.example.ui.AssetViewModel
 import com.example.ui.theme.MyApplicationTheme
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -400,19 +402,53 @@ class TrackoraUiRobolectricTest {
         // Preserve keyboard Next across the two surfaced groups.
         composeRule.onNodeWithTag("input_serial").performImeAction()
         composeRule.onNodeWithTag("input_location").performScrollTo().assertIsFocused().performTextInput("Lab")
-        composeRule.onNodeWithTag("picker_category").performScrollTo().performClick()
-        composeRule.onNodeWithTag("category_option_MONITOR").performClick()
-        composeRule.onNodeWithTag("picker_availability").performScrollTo().performClick()
-        composeRule.onNodeWithTag("availability_option_RESERVED").performClick()
+        // Check the actual localized selection, not just the dropdown click.
+        fun choose(pickerTag: String, optionTag: String) {
+            val picker = composeRule.onNodeWithTag(pickerTag).performScrollTo().performClick()
+            val option = composeRule.onNodeWithTag(optionTag)
+            val label = option.fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+            option.performClick()
+            picker.assertTextContains(label)
+        }
+        choose("picker_category", "category_option_MONITOR")
+        choose("picker_availability", "availability_option_RESERVED")
+
+        // Localize failures to a precise editable field before asynchronous persistence.
+        for ((field, expected) in mapOf(
+            "input_asset_tag" to "FORM-0008", "input_manufacturer" to "Dell",
+            "input_model" to "Display", "input_serial" to "000192", "input_location" to "Lab"
+        )) {
+            assertEquals(field, expected, composeRule.onNodeWithTag(field)
+                .fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        }
+
         composeRule.onNodeWithTag("cancel_asset_button").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         composeRule.onNodeWithTag("save_asset_button").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             .performClick()
+        // Wait for the real save callback to close the form before reading Room.
         composeRule.waitUntil(10_000) {
-            viewModel.inventoryState.value.assets.any {
-                it.assetTag == "FORM-0008" && it.serialNumber == "000192" &&
-                    it.location == "Lab" && it.category == "MONITOR" && it.availability == "RESERVED"
-            }
+            composeRule.onAllNodes(hasTestTag("asset_form_identity_section")).fetchSemanticsNodes().isEmpty()
         }
+        val saved = requireNotNull(runBlocking {
+            db.assetDao().getAssetByNormalizedTag(scope.id, "form-0008")
+        }) { "Save closed the form without creating the expected scoped asset" }
+        assertEquals("FORM-0008", saved.assetTag)
+        assertEquals("Dell", saved.manufacturer)
+        assertEquals("Display", saved.model)
+        assertEquals("000192", saved.serialNumber)
+        assertEquals("Lab", saved.location)
+        assertEquals("MONITOR", saved.category)
+        assertEquals("RESERVED", saved.availability)
+        assertEquals(scope.id, saved.workspaceId)
+        composeRule.waitUntil(10_000) {
+            viewModel.inventoryState.value.assets.any { it.id == saved.id }
+        }
+        val visible = viewModel.inventoryState.value.assets.single { it.id == saved.id }
+        assertEquals(saved.assetTag, visible.assetTag)
+        assertEquals(saved.serialNumber, visible.serialNumber)
+        assertEquals(saved.location, visible.location)
+        assertEquals(saved.category, visible.category)
+        assertEquals(saved.availability, visible.availability)
         composeRule.runOnIdle { assertTrue(viewModel.inventoryState.value.scope == scope) }
     }
 
