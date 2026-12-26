@@ -41,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.R
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -77,7 +76,6 @@ import com.example.ui.screens.BackupSection
 import com.example.data.ReminderKind
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.ThemeMode
-import com.example.ui.theme.TrackoraDarkBg
 import com.example.ui.update.PlayUpdateReminder
 
 const val ROUTE_HOME = "home"
@@ -160,7 +158,7 @@ fun TrackoraApp(
         bottomBar = {
             if (showPrimaryNavigation && navigationLayout == PrimaryNavigationLayout.BOTTOM_BAR) {
                 NavigationBar(
-                    containerColor = if (MaterialTheme.colorScheme.background == TrackoraDarkBg) Color(0xFF171A21) else Color.White,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.testTag("bottom_navigation")
                 ) {
                     val tabColors = NavigationBarItemDefaults.colors(
