@@ -7,6 +7,14 @@ import androidx.lifecycle.ViewModelProvider
 import android.content.res.Configuration
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -321,6 +329,41 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("audit_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_home").performClick().assertIsSelected()
         composeRule.onNodeWithTag("home_empty_card").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w800dp-h320dp")
+    fun compactRailInLargeArabicTextKeepsLabelsReadableAndDestinationsReachable() {
+        val scope = viewModel.inventoryState.value.scope
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                MyApplicationTheme(darkTheme = true) { TrackoraApp(viewModel = viewModel) }
+            }
+        }
+        composeRule.onNodeWithTag("primary_navigation_compact").assertIsDisplayed()
+        composeRule.onNodeWithTag("bottom_navigation").assertDoesNotExist()
+        for ((tag, resource) in listOf(
+            "nav_home" to R.string.nav_home,
+            "nav_assets" to R.string.nav_assets,
+            "nav_audits" to R.string.nav_audits,
+            "nav_settings" to R.string.nav_settings
+        )) {
+            composeRule.onNodeWithTag(tag).performScrollTo()
+                .assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNode(
+                hasText(context.getString(resource), substring = false) and hasAnyAncestor(hasTestTag(tag)),
+                useUnmergedTree = true
+            ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+                assertTrue(action(layouts))
+            }
+            assertTrue(tag, layouts.isNotEmpty())
+            assertTrue(tag, layouts.none { it.hasVisualOverflow })
+        }
+        composeRule.onNodeWithTag("nav_settings").performScrollTo().performClick().assertIsSelected()
+        composeRule.onNodeWithTag("nav_home").performScrollTo().performClick().assertIsSelected()
+        composeRule.runOnIdle { assertEquals(scope, viewModel.inventoryState.value.scope) }
     }
 
     @Test @Config(qualifiers = "en-w1280dp-h900dp")
