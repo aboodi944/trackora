@@ -356,9 +356,10 @@ class TrackoraUiRobolectricTest {
             composeRule.onNode(
                 hasText(context.getString(resource), substring = false) and hasAnyAncestor(hasTestTag(tag)),
                 useUnmergedTree = true
-            ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
-                assertTrue(action(layouts))
-            }
+            ).assertWidthIsAtLeast(128.dp)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+                    assertTrue(action(layouts))
+                }
             assertTrue(tag, layouts.isNotEmpty())
             assertTrue("$tag layout: ${layouts.map { "widthOverflow=${it.didOverflowWidth}, heightOverflow=${it.didOverflowHeight}, size=${it.size}, lines=${it.lineCount}" }}",
                 layouts.none { it.hasVisualOverflow })
