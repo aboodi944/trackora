@@ -420,7 +420,8 @@ class TrackoraUiRobolectricTest {
     fun groupedAssetFormRemainsReachableInArabicDark() = verifyGroupedAssetForm(true)
 
     private fun verifyGroupedAssetForm(rtl: Boolean) {
-        val scope = viewModel.inventoryState.value.scope
+        val opened = viewModel.inventoryState.value
+        val scope = opened.scope
         composeRule.setContent { MyApplicationTheme(darkTheme = rtl) { TrackoraApp(viewModel) } }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_add_asset_button").performClick()
@@ -486,9 +487,32 @@ class TrackoraUiRobolectricTest {
         assertEquals("MONITOR", saved.category)
         assertEquals("RESERVED", saved.availability)
         assertEquals(scope.id, saved.workspaceId)
-        composeRule.waitUntil(10_000) {
-            viewModel.inventoryState.value.assets.any { it.id == saved.id }
+        // Follow the real navigation path and synchronize with the Compose host
+        // while Room delivers its asynchronous inventory snapshot. A raw StateFlow
+        // poll alone does not verify that the user's saved card actually appears.
+        composeRule.onNodeWithTag("nav_assets").performClick()
+        val savedCard = hasTestTag("asset_item_FORM-0008")
+        try {
+            composeRule.waitUntil(10_000) {
+                val cardPresent = composeRule.onAllNodes(savedCard).fetchSemanticsNodes().isNotEmpty()
+                val state = viewModel.inventoryState.value
+                cardPresent && state.scope == scope && state.generation == opened.generation &&
+                    state.assets.any { it.id == saved.id }
+            }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            val state = viewModel.inventoryState.value
+            throw AssertionError(
+                "After committed form save: sameScope=${state.scope == scope}, " +
+                    "sameGeneration=${state.generation == opened.generation}, " +
+                    "savedInInventory=${state.assets.any { it.id == saved.id }}, " +
+                    "inventoryCount=${state.assets.size}, " +
+                    "cardPresent=${composeRule.onAllNodes(savedCard).fetchSemanticsNodes().isNotEmpty()}",
+                failure
+            )
         }
+        composeRule.onNodeWithTag("asset_item_FORM-0008").assertIsDisplayed()
+        composeRule.onNodeWithTag("asset_card_tag", useUnmergedTree = true).assertTextEquals("FORM-0008")
+        composeRule.onNodeWithTag("asset_card_serial", useUnmergedTree = true).assertTextEquals("000192")
         val visible = viewModel.inventoryState.value.assets.single { it.id == saved.id }
         assertEquals(saved.assetTag, visible.assetTag)
         assertEquals(saved.serialNumber, visible.serialNumber)
