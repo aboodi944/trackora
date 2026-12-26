@@ -2,6 +2,8 @@ package com.example.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,7 +21,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.outlined.FactCheck
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Laptop
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Laptop
@@ -37,7 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -45,7 +51,6 @@ import com.example.ROUTE_ASSETS
 import com.example.ROUTE_AUDITS
 import com.example.ROUTE_HOME
 import com.example.ROUTE_SETTINGS
-import com.example.ui.theme.TrackoraDarkBg
 
 /** The original Trackora 1.x navigation breakpoints in logical display units. */
 internal enum class PrimaryNavigationLayout {
@@ -62,14 +67,15 @@ private data class RailDestination(
     val route: String,
     @StringRes val label: Int,
     val tag: String,
-    val icon: ImageVector
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
 )
 
 private val railDestinations = listOf(
-    RailDestination(ROUTE_HOME, R.string.nav_home, "nav_home", Icons.Outlined.Home),
-    RailDestination(ROUTE_ASSETS, R.string.nav_assets, "nav_assets", Icons.Outlined.Laptop),
-    RailDestination(ROUTE_AUDITS, R.string.nav_audits, "nav_audits", Icons.AutoMirrored.Outlined.FactCheck),
-    RailDestination(ROUTE_SETTINGS, R.string.nav_settings, "nav_settings", Icons.Outlined.GridView)
+    RailDestination(ROUTE_HOME, R.string.nav_home, "nav_home", Icons.Filled.Home, Icons.Outlined.Home),
+    RailDestination(ROUTE_ASSETS, R.string.nav_assets, "nav_assets", Icons.Filled.Laptop, Icons.Outlined.Laptop),
+    RailDestination(ROUTE_AUDITS, R.string.nav_audits, "nav_audits", Icons.AutoMirrored.Filled.FactCheck, Icons.AutoMirrored.Outlined.FactCheck),
+    RailDestination(ROUTE_SETTINGS, R.string.nav_settings, "nav_settings", Icons.Filled.GridView, Icons.Outlined.GridView)
 )
 
 /** A native rail that mirrors the owner’s original compact/expanded navigation visuals. */
@@ -81,9 +87,8 @@ internal fun TrackoraNavigationRail(
 ) {
     require(layout != PrimaryNavigationLayout.BOTTOM_BAR)
     val expanded = layout == PrimaryNavigationLayout.EXPANDED_RAIL
-    val dark = MaterialTheme.colorScheme.background == TrackoraDarkBg
-    val background = if (dark) Color(0xFF171A21) else Color.White
-    val border = if (dark) Color(0x1AFFFFFF) else Color(0x1A0F172A)
+    val background = MaterialTheme.colorScheme.surfaceContainerLow
+    val border = MaterialTheme.colorScheme.outlineVariant
     Row(modifier = Modifier.fillMaxHeight()) {
         Surface(
             color = background,
@@ -94,12 +99,14 @@ internal fun TrackoraNavigationRail(
             Column(
                 modifier = Modifier.fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical))
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = if (expanded) 14.dp else 10.dp, vertical = 16.dp)
                     .selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 railDestinations.forEach { destination ->
                     val selected = currentRoute == destination.route
+                    val icon = if (selected) destination.selectedIcon else destination.unselectedIcon
                     val foreground = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     Surface(
@@ -118,8 +125,8 @@ internal fun TrackoraNavigationRail(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(destination.icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                                RailLabel(destination.label, selected, modifier = Modifier.weight(1f))
+                                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                                RailLabel(destination.label, selected, expanded = true, modifier = Modifier.weight(1f))
                             }
                         } else {
                             Column(
@@ -127,8 +134,8 @@ internal fun TrackoraNavigationRail(
                                 verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(destination.icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                                RailLabel(destination.label, selected)
+                                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                                RailLabel(destination.label, selected, expanded = false)
                             }
                         }
                     }
@@ -140,15 +147,19 @@ internal fun TrackoraNavigationRail(
 }
 
 @Composable
-private fun RailLabel(@StringRes label: Int, selected: Boolean, modifier: Modifier = Modifier) {
+private fun RailLabel(
+    @StringRes label: Int,
+    selected: Boolean,
+    expanded: Boolean,
+    modifier: Modifier = Modifier
+) {
     Text(
         stringResource(label),
         modifier = modifier,
-        style = MaterialTheme.typography.labelMedium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        style = if (expanded) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+        fontSize = if (expanded) 13.sp else 12.sp,
+        lineHeight = if (expanded) 18.sp else 16.sp,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis
+        textAlign = if (expanded) TextAlign.Start else TextAlign.Center
     )
 }
