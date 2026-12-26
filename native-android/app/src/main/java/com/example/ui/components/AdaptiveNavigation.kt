@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -87,12 +88,15 @@ internal fun TrackoraNavigationRail(
 ) {
     require(layout != PrimaryNavigationLayout.BOTTOM_BAR)
     val expanded = layout == PrimaryNavigationLayout.EXPANDED_RAIL
+    // Keep the original width at normal text size, but give longer unbroken
+    // localized labels enough room when the user increases accessibility text.
+    val railWidth = if (expanded) 224.dp else (88f * LocalDensity.current.fontScale.coerceIn(1f, 2f)).dp
     val background = MaterialTheme.colorScheme.surfaceContainerLow
     val border = MaterialTheme.colorScheme.outlineVariant
     Row(modifier = Modifier.fillMaxHeight()) {
         Surface(
             color = background,
-            modifier = Modifier.width(if (expanded) 224.dp else 88.dp)
+            modifier = Modifier.width(railWidth)
                 .fillMaxHeight()
                 .testTag(if (expanded) "primary_navigation_expanded" else "primary_navigation_compact")
         ) {
