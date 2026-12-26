@@ -139,7 +139,10 @@ internal fun TrackoraNavigationRail(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                                RailLabel(destination.label, selected, expanded = false)
+                                // Give centered labels the full bounded tile width rather than
+                                // relying on the paragraph's intrinsic width for localized text.
+                                RailLabel(destination.label, selected, expanded = false,
+                                    modifier = Modifier.fillMaxWidth())
                             }
                         }
                     }
