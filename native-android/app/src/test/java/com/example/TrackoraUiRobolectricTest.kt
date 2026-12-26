@@ -342,6 +342,7 @@ class TrackoraUiRobolectricTest {
             }
         }
         composeRule.onNodeWithTag("primary_navigation_compact").assertIsDisplayed()
+            .assertWidthIsAtLeast(176.dp)
         composeRule.onNodeWithTag("bottom_navigation").assertDoesNotExist()
         for ((tag, resource) in listOf(
             "nav_home" to R.string.nav_home,
@@ -359,7 +360,8 @@ class TrackoraUiRobolectricTest {
                 assertTrue(action(layouts))
             }
             assertTrue(tag, layouts.isNotEmpty())
-            assertTrue(tag, layouts.none { it.hasVisualOverflow })
+            assertTrue("$tag layout: ${layouts.map { "widthOverflow=${it.didOverflowWidth}, heightOverflow=${it.didOverflowHeight}, size=${it.size}, lines=${it.lineCount}" }}",
+                layouts.none { it.hasVisualOverflow })
         }
         composeRule.onNodeWithTag("nav_settings").performScrollTo().performClick().assertIsSelected()
         composeRule.onNodeWithTag("nav_home").performScrollTo().performClick().assertIsSelected()
