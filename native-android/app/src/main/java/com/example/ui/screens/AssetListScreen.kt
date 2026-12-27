@@ -502,7 +502,7 @@ fun AssetListScreen(
                                 InventoryWarrantyFilter.ENDING else InventoryWarrantyFilter.ALL
                         },
                         label = { Text(stringResource(displayedWarranty.labelRes, warrantyIds.forFilter(displayedWarranty).size)) },
-                        modifier = Modifier.widthIn(max = 240.dp).heightIn(min = 48.dp).testTag("filter_warranty_chip")
+                        modifier = Modifier.widthIn(min = 48.dp, max = 240.dp).heightIn(min = 48.dp).testTag("filter_warranty_chip")
                     )
                     TextButton(
                         onClick = { showSavedViews = true },
@@ -593,9 +593,9 @@ fun AssetListScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 listOf(InventoryWarrantyFilter.EXPIRED, InventoryWarrantyFilter.EXPIRING_30).forEach { filter ->
                                     FilterChip(
@@ -604,8 +604,15 @@ fun AssetListScreen(
                                             warrantyFilter = if (warrantyFilter == filter)
                                                 InventoryWarrantyFilter.ALL else filter
                                         },
-                                        label = { Text(stringResource(filter.labelRes, warrantyIds.forFilter(filter).size)) },
-                                        modifier = Modifier.widthIn(max = 240.dp).heightIn(min = 48.dp)
+                                        label = {
+                                            Text(
+                                                stringResource(filter.labelRes, warrantyIds.forFilter(filter).size),
+                                                modifier = Modifier.fillMaxWidth(),
+                                                softWrap = true,
+                                                maxLines = Int.MAX_VALUE
+                                            )
+                                        },
+                                        modifier = Modifier.fillMaxWidth().widthIn(min = 48.dp).heightIn(min = 48.dp)
                                             .testTag("filter_warranty_${filter.name}")
                                     )
                                 }
