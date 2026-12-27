@@ -936,7 +936,7 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("asset_item_W-FOREIGN").assertDoesNotExist()
 
         filters.performClick()
-        val expired = composeRule.onNodeWithTag("filter_warranty_EXPIRED").performScrollTo()
+        val expired = composeRule.onNodeWithTag("filter_warranty_EXPIRED").assertIsDisplayed()
         expired.assertTextContains(context.getString(R.string.filter_warranty_expired, 1))
         expired.performClick().assertIsSelected()
         filters.performClick()
@@ -946,7 +946,7 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("asset_item_W-LATER").assertDoesNotExist()
 
         filters.performClick()
-        val soon = composeRule.onNodeWithTag("filter_warranty_EXPIRING_30").performScrollTo()
+        val soon = composeRule.onNodeWithTag("filter_warranty_EXPIRING_30").assertIsDisplayed()
         soon.assertTextContains(context.getString(R.string.filter_warranty_expiring_30, 1))
         soon.performClick().assertIsSelected()
         filters.performClick()
@@ -1001,7 +1001,7 @@ class TrackoraUiRobolectricTest {
                 composeRule.onAllNodes(hasTestTag(tag) and hasText(expected, substring = false))
                     .fetchSemanticsNodes().isNotEmpty()
             }
-            val chip = composeRule.onNodeWithTag(tag).performScrollTo()
+            val chip = composeRule.onNodeWithTag(tag)
                 .assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
             fun assertReadable() {
                 val layouts = mutableListOf<TextLayoutResult>()
@@ -1021,7 +1021,8 @@ class TrackoraUiRobolectricTest {
                 )
             }
             assertReadable()
-            chip.performClick().assertIsSelected().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            chip.performClick().assertIsSelected().assertIsDisplayed()
+                .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
             assertReadable()
         }
         filters.performClick()
