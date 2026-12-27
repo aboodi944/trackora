@@ -504,7 +504,13 @@ class TrackoraUiRobolectricTest {
         ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
             assertTrue(action(layouts))
         }
-        assertTrue(layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
+        assertTrue(
+            "Auto Tag label: ${layouts.map {
+                "widthOverflow=${it.didOverflowWidth}, heightOverflow=${it.didOverflowHeight}, " +
+                    "size=${it.size}, constraints=${it.layoutInput.constraints}, lines=${it.lineCount}"
+            }}",
+            layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow }
+        )
         auto.performClick().assertIsNotEnabled()
         val generated = composeRule.onNodeWithTag("input_asset_tag").performScrollTo()
             .fetchSemanticsNode().config[SemanticsProperties.EditableText].text

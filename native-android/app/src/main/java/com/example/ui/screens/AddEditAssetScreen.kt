@@ -21,6 +21,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +74,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -435,9 +437,18 @@ fun AddEditAssetScreen(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .testTag("auto_asset_tag")
+                                    .testTag("auto_asset_tag"),
+                                // Give the localized label more room on narrow cards, without
+                                // limiting its natural height at larger accessibility font scales.
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                             ) {
-                                Text(stringResource(R.string.asset_auto_tag))
+                                Text(
+                                    text = stringResource(R.string.asset_auto_tag),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Center,
+                                    softWrap = true,
+                                    maxLines = Int.MAX_VALUE
+                                )
                             }
                         }
                         val tagHasError = AssetValidationError.TAG_TOO_LONG in lengthErrors || duplicateTagError ||
