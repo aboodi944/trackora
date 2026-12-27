@@ -43,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
@@ -84,6 +85,8 @@ import com.example.data.AssetValidationError
 import com.example.data.AssetValidator
 import com.example.data.AssetWriteResult
 import com.example.ui.AssetViewModel
+import com.example.ui.WorkspaceInventoryState
+import kotlin.random.Random
 import com.example.ui.components.labelRes
 import com.example.ui.theme.TrackoraMonoFontFamily
 
@@ -113,6 +116,31 @@ internal enum class ScanField(val label: Int, val limit: Int, val id: String) {
             it.category == CharCategory.LINE_SEPARATOR || it.category == CharCategory.PARAGRAPH_SEPARATOR }
 }
 
+// Keep the original Trackora 1.x TAG-xxxxx format. This is only a suggestion:
+// the scoped database's atomic unique-tag check remains authoritative at Save.
+internal fun suggestAssetTag(
+    inventory: WorkspaceInventoryState,
+    startOffset: Int = Random.nextInt(90_000)
+): String? {
+    require(startOffset in 0 until 90_000)
+    val occupied = BooleanArray(90_000)
+    for (asset in inventory.assets) {
+        if (asset.workspaceId != inventory.scope.id) continue
+        // The stored normalized key is the same key used by the unique index.
+        val key = asset.normalizedTag
+        if (key.length != 9 || !key.startsWith("tag-")) continue
+        val suffix = key.substring(4)
+        if (suffix.any { it !in '0'..'9' }) continue
+        val number = suffix.toInt()
+        if (number in 10_000..99_999) occupied[number - 10_000] = true
+    }
+    for (i in occupied.indices) {
+        val offset = (startOffset + i) % occupied.size
+        if (!occupied[offset]) return "TAG-${10_000 + offset}"
+    }
+    return null
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditAssetScreen(
@@ -130,6 +158,7 @@ fun AddEditAssetScreen(
 
     var fieldErrors by remember { mutableStateOf<Set<AssetValidationError>>(emptySet()) }
     var duplicateTagError by remember { mutableStateOf(false) }
+    var autoTagExhausted by remember { mutableStateOf(false) }
     var staleVersionConflict by remember { mutableStateOf<Long?>(null) }
     var notFoundError by remember { mutableStateOf(false) }
     var custodyError by remember { mutableStateOf<Int?>(null) }
@@ -182,6 +211,7 @@ fun AddEditAssetScreen(
     }
 
     val formSessionGeneration = remember { viewModel.inventoryState.value.generation }
+    val formSessionScope = remember { viewModel.inventoryState.value.scope }
 
     val context = LocalContext.current
     val scanner = LocalAssetScanner.current
@@ -190,6 +220,7 @@ fun AddEditAssetScreen(
     var scanError by remember { mutableStateOf<Pair<ScanField, Int>?>(null) }
     var review by remember { mutableStateOf<Pair<ScanField, String>?>(null) }
     fun activeForm() = viewModel.inventoryState.value.generation == formSessionGeneration &&
+        viewModel.inventoryState.value.scope == formSessionScope &&
         isLoaded && !isSaving && !notFoundError && staleVersionConflict == null
 
     @Composable fun ScanButton(field: ScanField) {
@@ -236,6 +267,7 @@ fun AddEditAssetScreen(
                                 draft = draft.copy(assetTag = value)
                                 fieldErrors = fieldErrors - AssetValidationError.TAG_REQUIRED
                                 duplicateTagError = false
+                                autoTagExhausted = false
                             }
                             ScanField.SERIAL -> draft = draft.copy(serialNumber = value)
                         }
@@ -381,12 +413,41 @@ fun AddEditAssetScreen(
                     }
 
                     AssetFormSection(R.string.asset_form_identity, "asset_form_identity_section") {
-                        val tagHasError = AssetValidationError.TAG_TOO_LONG in lengthErrors || duplicateTagError || AssetValidationError.TAG_REQUIRED in fieldErrors
+                        // Keep this before the field, so the existing Tag -> Manufacturer
+                        // IME Next path never lands on the new action.
+                        if (assetId == null) {
+                            FilledTonalButton(
+                                enabled = draft.assetTag.isBlank() && activeForm() && !scanning && review == null,
+                                onClick = {
+                                    val inventory = viewModel.inventoryState.value
+                                    if (inventory.scope == formSessionScope &&
+                                        inventory.generation == formSessionGeneration &&
+                                        activeForm() && draft.assetTag.isBlank() && !scanning && review == null
+                                    ) {
+                                        val suggestion = suggestAssetTag(inventory)
+                                        autoTagExhausted = suggestion == null
+                                        if (suggestion != null) {
+                                            draft = draft.copy(assetTag = suggestion)
+                                            fieldErrors = fieldErrors - AssetValidationError.TAG_REQUIRED
+                                            duplicateTagError = false
+                                            scanError = null
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .testTag("auto_asset_tag")
+                            ) {
+                                Text(stringResource(R.string.asset_auto_tag))
+                            }
+                        }
+                        val tagHasError = AssetValidationError.TAG_TOO_LONG in lengthErrors || duplicateTagError ||
+                            AssetValidationError.TAG_REQUIRED in fieldErrors || autoTagExhausted
                         OutlinedTextField(
                             value = draft.assetTag,
                             onValueChange = {
                                 scanError = null
                                 draft = draft.copy(assetTag = it)
+                                autoTagExhausted = false
                                 fieldErrors = fieldErrors - AssetValidationError.TAG_REQUIRED
                                 duplicateTagError = false
                             },
@@ -397,6 +458,7 @@ fun AddEditAssetScreen(
                                 val text = when {
                                     scanError?.first == ScanField.TAG -> stringResource(scanError?.second ?: R.string.scan_invalid)
                                     AssetValidationError.TAG_TOO_LONG in lengthErrors -> limitMessage(AssetValidationError.TAG_TOO_LONG)
+                                    autoTagExhausted -> stringResource(R.string.asset_auto_tag_exhausted)
                                     AssetValidationError.TAG_REQUIRED in fieldErrors -> stringResource(R.string.error_tag_required)
                                     duplicateTagError -> stringResource(R.string.error_tag_unique)
                                     else -> stringResource(R.string.asset_tag_supporting)

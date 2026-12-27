@@ -19,4 +19,6 @@
     <string name="label_picker_failed">Impossible d\'ouvrir le sélecteur de fichiers</string>
     <string name="label_save_pdf">Enregistrer le PDF</string>
     <string name="label_print_action">Imprimer</string>
+    <string name="asset_auto_tag">Générer une étiquette</string>
+    <string name="asset_auto_tag_exhausted">Aucune étiquette automatique disponible. Saisissez une étiquette unique manuellement.</string>
 </resources>

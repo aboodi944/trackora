@@ -19,4 +19,6 @@
     <string name="label_picker_failed">ファイル選択画面を開けませんでした</string>
     <string name="label_save_pdf">PDF を保存</string>
     <string name="label_print_action">印刷</string>
+    <string name="asset_auto_tag">資産タグを生成</string>
+    <string name="asset_auto_tag_exhausted">自動生成できるタグがありません。一意のタグを手動で入力してください。</string>
 </resources>

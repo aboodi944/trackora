@@ -18,4 +18,6 @@
     <string name="label_picker_failed">Could not open the file picker</string>
     <string name="label_save_pdf">Save PDF</string>
     <string name="label_print_action">Print</string>
+    <string name="asset_auto_tag">Generate asset tag</string>
+    <string name="asset_auto_tag_exhausted">No automatic tags are available. Enter a unique tag manually.</string>
 </resources>

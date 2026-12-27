@@ -18,4 +18,6 @@
     <string name="label_picker_failed">تعذر فتح الحفظ</string>
     <string name="label_save_pdf">حفظ PDF</string>
     <string name="label_print_action">طباعة</string>
+    <string name="asset_auto_tag">إنشاء رمز الأصل تلقائيًا</string>
+    <string name="asset_auto_tag_exhausted">لا توجد رموز تلقائية متاحة. أدخل رمزًا فريدًا يدويًا.</string>
 </resources>

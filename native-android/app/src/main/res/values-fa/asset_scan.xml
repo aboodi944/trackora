@@ -19,4 +19,6 @@
     <string name="label_picker_failed">باز کردن انتخابگر فایل ممکن نشد</string>
     <string name="label_save_pdf">ذخیره PDF</string>
     <string name="label_print_action">چاپ</string>
+    <string name="asset_auto_tag">ایجاد خودکار شناسه دارایی</string>
+    <string name="asset_auto_tag_exhausted">شناسه خودکار در دسترس نیست. یک شناسه یکتا به‌صورت دستی وارد کنید.</string>
 </resources>

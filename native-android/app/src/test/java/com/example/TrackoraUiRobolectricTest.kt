@@ -16,6 +16,9 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
@@ -411,6 +414,102 @@ class TrackoraUiRobolectricTest {
         assertTrue(print.getUnclippedBoundsInRoot().top < metadata.top)
         print.performClick()
         composeRule.onNodeWithTag("save_label_pdf").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h800dp")
+    fun autoTagPreservesManualAndScannedValuesAndSavesOnlyOnConfirmation() {
+        val opened = viewModel.inventoryState.value
+        val scanner: suspend (Context) -> String? = { "0000821" }
+        composeRule.setContent {
+            CompositionLocalProvider(com.example.ui.screens.LocalAssetScanner provides scanner) {
+                MyApplicationTheme { TrackoraApp(viewModel) }
+            }
+        }
+        composeRule.onNodeWithTag("home_add_asset_button").performClick()
+        val auto = composeRule.onNodeWithTag("auto_asset_tag")
+        val tag = composeRule.onNodeWithTag("input_asset_tag")
+        fun exactTag() = tag.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        auto.assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertIsEnabled()
+        assertEquals("", exactTag())
+        tag.performTextInput("009-MANUAL")
+        auto.assertIsNotEnabled()
+        assertEquals("009-MANUAL", exactTag())
+        tag.performTextClearance()
+        composeRule.onNodeWithTag("scan_tag", useUnmergedTree = true).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasTestTag("scan_use")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("scan_use").assertIsDisplayed().performClick()
+        assertEquals("0000821", exactTag())
+        auto.assertIsNotEnabled()
+        tag.performTextClearance()
+        auto.performScrollTo().assertIsEnabled().performClick().assertIsNotEnabled()
+        val suggested = exactTag()
+        assertTrue(suggested.matches(Regex("TAG-[1-9][0-9]{4}")))
+        // A suggestion is not an asset, has no persisted tag, and creates no mutation.
+        assertEquals(0, runBlocking { db.assetDao().workspaceAssetCount(opened.scope.id) })
+        assertTrue(runBlocking { db.assetDao().getPendingMutationsForWorkspace(opened.scope.id) }.isEmpty())
+        composeRule.onNodeWithTag("input_manufacturer").performScrollTo().performTextInput("Dell")
+        composeRule.onNodeWithTag("input_model").performScrollTo().performTextInput("Fixture")
+        composeRule.onNodeWithTag("input_serial").performScrollTo().performTextInput("000192")
+        composeRule.onNodeWithTag("save_asset_button").performScrollTo().performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("asset_form_identity_section")).fetchSemanticsNodes().isEmpty()
+        }
+        val saved = requireNotNull(runBlocking {
+            db.assetDao().getAssetByNormalizedTag(opened.scope.id,
+                com.example.data.AssetValidator.normalizeTag(suggested))
+        })
+        assertEquals(suggested, saved.assetTag)
+        assertEquals("000192", saved.serialNumber)
+        assertEquals(opened.scope.id, saved.workspaceId)
+
+        composeRule.onNodeWithTag("nav_assets").performClick()
+        val savedCard = hasTestTag("asset_item_$suggested")
+        composeRule.waitUntil(10_000) {
+            val cardPresent = composeRule.onAllNodes(savedCard).fetchSemanticsNodes().isNotEmpty()
+            val state = viewModel.inventoryState.value
+            cardPresent && state.scope == opened.scope && state.generation == opened.generation &&
+                state.assets.any { it.id == saved.id }
+        }
+        composeRule.onNodeWithTag("asset_item_$suggested").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("edit_asset_button")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("edit_asset_button").performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("input_asset_tag")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("auto_asset_tag").assertDoesNotExist()
+        assertEquals(suggested, exactTag())
+    }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
+    fun autoTagRemainsReadableAndReachableWithLargeArabicText() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                MyApplicationTheme(darkTheme = true) { TrackoraApp(viewModel) }
+            }
+        }
+        composeRule.onNodeWithTag("home_add_asset_button").performScrollTo().performClick()
+        val auto = composeRule.onNodeWithTag("auto_asset_tag").performScrollTo()
+            .assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNode(
+            hasText(context.getString(R.string.asset_auto_tag), substring = false) and
+                hasAnyAncestor(hasTestTag("auto_asset_tag")),
+            useUnmergedTree = true
+        ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+            assertTrue(action(layouts))
+        }
+        assertTrue(layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
+        auto.performClick().assertIsNotEnabled()
+        val generated = composeRule.onNodeWithTag("input_asset_tag").performScrollTo()
+            .fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        assertTrue(generated.matches(Regex("TAG-[1-9][0-9]{4}")))
+        composeRule.onNodeWithTag("scan_tag", useUnmergedTree = true).assertWidthIsAtLeast(48.dp)
     }
 
     @Test @Config(qualifiers = "en-w800dp-h900dp")

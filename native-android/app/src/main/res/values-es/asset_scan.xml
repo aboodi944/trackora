@@ -19,4 +19,6 @@
     <string name="label_picker_failed">No se pudo abrir el selector de archivos</string>
     <string name="label_save_pdf">Guardar PDF</string>
     <string name="label_print_action">Imprimir</string>
+    <string name="asset_auto_tag">Generar etiqueta de activo</string>
+    <string name="asset_auto_tag_exhausted">No hay etiquetas automáticas disponibles. Introduce una etiqueta única manualmente.</string>
 </resources>
