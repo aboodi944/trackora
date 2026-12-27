@@ -36,6 +36,9 @@
     <string name="home_value_totals">帳簿価額 %1$s / 取得価額 %2$s</string>
     <string name="home_value_warranty">60 日以内に保証終了 · %1$d · 終了済み · %2$d</string>
     <string name="filter_warranty">保証終了間近 · %1$d</string>
+    <string name="filter_warranty_label">保証</string>
+    <string name="filter_warranty_expired">保証期限切れ · %1$d</string>
+    <string name="filter_warranty_expiring_30">30日以内に保証終了 · %1$d</string>
     <string name="specs_title">仕様</string>
     <string name="specs_empty">仕様はまだありません。</string>
     <string name="specs_edit">仕様を編集</string>

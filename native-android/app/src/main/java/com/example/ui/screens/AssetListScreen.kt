@@ -62,6 +62,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,11 +93,66 @@ import com.example.R
 import com.example.data.AssetAvailability
 import com.example.data.AssetCategory
 import com.example.data.AssetEntity
+import com.example.data.AssetFinancials
+import com.example.data.FinancialRules
+import com.example.data.LicenseRules
+import com.example.data.WarrantyState
 import com.example.ui.AssetViewModel
+import com.example.ui.WorkspaceInventoryState
 import com.example.ui.components.AvailabilityBadge
 import com.example.ui.components.labelRes
 import com.example.ui.components.nameRes
 import com.example.ui.theme.TrackoraMonoFontFamily
+
+internal enum class InventoryWarrantyFilter(val labelRes: Int) {
+    ALL(R.string.filter_all),
+    ENDING(R.string.filter_warranty),
+    EXPIRED(R.string.filter_warranty_expired),
+    EXPIRING_30(R.string.filter_warranty_expiring_30)
+}
+
+internal data class InventoryWarrantyIds(
+    val ending: Set<String>,
+    val expired: Set<String>,
+    val expiring30: Set<String>
+) {
+    fun forFilter(filter: InventoryWarrantyFilter): Set<String> = when (filter) {
+        InventoryWarrantyFilter.ALL -> emptySet()
+        InventoryWarrantyFilter.ENDING -> ending
+        InventoryWarrantyFilter.EXPIRED -> expired
+        InventoryWarrantyFilter.EXPIRING_30 -> expiring30
+    }
+}
+
+/** Counts follow the open workspace/archive mode, independent of search and advanced filters. */
+internal fun inventoryWarrantyIds(
+    state: WorkspaceInventoryState,
+    financialRecords: List<AssetFinancials>,
+    today: String
+): InventoryWarrantyIds {
+    val eligibleIds = state.assets.asSequence()
+        .filter { it.workspaceId == state.scope.id && it.isArchived == state.showArchived }
+        .map { it.id }.toSet()
+    val ending = mutableSetOf<String>()
+    val expired = mutableSetOf<String>()
+    val expiring30 = mutableSetOf<String>()
+    for (record in financialRecords) {
+        if (record.workspaceId != state.scope.id || record.assetId !in eligibleIds) continue
+        when (FinancialRules.warrantyState(record, today)) {
+            WarrantyState.EXPIRED -> {
+                ending.add(record.assetId)
+                expired.add(record.assetId)
+            }
+            WarrantyState.EXPIRING -> {
+                ending.add(record.assetId)
+                val days = LicenseRules.daysUntil(record.warrantyExpires, today)
+                if (days != null && days in 0L..30L) expiring30.add(record.assetId)
+            }
+            else -> Unit
+        }
+    }
+    return InventoryWarrantyIds(ending, expired, expiring30)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,24 +170,28 @@ fun AssetListScreen(
     val selectedAvailability = state.selectedAvailability
     val showArchived = state.showArchived
     val filteredAssets = remember(state) { state.computeFilteredAssets() }
-    var warrantyOnly by remember(state.scope, state.generation) { mutableStateOf(false) }
+    var warrantyFilter by remember(state.scope, state.generation) { mutableStateOf(InventoryWarrantyFilter.ALL) }
     val financialsRepository = rememberFinancialsRepository()
-    val financialsFlow = remember(financialsRepository, state.scope) { financialsRepository.all(state.scope) }
-    val financialRecords by financialsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-    val warrantyToday = LocalLicenseToday.current?.invoke() ?: com.example.data.LicenseRules.today()
-    val warrantyIds = financialRecords.filter {
-        it.workspaceId == state.scope.id && com.example.data.FinancialRules.warrantyState(it, warrantyToday).let { w ->
-            w == com.example.data.WarrantyState.EXPIRING || w == com.example.data.WarrantyState.EXPIRED
-        }
-    }.map { it.assetId }.toSet()
-    val assets = if (warrantyOnly) filteredAssets.filter { it.id in warrantyIds } else filteredAssets
+    // A new composition identity discards even same-workspace values from an older session.
+    val financialRecords = key(financialsRepository, state.scope, state.generation) {
+        val financialsFlow = remember { financialsRepository.all(state.scope) }
+        val records by financialsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+        records
+    }
+    val warrantyToday = LocalLicenseToday.current?.invoke() ?: LicenseRules.today()
+    val warrantyIds = remember(state.scope, state.generation, state.assets, state.showArchived, financialRecords, warrantyToday) {
+        inventoryWarrantyIds(state, financialRecords, warrantyToday)
+    }
+    val selectedWarrantyIds = warrantyIds.forFilter(warrantyFilter)
+    val assets = if (warrantyFilter == InventoryWarrantyFilter.ALL) filteredAssets
+        else filteredAssets.filter { it.id in selectedWarrantyIds }
     val allWorkspaceAssets = state.assets
 
     var showFilters by remember { mutableStateOf(false) }
     var showSavedViews by remember(state.scope, state.generation) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val hasAdvancedFilter = selectedCategory != null || selectedAvailability != null
-    val hasActiveFilter = hasAdvancedFilter || showArchived || warrantyOnly
+    val hasActiveFilter = hasAdvancedFilter || showArchived || warrantyFilter != InventoryWarrantyFilter.ALL
     val highlightFilters = showFilters || hasActiveFilter
 
     val scope = rememberCoroutineScope()
@@ -431,11 +491,18 @@ fun AssetListScreen(
                         label = { Text(stringResource(R.string.filter_archived)) },
                         modifier = Modifier.testTag("filter_archived_chip")
                     )
+                    // Keeps the existing one-tap combined filter; a specific selection is shown
+                    // here as a clearable summary when the advanced panel is collapsed.
+                    val displayedWarranty = if (warrantyFilter == InventoryWarrantyFilter.ALL)
+                        InventoryWarrantyFilter.ENDING else warrantyFilter
                     FilterChip(
-                        selected = warrantyOnly,
-                        onClick = { warrantyOnly = !warrantyOnly },
-                        label = { Text(stringResource(R.string.filter_warranty, warrantyIds.size)) },
-                        modifier = Modifier.testTag("filter_warranty_chip")
+                        selected = warrantyFilter != InventoryWarrantyFilter.ALL,
+                        onClick = {
+                            warrantyFilter = if (warrantyFilter == InventoryWarrantyFilter.ALL)
+                                InventoryWarrantyFilter.ENDING else InventoryWarrantyFilter.ALL
+                        },
+                        label = { Text(stringResource(displayedWarranty.labelRes, warrantyIds.forFilter(displayedWarranty).size)) },
+                        modifier = Modifier.widthIn(max = 240.dp).heightIn(min = 48.dp).testTag("filter_warranty_chip")
                     )
                     TextButton(
                         onClick = { showSavedViews = true },
@@ -517,6 +584,29 @@ fun AssetListScreen(
                                         onClick = { viewModel.setAvailabilityFilter(avail) },
                                         label = { Text(stringResource(avail.labelRes())) },
                                         modifier = Modifier.testTag("filter_availability_${avail.name}")
+                                    )
+                                }
+                            }
+                            // Original 1.x views, without altering the existing 60-day reminder policy.
+                            Text(
+                                text = stringResource(R.string.filter_warranty_label),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(InventoryWarrantyFilter.EXPIRED, InventoryWarrantyFilter.EXPIRING_30).forEach { filter ->
+                                    FilterChip(
+                                        selected = warrantyFilter == filter,
+                                        onClick = {
+                                            warrantyFilter = if (warrantyFilter == filter)
+                                                InventoryWarrantyFilter.ALL else filter
+                                        },
+                                        label = { Text(stringResource(filter.labelRes, warrantyIds.forFilter(filter).size)) },
+                                        modifier = Modifier.widthIn(max = 240.dp).heightIn(min = 48.dp)
+                                            .testTag("filter_warranty_${filter.name}")
                                     )
                                 }
                             }

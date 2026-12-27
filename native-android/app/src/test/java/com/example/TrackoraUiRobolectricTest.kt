@@ -875,6 +875,152 @@ class TrackoraUiRobolectricTest {
         composeRule.runOnIdle { assertTrue(viewModel.inventoryState.value.scope == scope) }
     }
 
+    private fun seedWarrantyInventory() {
+        val scope = viewModel.inventoryState.value.scope
+        val foreign = WorkspaceScope.Account("foreign_warranty_fixture")
+        runBlocking {
+            fun entry(id: String, workspace: String, archived: Boolean = false) = AssetEntity(
+                id = id, workspaceId = workspace, assetTag = id, normalizedTag = AssetValidator.normalizeTag(id),
+                manufacturer = "Fixture", model = "Device", serialNumber = "000192",
+                category = "LAPTOP", availability = "AVAILABLE", isArchived = archived,
+                createdAt = 0L, updatedAt = 0L
+            )
+            suspend fun finance(id: String, workspace: String, date: String) {
+                db.financialsDao().insert(com.example.data.AssetFinancials(
+                    workspaceId = workspace, assetId = id, purchaseDate = "", warrantyExpires = date,
+                    purchaseCostMilli = 0L, residualValueMilli = 0L, lifespanMonths = 36,
+                    revision = 1L, updatedAt = 0L
+                ))
+            }
+            for ((tag, date) in listOf("W-EXPIRED" to "2026-11-30", "W-SOON" to "2026-12-31",
+                "W-LATER" to "2027-01-30", "W-ARCHIVED" to "2026-11-29")) {
+                db.assetDao().insertAsset(entry(tag, scope.id, tag == "W-ARCHIVED"))
+                finance(tag, scope.id, date)
+            }
+            db.assetDao().insertAsset(entry("W-FOREIGN", foreign.id))
+            finance("W-FOREIGN", foreign.id, "2026-11-30")
+            finance("W-ORPHAN", scope.id, "2026-11-30")
+        }
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h800dp")
+    fun warrantyFiltersCountScopedInventoryAndKeepExistingCombinedView() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val opened = viewModel.inventoryState.value
+        seedWarrantyInventory()
+        val financials = com.example.data.FinancialsRepository(db)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                com.example.ui.screens.LocalFinancialsRepository provides financials,
+                com.example.ui.screens.LocalLicenseToday provides { "2026-12-01" }
+            ) { MyApplicationTheme { TrackoraApp(viewModel) } }
+        }
+        composeRule.onNodeWithTag("nav_assets").performClick()
+        fun summary(res: Int, count: Int) {
+            val label = context.getString(res, count)
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(hasTestTag("filter_warranty_chip") and hasText(label, substring = false))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("filter_warranty_chip").performScrollTo().assertTextContains(label)
+        }
+        val combined = composeRule.onNodeWithTag("filter_warranty_chip")
+        val filters = composeRule.onNodeWithTag("toggle_filters_button")
+        summary(R.string.filter_warranty, 3)
+        combined.performClick().assertIsSelected()
+        composeRule.onNodeWithTag("asset_list").performScrollToNode(hasTestTag("asset_item_W-EXPIRED"))
+        composeRule.onNodeWithTag("asset_item_W-EXPIRED").assertIsDisplayed()
+        composeRule.onNodeWithTag("asset_list").performScrollToNode(hasTestTag("asset_item_W-LATER"))
+        composeRule.onNodeWithTag("asset_item_W-LATER").assertIsDisplayed()
+        composeRule.onNodeWithTag("asset_item_W-ARCHIVED").assertDoesNotExist()
+        composeRule.onNodeWithTag("asset_item_W-FOREIGN").assertDoesNotExist()
+
+        filters.performClick()
+        val expired = composeRule.onNodeWithTag("filter_warranty_EXPIRED").performScrollTo()
+        expired.assertTextContains(context.getString(R.string.filter_warranty_expired, 1))
+        expired.performClick().assertIsSelected()
+        filters.performClick()
+        summary(R.string.filter_warranty_expired, 1)
+        composeRule.onNodeWithTag("asset_item_W-EXPIRED").assertIsDisplayed()
+        composeRule.onNodeWithTag("asset_item_W-SOON").assertDoesNotExist()
+        composeRule.onNodeWithTag("asset_item_W-LATER").assertDoesNotExist()
+
+        filters.performClick()
+        val soon = composeRule.onNodeWithTag("filter_warranty_EXPIRING_30").performScrollTo()
+        soon.assertTextContains(context.getString(R.string.filter_warranty_expiring_30, 1))
+        soon.performClick().assertIsSelected()
+        filters.performClick()
+        summary(R.string.filter_warranty_expiring_30, 1)
+        composeRule.onNodeWithTag("asset_item_W-SOON").assertIsDisplayed()
+        composeRule.onNodeWithTag("asset_item_W-EXPIRED").assertDoesNotExist()
+        composeRule.onNodeWithTag("asset_item_W-LATER").assertDoesNotExist()
+
+        val search = composeRule.onNodeWithTag("search_asset_input")
+        search.performTextInput("W-EXPIRED")
+        search.performImeAction()
+        summary(R.string.filter_warranty_expiring_30, 1)
+        composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
+        composeRule.onNodeWithTag("clear_search_button").performClick()
+        composeRule.onNodeWithTag("asset_item_W-SOON").assertIsDisplayed()
+
+        combined.performScrollTo().performClick().assertIsNotSelected()
+        summary(R.string.filter_warranty, 3)
+        composeRule.onNodeWithTag("filter_archived_chip").performScrollTo().performClick().assertIsSelected()
+        summary(R.string.filter_warranty, 1)
+        combined.performClick().assertIsSelected()
+        composeRule.onNodeWithTag("asset_item_W-ARCHIVED").assertIsDisplayed()
+        composeRule.onNodeWithTag("asset_item_W-EXPIRED").assertDoesNotExist()
+        composeRule.onNodeWithTag("filter_active_chip").performScrollTo().performClick().assertIsSelected()
+        summary(R.string.filter_warranty, 3)
+        composeRule.runOnIdle {
+            assertEquals(opened.scope, viewModel.inventoryState.value.scope)
+            assertEquals(opened.generation, viewModel.inventoryState.value.generation)
+        }
+    }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
+    fun warrantySpecificChoicesAreReadableAtLargeArabicText() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        seedWarrantyInventory()
+        val financials = com.example.data.FinancialsRepository(db)
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale = 2f),
+                com.example.ui.screens.LocalFinancialsRepository provides financials,
+                com.example.ui.screens.LocalLicenseToday provides { "2026-12-01" }
+            ) { MyApplicationTheme(darkTheme = true) { TrackoraApp(viewModel) } }
+        }
+        composeRule.onNodeWithTag("nav_assets").performClick()
+        val filters = composeRule.onNodeWithTag("toggle_filters_button")
+        filters.performClick()
+        for ((tag, res) in listOf("filter_warranty_EXPIRED" to R.string.filter_warranty_expired,
+            "filter_warranty_EXPIRING_30" to R.string.filter_warranty_expiring_30)) {
+            val expected = context.getString(res, 1)
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(hasTestTag(tag) and hasText(expected, substring = false))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            val chip = composeRule.onNodeWithTag(tag).performScrollTo()
+                .assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNode(
+                hasText(expected, substring = false) and hasAnyAncestor(hasTestTag(tag)),
+                useUnmergedTree = true
+            ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+                assertTrue(action(layouts))
+            }
+            assertTrue(
+                "Warranty filter label layout: ${layouts.map { "${it.size} / ${it.layoutInput.constraints}" }}",
+                layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow }
+            )
+            chip.performClick().assertIsSelected()
+        }
+        filters.performClick()
+        composeRule.onNodeWithTag("asset_item_W-SOON").assertIsDisplayed()
+        composeRule.onNodeWithTag("asset_item_W-EXPIRED").assertDoesNotExist()
+    }
+
     @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
     fun longArabicAssetCardPreservesExactIdentifiersAndOpensRecord() {
         val scope = viewModel.inventoryState.value.scope

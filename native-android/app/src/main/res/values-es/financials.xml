@@ -36,6 +36,9 @@
     <string name="home_value_totals">Valor contable %1$s de %2$s de costo de compra</string>
     <string name="home_value_warranty">Garantías que vencen en 60 días · %1$d · vencidas · %2$d</string>
     <string name="filter_warranty">Garantía por vencer · %1$d</string>
+    <string name="filter_warranty_label">Garantía</string>
+    <string name="filter_warranty_expired">Garantía vencida · %1$d</string>
+    <string name="filter_warranty_expiring_30">Garantía vence en 30 días o menos · %1$d</string>
     <string name="specs_title">Especificaciones</string>
     <string name="specs_empty">Aún no hay especificaciones.</string>
     <string name="specs_edit">Editar especificaciones</string>

@@ -36,6 +36,9 @@
     <string name="home_value_totals">Valeur comptable %1$s sur %2$s de coût d\'achat</string>
     <string name="home_value_warranty">Garanties se terminant sous 60 jours · %1$d · expirées · %2$d</string>
     <string name="filter_warranty">Garantie bientôt terminée · %1$d</string>
+    <string name="filter_warranty_label">Garantie</string>
+    <string name="filter_warranty_expired">Garantie expirée · %1$d</string>
+    <string name="filter_warranty_expiring_30">Garantie expire sous 30 jours · %1$d</string>
     <string name="specs_title">Caractéristiques</string>
     <string name="specs_empty">Aucune caractéristique pour l\'instant.</string>
     <string name="specs_edit">Modifier les caractéristiques</string>

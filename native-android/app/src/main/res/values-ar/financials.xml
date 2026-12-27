@@ -36,6 +36,9 @@
     <string name="home_value_totals">القيمة الدفترية %1$s من تكلفة شراء %2$s</string>
     <string name="home_value_warranty">ضمانات تنتهي خلال 60 يومًا · %1$d · منتهية · %2$d</string>
     <string name="filter_warranty">ضمان ينتهي · %1$d</string>
+    <string name="filter_warranty_label">الضمان</string>
+    <string name="filter_warranty_expired">ضمان منتهٍ · %1$d</string>
+    <string name="filter_warranty_expiring_30">ضمان ينتهي خلال 30 يومًا · %1$d</string>
     <string name="specs_title">المواصفات</string>
     <string name="specs_empty">لا توجد مواصفات بعد.</string>
     <string name="specs_edit">تعديل المواصفات</string>

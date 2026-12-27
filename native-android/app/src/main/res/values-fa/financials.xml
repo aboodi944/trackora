@@ -36,6 +36,9 @@
     <string name="home_value_totals">ارزش دفتری %1$s از %2$s هزینه خرید</string>
     <string name="home_value_warranty">ضمانت‌هایی که تا ۶۰ روز تمام می‌شوند · %1$d · تمام‌شده · %2$d</string>
     <string name="filter_warranty">ضمانت رو به پایان · %1$d</string>
+    <string name="filter_warranty_label">ضمانت</string>
+    <string name="filter_warranty_expired">ضمانت منقضی‌شده · %1$d</string>
+    <string name="filter_warranty_expiring_30">ضمانت تا ۳۰ روز دیگر · %1$d</string>
     <string name="specs_title">مشخصات</string>
     <string name="specs_empty">هنوز مشخصاتی وجود ندارد.</string>
     <string name="specs_edit">ویرایش مشخصات</string>

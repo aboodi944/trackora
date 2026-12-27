@@ -36,6 +36,9 @@
     <string name="home_value_totals">Book value %1$s of %2$s purchase cost</string>
     <string name="home_value_warranty">Warranties ending within 60 days · %1$d · expired · %2$d</string>
     <string name="filter_warranty">Warranty ending · %1$d</string>
+    <string name="filter_warranty_label">Warranty</string>
+    <string name="filter_warranty_expired">Warranty expired · %1$d</string>
+    <string name="filter_warranty_expiring_30">Warranty due within 30 days · %1$d</string>
     <string name="specs_title">Specifications</string>
     <string name="specs_empty">No specifications yet.</string>
     <string name="specs_edit">Edit specifications</string>
