@@ -69,6 +69,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.luminance
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -83,6 +85,8 @@ import com.example.R
 import com.example.data.AssetAvailability
 import com.example.data.AssetCategory
 import com.example.data.AssetDraft
+import com.example.data.AssetEntity
+import com.example.data.WorkspaceScope
 import com.example.data.AssetValidationError
 import com.example.data.AssetValidator
 import com.example.data.AssetWriteResult
@@ -91,6 +95,9 @@ import com.example.ui.WorkspaceInventoryState
 import kotlin.random.Random
 import com.example.ui.components.labelRes
 import com.example.ui.theme.TrackoraMonoFontFamily
+import com.example.ui.theme.StatusMaintenanceFgDark
+import com.example.ui.theme.StatusMaintenanceFgLight
+import java.util.Locale
 
 // Keep the raw text (including leading zeros). Never act on a QR payload as a URI.
 internal val LocalAssetScanner = staticCompositionLocalOf<suspend (Context) -> String?> {
@@ -141,6 +148,25 @@ internal fun suggestAssetTag(
         if (!occupied[offset]) return "TAG-${10_000 + offset}"
     }
     return null
+}
+
+// Original 1.x serial advisory considered visible (non-deleted) assets only.
+// This is a read-only hint; serials are not unique keys and never get rewritten.
+internal fun duplicateSerialAssetTag(
+    inventory: WorkspaceInventoryState,
+    sessionScope: WorkspaceScope,
+    sessionGeneration: Long,
+    editingId: String?,
+    serialNumber: String
+): String? {
+    if (inventory.scope != sessionScope || inventory.generation != sessionGeneration) return null
+    val key = serialNumber.trim().lowercase(Locale.ROOT)
+    if (key.isEmpty()) return null
+    return inventory.assets.asSequence()
+        .filter { it.workspaceId == sessionScope.id && !it.isArchived && it.id != editingId }
+        .filter { it.serialNumber.trim().lowercase(Locale.ROOT) == key }
+        .minWithOrNull(compareBy<AssetEntity> { it.normalizedTag }.thenBy { it.id })
+        ?.assetTag
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -214,6 +240,10 @@ fun AddEditAssetScreen(
 
     val formSessionGeneration = remember { viewModel.inventoryState.value.generation }
     val formSessionScope = remember { viewModel.inventoryState.value.scope }
+    val inventory by viewModel.inventoryState.collectAsStateWithLifecycle()
+    val duplicateSerialTag = remember(inventory.scope, inventory.generation, inventory.assets, assetId, draft.serialNumber) {
+        duplicateSerialAssetTag(inventory, formSessionScope, formSessionGeneration, assetId, draft.serialNumber)
+    }
 
     val context = LocalContext.current
     val scanner = LocalAssetScanner.current
@@ -560,12 +590,27 @@ fun AddEditAssetScreen(
                             label = { Text(stringResource(R.string.serial_number)) },
                             supportingText = {
                                 val message = scanError?.takeIf { it.first == ScanField.SERIAL }?.second
-                                Text(when {
-                                    message != null -> stringResource(message)
-                                    AssetValidationError.SERIAL_TOO_LONG in lengthErrors -> limitMessage(AssetValidationError.SERIAL_TOO_LONG)
-                                    else -> stringResource(R.string.serial_number_supporting)
-                                },
-                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                                val serialTooLong = AssetValidationError.SERIAL_TOO_LONG in lengthErrors
+                                if (message == null && !serialTooLong && duplicateSerialTag != null) {
+                                    // Isolate the identifier within localized RTL/LTR prose.
+                                    Text(
+                                        text = stringResource(R.string.asset_duplicate_serial_warning, "\u2068$duplicateSerialTag\u2069"),
+                                        modifier = Modifier.fillMaxWidth()
+                                            .testTag("duplicate_serial_warning")
+                                            .semantics { liveRegion = LiveRegionMode.Polite },
+                                        color = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+                                            StatusMaintenanceFgDark else StatusMaintenanceFgLight,
+                                        softWrap = true,
+                                        maxLines = Int.MAX_VALUE
+                                    )
+                                } else {
+                                    Text(when {
+                                        message != null -> stringResource(message)
+                                        serialTooLong -> limitMessage(AssetValidationError.SERIAL_TOO_LONG)
+                                        else -> stringResource(R.string.serial_number_supporting)
+                                    },
+                                        Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                                }
                             },
                             textStyle = TextStyle(fontFamily = TrackoraMonoFontFamily),
                             singleLine = true,

@@ -52,6 +52,10 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
 import com.example.data.AssetDraft
+import com.example.data.AssetEntity
+import com.example.data.AssetValidationError
+import com.example.data.AssetValidator
+import androidx.compose.ui.semantics.LiveRegionMode
 import com.example.data.AssetCategory
 import com.example.data.AssetWriteResult
 import com.example.data.WorkspaceScope
@@ -516,6 +520,115 @@ class TrackoraUiRobolectricTest {
             .fetchSemanticsNode().config[SemanticsProperties.EditableText].text
         assertTrue(generated.matches(Regex("TAG-[1-9][0-9]{4}")))
         composeRule.onNodeWithTag("scan_tag", useUnmergedTree = true).assertWidthIsAtLeast(48.dp)
+    }
+
+    private fun seedSerialFixture(tag: String, serial: String) {
+        val workspace = viewModel.inventoryState.value.scope
+        runBlocking {
+            db.assetDao().insertAsset(AssetEntity(
+                id = tag, workspaceId = workspace.id, assetTag = tag,
+                normalizedTag = AssetValidator.normalizeTag(tag),
+                manufacturer = "Fixture", model = "Device", serialNumber = serial,
+                category = "LAPTOP", availability = "AVAILABLE", createdAt = 0L, updatedAt = 0L
+            ))
+        }
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h800dp")
+    fun duplicateSerialAdvisoryDoesNotBlockSaveAndScanOrLengthErrorsTakePrecedence() {
+        val opened = viewModel.inventoryState.value
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val tooLong = "0".repeat(AssetValidationError.SERIAL_TOO_LONG.limit + 1)
+        seedSerialFixture("DUP-ORIGINAL", "AB-0012")
+        seedSerialFixture("DUP-LONG-FIXTURE", tooLong)
+        val scanner: suspend (Context) -> String? = { "  " }
+        composeRule.setContent {
+            CompositionLocalProvider(com.example.ui.screens.LocalAssetScanner provides scanner) {
+                MyApplicationTheme { TrackoraApp(viewModel) }
+            }
+        }
+        composeRule.onNodeWithTag("home_add_asset_button").performClick()
+        val serial = composeRule.onNodeWithTag("input_serial")
+        val warning = composeRule.onNodeWithTag("duplicate_serial_warning", useUnmergedTree = true)
+        val warningMatcher = hasTestTag("duplicate_serial_warning")
+        warning.assertDoesNotExist()
+        composeRule.onNodeWithTag("input_asset_tag").performScrollTo().performTextInput("DUP-NEW")
+        composeRule.onNodeWithTag("input_manufacturer").performScrollTo().performTextInput("Dell")
+        composeRule.onNodeWithTag("input_model").performScrollTo().performTextInput("Fixture")
+        serial.performScrollTo().performTextInput("ab-0012")
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(warningMatcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        val expected = context.getString(R.string.asset_duplicate_serial_warning, "\u2068DUP-ORIGINAL\u2069")
+        warning.performScrollTo().assertIsDisplayed().assertTextEquals(expected)
+        assertEquals(LiveRegionMode.Polite, warning.fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
+        assertEquals("ab-0012", serial.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        composeRule.onNodeWithTag("scan_serial", useUnmergedTree = true).performScrollTo().performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasText(context.getString(R.string.scan_invalid)), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        warning.assertDoesNotExist()
+        serial.performScrollTo().performTextClearance()
+        serial.performTextInput(tooLong)
+        warning.assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.asset_length_limit, AssetValidationError.SERIAL_TOO_LONG.limit),
+            useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("save_asset_button").performScrollTo().assertIsNotEnabled()
+        serial.performScrollTo().performTextClearance()
+        serial.performTextInput("ab-0012")
+        warning.performScrollTo().assertIsDisplayed().assertTextEquals(expected)
+        composeRule.onNodeWithTag("save_asset_button").performScrollTo().assertIsEnabled().performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("asset_form_identity_section")).fetchSemanticsNodes().isEmpty()
+        }
+        val saved = requireNotNull(runBlocking {
+            db.assetDao().getAssetByNormalizedTag(opened.scope.id, "dup-new")
+        })
+        assertEquals("ab-0012", saved.serialNumber)
+        assertEquals("DUP-NEW", saved.assetTag)
+        assertEquals(opened.scope.id, saved.workspaceId)
+        assertEquals("AB-0012", runBlocking {
+            db.assetDao().getAssetByNormalizedTag(opened.scope.id, "dup-original")
+        }?.serialNumber)
+    }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
+    fun duplicateSerialAdvisoryWrapsAtLargeArabicTextWithoutChangingIdentifier() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        seedSerialFixture("TAG-00001", "000192")
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                MyApplicationTheme(darkTheme = true) { TrackoraApp(viewModel) }
+            }
+        }
+        composeRule.onNodeWithTag("home_add_asset_button").performScrollTo().performClick()
+        val serial = composeRule.onNodeWithTag("input_serial")
+        serial.performScrollTo().performTextInput("000192")
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("duplicate_serial_warning"), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        val warning = composeRule.onNodeWithTag("duplicate_serial_warning", useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed()
+            .assertTextEquals(context.getString(R.string.asset_duplicate_serial_warning, "\u2068TAG-00001\u2069"))
+        val layouts = mutableListOf<TextLayoutResult>()
+        warning.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+            assertTrue(action(layouts))
+        }
+        assertTrue(
+            "Duplicate serial warning layouts: ${layouts.map {
+                "widthOverflow=${it.didOverflowWidth}, heightOverflow=${it.didOverflowHeight}, " +
+                    "size=${it.size}, constraints=${it.layoutInput.constraints}, lines=${it.lineCount}"
+            }}",
+            layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow }
+        )
+        serial.performScrollTo()
+        assertEquals("000192", serial.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        composeRule.onNodeWithTag("scan_serial", useUnmergedTree = true).assertWidthIsAtLeast(48.dp)
+        serial.performTextClearance()
+        warning.assertDoesNotExist()
     }
 
     @Test @Config(qualifiers = "en-w800dp-h900dp")

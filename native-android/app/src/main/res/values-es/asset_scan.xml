@@ -21,4 +21,5 @@
     <string name="label_print_action">Imprimir</string>
     <string name="asset_auto_tag">Generar etiqueta de activo</string>
     <string name="asset_auto_tag_exhausted">No hay etiquetas automáticas disponibles. Introduce una etiqueta única manualmente.</string>
+    <string name="asset_duplicate_serial_warning">Aviso: este número de serie ya se usa en el activo %1$s.</string>
 </resources>

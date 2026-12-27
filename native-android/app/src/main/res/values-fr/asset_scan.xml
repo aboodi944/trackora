@@ -21,4 +21,5 @@
     <string name="label_print_action">Imprimer</string>
     <string name="asset_auto_tag">Générer une étiquette</string>
     <string name="asset_auto_tag_exhausted">Aucune étiquette automatique disponible. Saisissez une étiquette unique manuellement.</string>
+    <string name="asset_duplicate_serial_warning">Attention : ce numéro de série est déjà utilisé par l\'actif %1$s.</string>
 </resources>
