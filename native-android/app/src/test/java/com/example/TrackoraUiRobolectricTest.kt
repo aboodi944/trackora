@@ -1003,18 +1003,26 @@ class TrackoraUiRobolectricTest {
             }
             val chip = composeRule.onNodeWithTag(tag).performScrollTo()
                 .assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
-            val layouts = mutableListOf<TextLayoutResult>()
-            composeRule.onNode(
-                hasText(expected, substring = false) and hasAnyAncestor(hasTestTag(tag)),
-                useUnmergedTree = true
-            ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
-                assertTrue(action(layouts))
+            fun assertReadable() {
+                val layouts = mutableListOf<TextLayoutResult>()
+                composeRule.onNode(
+                    hasText(expected, substring = false) and hasAnyAncestor(hasTestTag(tag)),
+                    useUnmergedTree = true
+                ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+                    assertTrue(action(layouts))
+                }
+                assertTrue(
+                    "Warranty filter ${tag}: bounds=${chip.getUnclippedBoundsInRoot()}, " +
+                        "visible=${chip.fetchSemanticsNode().boundsInRoot}, layouts=${layouts.map {
+                            "widthOverflow=${it.didOverflowWidth}, heightOverflow=${it.didOverflowHeight}, " +
+                                "size=${it.size}, constraints=${it.layoutInput.constraints}, lines=${it.lineCount}"
+                        }}",
+                    layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow }
+                )
             }
-            assertTrue(
-                "Warranty filter label layout: ${layouts.map { "${it.size} / ${it.layoutInput.constraints}" }}",
-                layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow }
-            )
-            chip.performClick().assertIsSelected()
+            assertReadable()
+            chip.performClick().assertIsSelected().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            assertReadable()
         }
         filters.performClick()
         composeRule.onNodeWithTag("asset_item_W-SOON").assertIsDisplayed()
