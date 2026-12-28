@@ -23,6 +23,30 @@ object ReminderRules {
     /** Expired warranties stay on the list for this many days, then drop off. */
     const val WARRANTY_EXPIRED_DAYS = 30L
 
+    /** Scope every typed input before projecting custody IDs. Room already scopes its queries. */
+    fun buildForWorkspace(
+        workspaceId: String,
+        today: String,
+        reservations: List<AssetReservation>,
+        loans: List<CustodyLoan>,
+        activeCustody: List<ActiveCustody>,
+        licenses: List<SoftwareLicense>,
+        stock: List<Consumable>,
+        financials: List<AssetFinancials> = emptyList(),
+        assets: List<AssetEntity> = emptyList()
+    ): List<Reminder> = build(
+        today = today,
+        reservations = reservations.filter { it.workspaceId == workspaceId },
+        loans = loans.filter { it.workspaceId == workspaceId },
+        activeAssignments = activeCustody.asSequence()
+            .filter { it.workspaceId == workspaceId }.map { it.assignmentEventId }.toSet(),
+        licenses = licenses.filter { it.workspaceId == workspaceId },
+        stock = stock.filter { it.workspaceId == workspaceId },
+        financials = financials.filter { it.workspaceId == workspaceId },
+        assets = assets.filter { it.workspaceId == workspaceId }
+    )
+
+    /** Legacy pure entry point: callers must already scope [activeAssignments] to their loans. */
     fun build(
         today: String,
         reservations: List<AssetReservation>,
@@ -57,9 +81,9 @@ object ReminderRules {
                 else -> Unit
             }
         }
-        val liveAssets = assets.filter { !it.isArchived }.associateBy { it.id }
+        val liveAssets = assets.filter { !it.isArchived }.associateBy { it.workspaceId to it.id }
         financials.forEach { f ->
-            val asset = liveAssets[f.assetId] ?: return@forEach
+            val asset = liveAssets[f.workspaceId to f.assetId] ?: return@forEach
             val days = LicenseRules.daysUntil(f.warrantyExpires, today) ?: return@forEach
             when (FinancialRules.warrantyState(f, today)) {
                 WarrantyState.EXPIRED -> if (days >= -WARRANTY_EXPIRED_DAYS) out += Reminder(ReminderKind.WARRANTY,

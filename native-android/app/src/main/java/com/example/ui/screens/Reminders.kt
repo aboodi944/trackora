@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +48,7 @@ import com.example.data.ReminderKind
 import com.example.data.ReminderLevel
 import com.example.data.ReminderRules
 import com.example.ui.AssetViewModel
+import com.example.ui.WorkspaceInventoryState
 
 internal val LocalReminderDatabase = staticCompositionLocalOf<AppDatabase?> { null }
 
@@ -54,10 +56,25 @@ internal val LocalReminderDatabase = staticCompositionLocalOf<AppDatabase?> { nu
 @Composable
 fun RemindersScreen(viewModel: AssetViewModel, onBack: () -> Unit, onOpen: (Reminder) -> Unit) {
     val inventory by viewModel.inventoryState.collectAsStateWithLifecycle()
-    val scope = inventory.scope
     val context = LocalContext.current
     val injected = LocalReminderDatabase.current
     val db = remember(injected, context) { injected ?: AppDatabase.getDatabase(context) }
+    // Recreate collector state, filter and list position together; a new Flow alone
+    // does not clear the previous collectAsStateWithLifecycle value.
+    key(db, inventory.scope.id, inventory.generation) {
+        ScopedRemindersContent(db, inventory, onBack, onOpen)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScopedRemindersContent(
+    db: AppDatabase,
+    inventory: WorkspaceInventoryState,
+    onBack: () -> Unit,
+    onOpen: (Reminder) -> Unit
+) {
+    val scope = inventory.scope
     val todayProvider = LocalLicenseToday.current
     val today = remember(todayProvider) { todayProvider?.invoke() ?: LicenseRules.today() }
     val reservations by remember(db, scope) { db.reservationDao().observe(scope.id) }.collectAsStateWithLifecycle(null)
@@ -69,9 +86,9 @@ fun RemindersScreen(viewModel: AssetViewModel, onBack: () -> Unit, onOpen: (Remi
     var filter by remember(scope) { mutableStateOf<ReminderKind?>(null) }
 
     val loading = listOf(reservations, loans, active, licenses, stock, financials).any { it == null }
-    val all = if (loading) emptyList() else ReminderRules.build(
-        today, reservations.orEmpty(), loans.orEmpty(), active.orEmpty().map { it.assignmentEventId }.toSet(),
-        licenses.orEmpty(), stock.orEmpty(), financials.orEmpty(), inventory.assets.filter { it.workspaceId == scope.id }
+    val all = if (loading) emptyList() else ReminderRules.buildForWorkspace(
+        scope.id, today, reservations.orEmpty(), loans.orEmpty(), active.orEmpty(),
+        licenses.orEmpty(), stock.orEmpty(), financials.orEmpty(), inventory.assets
     )
     val visible = all.filter { filter == null || it.kind == filter }
 
