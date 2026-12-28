@@ -31,8 +31,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 data class WorkspaceSummary(
     val activeCount: Int = 0,
@@ -340,13 +338,9 @@ class AssetViewModel(
     private fun launchInventoryCollector(scope: WorkspaceScope, generation: Long) {
         stopTestSync()
         inventoryCollectorJob?.cancel()
-        inventoryCollectorJob = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-            kotlinx.coroutines.flow.combine(
-                repository.observeAssets(scope.id),
-                repository.observePendingMutationCount(scope.id)
-            ) { assets, pendingCount -> assets to pendingCount }.collect { (assets, pendingCount) ->
-                // Keep the workspace and generation guard on every Room emission so a late
-                // subscription can never repopulate a previous workspace.
+        inventoryCollectorJob = viewModelScope.launch {
+            repository.observeInventorySnapshot(scope.id).collect { (assets, pendingCount) ->
+                // Retry against the latest state. A late Room emission cannot reinstate an old session.
                 _inventoryState.update { current ->
                     if (current.scope == scope && current.generation == generation) {
                         current.copy(assets = assets, pendingMutationCount = pendingCount)
