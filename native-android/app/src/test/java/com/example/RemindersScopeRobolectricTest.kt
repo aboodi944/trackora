@@ -97,13 +97,26 @@ class RemindersScopeRobolectricTest {
         val all = ui.onNodeWithTag("reminders_filter_all")
         val warrantyFilter = ui.onNodeWithTag("reminders_filter_warranty")
 
-        fun waitForScope(scope: WorkspaceScope, title: String, urgentTag: String) {
-            ui.waitUntil(10_000) {
+        fun waitForScope(scope: WorkspaceScope, generation: Long, title: String, urgentTag: String) {
+            try {
+                ui.waitUntil(10_000) {
+                    val state = model.inventoryState.value
+                    state.scope == scope && state.generation == generation &&
+                        state.assets.any { it.id == "shared" && it.workspaceId == scope.id } &&
+                        ui.onAllNodes(hasTestTag(warrantyTag) and hasText(title, substring = false))
+                            .fetchSemanticsNodes().isNotEmpty() &&
+                        ui.onAllNodes(hasTestTag(urgentTag)).fetchSemanticsNodes().isNotEmpty()
+                }
+            } catch (failure: ComposeTimeoutException) {
                 val state = model.inventoryState.value
-                state.scope == scope && state.assets.any { it.id == "shared" && it.workspaceId == scope.id } &&
-                    ui.onAllNodes(hasTestTag(warrantyTag) and hasText(title, substring = false))
-                        .fetchSemanticsNodes().isNotEmpty() &&
-                    ui.onAllNodes(hasTestTag(urgentTag)).fetchSemanticsNodes().isNotEmpty()
+                val tree = runCatching { ui.onRoot(useUnmergedTree = true).printToString() }
+                    .getOrElse { "Unable to read semantics: ${it.message}" }
+                throw AssertionError(
+                    "Reminders expected scope=${scope.id}, generation=$generation, title=$title, urgent=$urgentTag; " +
+                        "actual scope=${state.scope.id}, generation=${state.generation}, " +
+                        "assets=${state.assets.map { "${it.workspaceId}/${it.id}:${it.assetTag}" }}\n$tree",
+                    failure
+                )
             }
             all.assertIsSelected()
             ui.onNodeWithTag("reminders_summary").assertTextEquals("Needs action · 1 · Coming up · 1")
@@ -118,21 +131,29 @@ class RemindersScopeRobolectricTest {
             ui.onNodeWithTag(warrantyTag).assertIsDisplayed()
         }
 
-        waitForScope(a, "000071 · Fixture Device", stockTag)
+        waitForScope(a, initial.generation, "000071 · Fixture Device", stockTag)
         ui.onNodeWithTag(loanTag).assertDoesNotExist()
         selectWarranty()
         ui.onNodeWithTag(stockTag).assertDoesNotExist()
 
-        ui.runOnIdle { model.setWorkspace(b) }
-        waitForScope(b, "000072 · Fixture Device", loanTag)
+        ui.runOnIdle {
+            model.setWorkspace(b)
+            assertEquals(b, model.inventoryState.value.scope)
+            assertEquals(initial.generation + 1L, model.inventoryState.value.generation)
+        }
+        waitForScope(b, initial.generation + 1L, "000072 · Fixture Device", loanTag)
         ui.onNodeWithTag(stockTag).assertDoesNotExist()
         ui.onNodeWithTag(loanTag).assertTextContains("000072 · Guest custodian")
         ui.onNodeWithTag(warrantyTag).performClick()
         ui.runOnIdle { assertEquals("000072 · Fixture Device", opened?.title) }
         selectWarranty()
 
-        ui.runOnIdle { model.setWorkspace(a) }
-        waitForScope(a, "000071 · Fixture Device", stockTag)
+        ui.runOnIdle {
+            model.setWorkspace(a)
+            assertEquals(a, model.inventoryState.value.scope)
+            assertEquals(initial.generation + 2L, model.inventoryState.value.generation)
+        }
+        waitForScope(a, initial.generation + 2L, "000071 · Fixture Device", stockTag)
         ui.onNodeWithTag(loanTag).assertDoesNotExist()
         selectWarranty()
 
@@ -144,7 +165,7 @@ class RemindersScopeRobolectricTest {
             model.setWorkspace(a)
             assertEquals(generation + 2L, model.inventoryState.value.generation)
         }
-        waitForScope(a, "000071 · Fixture Device", stockTag)
+        waitForScope(a, initial.generation + 4L, "000071 · Fixture Device", stockTag)
         ui.onNodeWithTag(loanTag).assertDoesNotExist()
         ui.onNodeWithTag(warrantyTag).performClick()
         ui.runOnIdle {
