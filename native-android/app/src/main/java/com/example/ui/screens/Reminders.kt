@@ -136,7 +136,11 @@ private fun ScopedRemindersContent(
                     ReminderCard(reminder, onOpen = { onOpen(reminder) })
                 }
             }
-        }private fun kindLabel(kind: ReminderKind) = when (kind) {
+        }
+    }
+}
+
+private fun kindLabel(kind: ReminderKind) = when (kind) {
     ReminderKind.PICKUP -> R.string.reminders_kind_pickup
     ReminderKind.LOAN -> R.string.reminders_kind_loan
     ReminderKind.LICENSE -> R.string.reminders_kind_license
