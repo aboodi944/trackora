@@ -341,19 +341,12 @@ class AssetViewModel(
         stopTestSync()
         inventoryCollectorJob?.cancel()
         inventoryCollectorJob = viewModelScope.launch {
-            val initial = repository.readInventorySnapshot(scope.id)
-            // Seed the new workspace synchronously from its exact scope before waiting for Room
-            // invalidations; a late result is discarded if navigation advanced the generation.
-            _inventoryState.update { current ->
-                if (current.scope == scope && current.generation == generation) {
-                    current.copy(
-                        assets = initial.assets,
-                        pendingMutationCount = initial.pendingMutationCount
-                    )
-                } else current
-            }
-            repository.observeInventorySnapshot(scope.id).collect { (assets, pendingCount) ->
-                // Retry against the latest state. A late Room emission cannot reinstate an old session.
+            kotlinx.coroutines.flow.combine(
+                repository.observeAssets(scope.id),
+                repository.observePendingMutationCount(scope.id)
+            ) { assets, pendingCount -> assets to pendingCount }.collect { (assets, pendingCount) ->
+                // Keep the workspace and generation guard on every Room emission so a late
+                // subscription can never repopulate a previous workspace.
                 _inventoryState.update { current ->
                     if (current.scope == scope && current.generation == generation) {
                         current.copy(assets = assets, pendingMutationCount = pendingCount)
