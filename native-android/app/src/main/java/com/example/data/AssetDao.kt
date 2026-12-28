@@ -56,6 +56,13 @@ interface AssetDao {
         "WHERE workspaceId = :workspaceId AND status = 'PENDING') c " +
         "LEFT JOIN (" + DEVICE_ASSETS + ") d ON 1 = 1 " +
         "ORDER BY d.updatedAt DESC, d.assetTag ASC")
+    suspend fun inventorySnapshotOnce(workspaceId: String): List<InventorySnapshotRow>
+
+    @Query("SELECT d.*, c.pendingCount FROM " +
+        "(SELECT COUNT(*) AS pendingCount FROM pending_mutations " +
+        "WHERE workspaceId = :workspaceId AND status = 'PENDING') c " +
+        "LEFT JOIN (" + DEVICE_ASSETS + ") d ON 1 = 1 " +
+        "ORDER BY d.updatedAt DESC, d.assetTag ASC")
     fun inventorySnapshot(workspaceId: String): Flow<List<InventorySnapshotRow>>
 
     @Query(DEVICE_ASSETS + " AND a.id = :id")

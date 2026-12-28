@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class WorkspaceSummary(
     val activeCount: Int = 0,
@@ -339,6 +341,19 @@ class AssetViewModel(
         stopTestSync()
         inventoryCollectorJob?.cancel()
         inventoryCollectorJob = viewModelScope.launch {
+            val initial = withContext(Dispatchers.IO) {
+                repository.readInventorySnapshot(scope.id)
+            }
+            // Seed the new workspace synchronously from its exact scope before waiting for Room
+            // invalidations; a late result is discarded if navigation advanced the generation.
+            _inventoryState.update { current ->
+                if (current.scope == scope && current.generation == generation) {
+                    current.copy(
+                        assets = initial.assets,
+                        pendingMutationCount = initial.pendingMutationCount
+                    )
+                } else current
+            }
             repository.observeInventorySnapshot(scope.id).collect { (assets, pendingCount) ->
                 // Retry against the latest state. A late Room emission cannot reinstate an old session.
                 _inventoryState.update { current ->

@@ -16,13 +16,17 @@ class AssetRepository(
         return assetDao.deviceAssets(workspaceId).map { rows -> rows.map { it.visible() } }
     }
 
+    private fun snapshot(rows: List<InventorySnapshotRow>): InventorySnapshot =
+        InventorySnapshot(
+            assets = rows.mapNotNull { it.asset?.visible() },
+            pendingMutationCount = rows.first().pendingCount
+        )
+
+    suspend fun readInventorySnapshot(workspaceId: String): InventorySnapshot =
+        snapshot(assetDao.inventorySnapshotOnce(workspaceId))
+
     fun observeInventorySnapshot(workspaceId: String): Flow<InventorySnapshot> =
-        assetDao.inventorySnapshot(workspaceId).map { rows ->
-            InventorySnapshot(
-                assets = rows.mapNotNull { it.asset?.visible() },
-                pendingMutationCount = rows.first().pendingCount
-            )
-        }
+        assetDao.inventorySnapshot(workspaceId).map(::snapshot)
 
     fun observeAsset(workspaceId: String, id: String): Flow<AssetEntity?> {
         return assetDao.deviceAsset(workspaceId, id).map { it?.visible() }
