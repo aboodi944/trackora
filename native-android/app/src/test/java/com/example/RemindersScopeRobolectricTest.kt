@@ -116,7 +116,7 @@ class RemindersScopeRobolectricTest {
                         "actual scope=${state.scope.id}, generation=${state.generation}, " +
                         "assets=${state.assets.map { "${it.workspaceId}/${it.id}:${it.assetTag}" }}, " +
                         "dbCount=${runBlocking { db.assetDao().workspaceAssetCount(scope.id) }}, " +
-                        "dbRow=${runBlocking { db.assetDao().deviceRow(scope.id, "shared")?.workspaceId }}\n$tree",
+                        "dbRow=${runBlocking { db.assetDao().deviceRow(scope.id, "shared")?.raw?.workspaceId }}\n$tree",
                     failure
                 )
             }
