@@ -341,9 +341,7 @@ class AssetViewModel(
         stopTestSync()
         inventoryCollectorJob?.cancel()
         inventoryCollectorJob = viewModelScope.launch {
-            val initial = withContext(Dispatchers.IO) {
-                repository.readInventorySnapshot(scope.id)
-            }
+            val initial = repository.readInventorySnapshot(scope.id)
             // Seed the new workspace synchronously from its exact scope before waiting for Room
             // invalidations; a late result is discarded if navigation advanced the generation.
             _inventoryState.update { current ->
