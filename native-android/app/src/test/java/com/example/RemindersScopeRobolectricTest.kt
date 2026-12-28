@@ -48,8 +48,6 @@ class RemindersScopeRobolectricTest {
     @Before fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = AppDatabase.createInMemory(context)
-        model = ViewModelProvider(store, AssetViewModel.provideFactory(
-            AssetRepository(db.assetDao()), FakeAuthGateway()))[AssetViewModel::class.java]
     }
 
     private fun seed() = runBlocking {
@@ -81,6 +79,8 @@ class RemindersScopeRobolectricTest {
 
     @Test fun reminderCardsAndFilterResetOnWorkspaceAndGenerationSwitches() {
         seed()
+        model = ViewModelProvider(store, AssetViewModel.provideFactory(
+            AssetRepository(db.assetDao()), FakeAuthGateway()))[AssetViewModel::class.java]
         var opened: Reminder? = null
         val initial = model.inventoryState.value
         ui.setContent {
