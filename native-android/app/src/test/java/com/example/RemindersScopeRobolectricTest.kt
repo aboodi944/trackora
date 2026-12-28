@@ -14,7 +14,6 @@ import com.example.ui.screens.LocalReminderDatabase
 import com.example.ui.screens.RemindersScreen
 import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -117,7 +116,6 @@ class RemindersScopeRobolectricTest {
                         "actual scope=${state.scope.id}, generation=${state.generation}, " +
                         "assets=${state.assets.map { "${it.workspaceId}/${it.id}:${it.assetTag}" }}, " +
                         "dbCount=${runBlocking { db.assetDao().workspaceAssetCount(scope.id) }}, " +
-                        "deviceRows=${runBlocking { db.assetDao().deviceAssets(scope.id).first().map { it.raw.workspaceId + "/" + it.raw.id } }}, " +
                         "dbRow=${runBlocking { db.assetDao().deviceRow(scope.id, "shared")?.raw?.workspaceId }}\n$tree",
                     failure
                 )
