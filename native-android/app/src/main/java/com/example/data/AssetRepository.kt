@@ -2,6 +2,7 @@ package com.example.data
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import java.util.UUID
 
@@ -23,7 +24,10 @@ class AssetRepository(
         )
 
     suspend fun readInventorySnapshot(workspaceId: String): InventorySnapshot =
-        snapshot(assetDao.inventorySnapshotOnce(workspaceId))
+        InventorySnapshot(
+            assets = assetDao.deviceAssets(workspaceId).first().map { it.visible() },
+            pendingMutationCount = assetDao.observePendingMutationCount(workspaceId).first()
+        )
 
     fun observeInventorySnapshot(workspaceId: String): Flow<InventorySnapshot> =
         assetDao.inventorySnapshot(workspaceId).map(::snapshot)
