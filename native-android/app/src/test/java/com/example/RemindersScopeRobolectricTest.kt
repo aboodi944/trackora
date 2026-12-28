@@ -14,6 +14,7 @@ import com.example.ui.screens.LocalReminderDatabase
 import com.example.ui.screens.RemindersScreen
 import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
