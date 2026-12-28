@@ -128,6 +128,7 @@ private fun ScopedRemindersContent(
                     FilterChip(selected = filter == kind, onClick = { filter = kind },
                         label = { Text(stringResource(kindLabel(kind)) + " · " + all.count { it.kind == kind }) },
                         modifier = Modifier.heightIn(min = 48.dp).testTag("reminders_filter_${kind.name.lowercase()}"))
+                }
             }
             when {
                 loading -> Text(stringResource(R.string.repairs_loading))
