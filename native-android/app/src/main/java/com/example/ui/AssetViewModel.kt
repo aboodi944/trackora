@@ -340,7 +340,7 @@ class AssetViewModel(
     private fun launchInventoryCollector(scope: WorkspaceScope, generation: Long) {
         stopTestSync()
         inventoryCollectorJob?.cancel()
-        inventoryCollectorJob = viewModelScope.launch {
+        inventoryCollectorJob = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             kotlinx.coroutines.flow.combine(
                 repository.observeAssets(scope.id),
                 repository.observePendingMutationCount(scope.id)
