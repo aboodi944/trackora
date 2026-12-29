@@ -10,8 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -110,38 +111,41 @@ private fun ScopedRemindersContent(
             )
         }
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()).testTag("reminders_screen"),
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp).testTag("reminders_screen"),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Text(stringResource(R.string.reminders_summary, all.count { it.level == ReminderLevel.URGENT },
-                    all.count { it.level == ReminderLevel.SOON }), fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(16.dp).testTag("reminders_summary"))
+            item {
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Text(stringResource(R.string.reminders_summary, all.count { it.level == ReminderLevel.URGENT },
+                        all.count { it.level == ReminderLevel.SOON }), fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(16.dp).testTag("reminders_summary"))
+                }
             }
-            Text(stringResource(R.string.reminders_local_notice), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = filter == null, onClick = { filter = null },
-                    label = { Text(stringResource(R.string.reminders_all)) },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("reminders_filter_all"))
-                ReminderKind.entries.forEach { kind ->
-                    FilterChip(selected = filter == kind, onClick = { filter = kind },
-                        label = { Text(stringResource(kindLabel(kind)) + " · " + all.count { it.kind == kind }) },
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("reminders_filter_${kind.name.lowercase()}"))
+            item {
+                Text(stringResource(R.string.reminders_local_notice), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = filter == null, onClick = { filter = null },
+                        label = { Text(stringResource(R.string.reminders_all)) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("reminders_filter_all"))
+                    ReminderKind.entries.forEach { kind ->
+                        FilterChip(selected = filter == kind, onClick = { filter = kind },
+                            label = { Text(stringResource(kindLabel(kind)) + " · " + all.count { it.kind == kind }) },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("reminders_filter_${kind.name.lowercase()}"))
+                    }
                 }
             }
             if (loading) {
-                Text(stringResource(R.string.repairs_loading))
+                item { Text(stringResource(R.string.repairs_loading)) }
             } else if (visible.isEmpty()) {
-                Text(stringResource(R.string.reminders_empty), modifier = Modifier.testTag("reminders_empty"))
+                item { Text(stringResource(R.string.reminders_empty), modifier = Modifier.testTag("reminders_empty")) }
             } else {
-                for (reminder in visible) {
-                    key(reminder.kind, reminder.id) {
-                        ReminderCard(reminder, onOpen = { onOpen(reminder) })
-                    }
+                items(visible, key = { it.kind.name + ":" + it.id }) { reminder ->
+                    ReminderCard(reminder, onOpen = { onOpen(reminder) })
                 }
             }
         }
