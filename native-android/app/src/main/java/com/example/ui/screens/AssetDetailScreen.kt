@@ -292,9 +292,9 @@ fun AssetDetailScreen(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                AssetInfoRow(stringResource(R.string.manufacturer), currentAsset.manufacturer)
-                                AssetInfoRow(stringResource(R.string.model), currentAsset.model)
-                                AssetInfoRow(stringResource(R.string.category), stringResource(category.labelRes()))
+                                AssetInfoField("manufacturer", stringResource(R.string.manufacturer), currentAsset.manufacturer)
+                                AssetInfoField("model", stringResource(R.string.model), currentAsset.model)
+                                AssetInfoField("category", stringResource(R.string.category), stringResource(category.labelRes()))
                             }
                         }
                     }
@@ -505,35 +505,30 @@ private fun AssetIdentityTile(
 }
 
 @Composable
-private fun AssetInfoRow(
+private fun AssetInfoField(
+    field: String,
     label: String,
-    value: String,
-    identifier: Boolean = false,
-    valueTag: String? = null
+    value: String
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top
+    // Keep label and selectable value in natural-height, full-width blocks.
+    // Do not distribute width using parent-data weights on selection containers.
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag("detail_${field}_field"),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(0.9f)
+            modifier = Modifier.fillMaxWidth().testTag("detail_${field}_label")
         )
-        SelectionContainer(modifier = Modifier.weight(1.1f)) {
+        SelectionContainer {
             Text(
                 text = value,
-                style = if (identifier) {
-                    MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr)
-                } else {
-                    MaterialTheme.typography.bodyMedium
-                },
-                fontFamily = if (identifier) TrackoraMonoFontFamily else null,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = (if (valueTag == null) Modifier else Modifier.testTag(valueTag)).fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().testTag("detail_${field}_value")
             )
         }
     }

@@ -1030,6 +1030,85 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("asset_item_W-EXPIRED").assertDoesNotExist()
     }
 
+    @Test @Config(qualifiers = "en-w360dp-h800dp")
+    fun detailInformationFieldsAreCompactAndReadableOnPhone() = checkDetailInformationFields(false)
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
+    fun detailInformationFieldsAreCompactAndReadableAtLargeArabicText() = checkDetailInformationFields(true)
+
+    private fun checkDetailInformationFields(largeArabic: Boolean) {
+        val scope = viewModel.inventoryState.value.scope
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manufacturer = if (largeArabic) "شركة الأجهزة التجريبية" else "Fixture Devices"
+        val model = if (largeArabic) "محطة اختبار طويلة الاسم" else "Model 0042"
+        val saved = runBlocking {
+            val repo = AssetRepository(db.assetDao())
+            assertTrue(repo.createAsset(scope.id, AssetDraft(
+                "00000991", manufacturer, model, "0000042", "Fixture lab",
+                category = AssetCategory.LAPTOP
+            )) is AssetWriteResult.Success)
+            requireNotNull(db.assetDao().getAssetByNormalizedTag(scope.id, "00000991"))
+        }
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(
+                density.density, fontScale = if (largeArabic) 2f else 1f
+            )) {
+                MyApplicationTheme(darkTheme = largeArabic) {
+                    com.example.ui.screens.AssetDetailScreen(viewModel, saved.id, {}, {})
+                }
+            }
+        }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("detail_manufacturer_field")).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("detail_asset_tag_value").assertTextEquals("00000991")
+        composeRule.onNodeWithTag("detail_serial_value").assertTextEquals("0000042")
+        val fields = listOf(
+            Triple("manufacturer", R.string.manufacturer, manufacturer),
+            Triple("model", R.string.model, model),
+            Triple("category", R.string.category, context.getString(R.string.cat_laptop))
+        )
+        for ((index, field) in fields.withIndex()) {
+            val (key, labelRes, value) = field
+            val container = composeRule.onNodeWithTag("detail_${key}_field", useUnmergedTree = true)
+                .performScrollTo().assertIsDisplayed()
+            val label = composeRule.onNodeWithTag("detail_${key}_label", useUnmergedTree = true)
+                .assertIsDisplayed().assertTextEquals(context.getString(labelRes))
+            val text = composeRule.onNodeWithTag("detail_${key}_value", useUnmergedTree = true)
+                .assertIsDisplayed().assertTextEquals(value)
+            val labelBounds = label.getUnclippedBoundsInRoot()
+            val valueBounds = text.getUnclippedBoundsInRoot()
+            val fieldBounds = container.getUnclippedBoundsInRoot()
+            assertTrue("$key label/value vertical gap: $labelBounds / $valueBounds",
+                valueBounds.top >= labelBounds.bottom && valueBounds.top - labelBounds.bottom <= 8.dp)
+            assertTrue("$key field natural height: $fieldBounds",
+                fieldBounds.bottom - fieldBounds.top <=
+                    (labelBounds.bottom - labelBounds.top) + (valueBounds.bottom - valueBounds.top) + 8.dp)
+            if (index > 0) {
+                val previous = composeRule.onNodeWithTag(
+                    "detail_${fields[index - 1].first}_field", useUnmergedTree = true
+                ).getUnclippedBoundsInRoot()
+                assertTrue("$key field spacing: $previous / $fieldBounds",
+                    fieldBounds.top >= previous.bottom && fieldBounds.top - previous.bottom <= 12.dp)
+            }
+            for (node in listOf(label, text)) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+                    assertTrue(action(layouts))
+                }
+                assertTrue("$key layout: ${layouts.map { "size=${it.size}, lines=${it.lineCount}, overflow=${it.hasVisualOverflow}" }}",
+                    layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
+            }
+        }
+        composeRule.onNodeWithTag("print_label_button").performScrollTo()
+            .assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        composeRule.onNodeWithTag("asset_transfer_history_button").performScrollTo().assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(scope, viewModel.inventoryState.value.scope) }
+        val unchanged = requireNotNull(runBlocking { db.assetDao().getAssetByNormalizedTag(scope.id, "00000991") })
+        assertEquals(saved, unchanged)
+    }
+
     @Test @Config(qualifiers = "ar-ldrtl-w360dp-h800dp")
     fun longArabicAssetCardPreservesExactIdentifiersAndOpensRecord() {
         val scope = viewModel.inventoryState.value.scope
