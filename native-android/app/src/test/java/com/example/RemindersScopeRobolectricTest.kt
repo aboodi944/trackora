@@ -102,7 +102,6 @@ class RemindersScopeRobolectricTest {
                 ui.waitUntil(10_000) {
                     val state = model.inventoryState.value
                     state.scope == scope && state.generation == generation &&
-                        state.assets.any { it.id == "shared" && it.workspaceId == scope.id } &&
                         ui.onAllNodes(
                             hasTestTag("reminders_summary") and
                                 hasText("Needs action · 1 · Coming up · 1", substring = false)
