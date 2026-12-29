@@ -103,8 +103,18 @@ class RemindersScopeRobolectricTest {
                     val state = model.inventoryState.value
                     state.scope == scope && state.generation == generation &&
                         state.assets.any { it.id == "shared" && it.workspaceId == scope.id } &&
-                        ui.onAllNodes(hasTestTag(warrantyTag) and hasText(title, substring = false))
-                            .fetchSemanticsNodes().isNotEmpty() &&
+                        ui.onAllNodes(
+                            hasTestTag("reminders_summary") and
+                                hasText("Needs action · 1 · Coming up · 1", substring = false)
+                        ).fetchSemanticsNodes().isNotEmpty()
+                }
+                // The prior filter interaction can leave the LazyColumn positioned on its chip row.
+                // Scroll the real container before asserting a newly scoped card.
+                ui.onNodeWithTag("reminders_screen")
+                    .performScrollToNode(hasTestTag(warrantyTag))
+                ui.waitUntil(10_000) {
+                    ui.onAllNodes(hasTestTag(warrantyTag) and hasText(title, substring = false))
+                        .fetchSemanticsNodes().isNotEmpty() &&
                         ui.onAllNodes(hasTestTag(urgentTag)).fetchSemanticsNodes().isNotEmpty()
                 }
             } catch (failure: ComposeTimeoutException) {
