@@ -139,7 +139,10 @@ private fun ScopedRemindersContent(
                     }
                 }
             }
-            item {
+            item(
+                key = "content:${scope.id}:${inventory.generation}:${loading}:" +
+                    visible.joinToString("|") { "${it.kind.name}:${it.id}:${it.level.name}" }
+            ) {
                 if (loading) {
                     Text(stringResource(R.string.repairs_loading))
                 } else if (visible.isEmpty()) {
