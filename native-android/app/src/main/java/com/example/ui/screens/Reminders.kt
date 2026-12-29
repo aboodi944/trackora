@@ -133,10 +133,12 @@ private fun ScopedRemindersContent(
                         modifier = Modifier.heightIn(min = 48.dp).testTag("reminders_filter_${kind.name.lowercase()}"))
                 }
             }
-            when {
-                loading -> Text(stringResource(R.string.repairs_loading))
-                visible.isEmpty() -> Text(stringResource(R.string.reminders_empty), modifier = Modifier.testTag("reminders_empty"))
-                else -> for (reminder in visible) {
+            if (loading) {
+                Text(stringResource(R.string.repairs_loading))
+            } else if (visible.isEmpty()) {
+                Text(stringResource(R.string.reminders_empty), modifier = Modifier.testTag("reminders_empty"))
+            } else {
+                for (reminder in visible) {
                     key(reminder.kind, reminder.id) {
                         ReminderCard(reminder, onOpen = { onOpen(reminder) })
                     }
