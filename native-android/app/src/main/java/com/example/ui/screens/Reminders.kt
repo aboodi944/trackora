@@ -136,7 +136,7 @@ private fun ScopedRemindersContent(
             when {
                 loading -> Text(stringResource(R.string.repairs_loading))
                 visible.isEmpty() -> Text(stringResource(R.string.reminders_empty), modifier = Modifier.testTag("reminders_empty"))
-                else -> visible.forEach { reminder ->
+                else -> for (reminder in visible) {
                     key(reminder.kind, reminder.id) {
                         ReminderCard(reminder, onOpen = { onOpen(reminder) })
                     }
