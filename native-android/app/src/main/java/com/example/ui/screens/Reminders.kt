@@ -85,13 +85,15 @@ private fun ScopedRemindersContent(
     // Read the inventory from the same scoped Room database as reminder sources. The outer key
     // still resets this collector on workspace or session-generation changes.
     val scopedAssets by remember(db, scope.id, inventory.generation) { db.assetDao().observeAssetsForWorkspace(scope.id) }
-        .collectAsStateWithLifecycle(emptyList())
+        .collectAsStateWithLifecycle<List<AssetEntity>?>(null)
     var filter by remember(scope) { mutableStateOf<ReminderKind?>(null) }
 
-    val loading = listOf(reservations, loans, active, licenses, stock, financials).any { it == null }
+    // Keep the screen in a single coherent snapshot until every scoped source, including
+    // inventory, has emitted. An empty list is a valid workspace result, not a loading signal.
+    val loading = listOf(reservations, loans, active, licenses, stock, financials, scopedAssets).any { it == null }
     val all = if (loading) emptyList() else ReminderRules.buildForWorkspace(
         scope.id, today, reservations.orEmpty(), loans.orEmpty(), active.orEmpty(),
-        licenses.orEmpty(), stock.orEmpty(), financials.orEmpty(), scopedAssets
+        licenses.orEmpty(), stock.orEmpty(), financials.orEmpty(), scopedAssets.orEmpty()
     )
     val visible = all.filter { filter == null || it.kind == filter }
 
