@@ -138,6 +138,60 @@ class AuthWorkspaceRobolectricTest {
         assertEquals("uid_B", sessions.last()()?.uid)
     }
 
+    @Test fun restoredLoginAdoptsEmailWithoutReopeningWorkspace() = withSync("uid_A") { vm, starts, sessions ->
+        val generation = vm.inventoryState.value.generation
+        fakeGateway.listener?.invoke("uid_A", "a@example.com")
+        assertEquals(AssetViewModel.AuthState.SignedIn("a@example.com", "uid_A"), vm.authState.value)
+        assertEquals(WorkspaceScope.Account("uid_A"), vm.inventoryState.value.scope)
+        assertEquals(generation, vm.inventoryState.value.generation)
+        assertEquals(listOf("uid_A"), starts)
+        assertEquals("uid_A", sessions.single()()?.uid)
+    }
+
+    @Test fun laterChecksAndMissingEmailKeepKnownEmail() = withSync { vm, starts, _ ->
+        vm.signInWithGoogle(context) { ok, _ -> assertTrue(ok) }
+        val signedIn = AssetViewModel.AuthState.SignedIn("alpha@example.com", "uid_alpha")
+        val generation = vm.inventoryState.value.generation
+        vm.checkCurrentUser()
+        assertEquals(signedIn, vm.authState.value)
+        // The real gateway reports the UID when Firebase has no email.
+        for (missing in listOf(null, "", " ", "uid_alpha")) {
+            fakeGateway.listener?.invoke("uid_alpha", missing)
+            assertEquals(signedIn, vm.authState.value)
+        }
+        assertEquals(generation, vm.inventoryState.value.generation)
+        assertEquals(listOf("uid_alpha"), starts)
+    }
+
+    @Test fun missingEmailFallsBackToOwnUidAfterAccountSwitch() = withSync("uid_A") { vm, starts, _ ->
+        fakeGateway.listener?.invoke("uid_A", "a@example.com")
+        fakeGateway.currentUid = "uid_B"
+        fakeGateway.listener?.invoke("uid_B", " ")
+        assertEquals(AssetViewModel.AuthState.SignedIn("uid_B", "uid_B"), vm.authState.value)
+        fakeGateway.currentUid = "uid_C"
+        vm.checkCurrentUser()
+        assertEquals(AssetViewModel.AuthState.SignedIn("uid_C", "uid_C"), vm.authState.value)
+        assertEquals(WorkspaceScope.Account("uid_C"), vm.inventoryState.value.scope)
+        assertEquals(listOf("uid_A", "uid_B", "uid_C"), starts)
+    }
+
+    @Test fun delayedCallbackCannotAssignAnotherAccountsEmail() = withSync("uid_A") { vm, starts, _ ->
+        fakeGateway.listener?.invoke("uid_A", "a@example.com")
+        fakeGateway.currentUid = "uid_B"
+        fakeGateway.listener?.invoke("uid_B", "b@example.com")
+        val generation = vm.inventoryState.value.generation
+        fakeGateway.listener?.invoke("uid_A", "a@example.com")
+        assertEquals(AssetViewModel.AuthState.SignedIn("b@example.com", "uid_B"), vm.authState.value)
+        assertEquals(generation, vm.inventoryState.value.generation)
+        assertEquals(listOf("uid_A", "uid_B"), starts)
+
+        vm.signOut(context)
+        fakeGateway.currentUid = "uid_B"
+        fakeGateway.listener?.invoke("uid_B", "b@example.com")
+        assertEquals(AssetViewModel.AuthState.SignedOut, vm.authState.value)
+        assertEquals(WorkspaceScope.DEFAULT, vm.inventoryState.value.scope)
+    }
+
     @Test fun delayedAccountCallbackDoesNotReopenSignedOutWorkspace() = withSync { vm, starts, _ ->
         fakeGateway.listener?.invoke("uid_A", null)
         assertEquals(WorkspaceScope.DEFAULT, vm.inventoryState.value.scope)

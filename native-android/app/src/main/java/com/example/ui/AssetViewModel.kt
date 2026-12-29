@@ -181,6 +181,12 @@ class AssetViewModel(
     private val _authState = MutableStateFlow<AuthState>(AuthState.SignedOut)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
+    /** Falls back to an email already known for this same UID, then to the UID. Never uses another account's. */
+    private fun emailFor(uid: String, reported: String?): String =
+        reported?.takeIf { it.isNotBlank() && it != uid }
+            ?: (_authState.value as? AuthState.SignedIn)?.takeIf { it.uid == uid }?.email
+            ?: uid
+
     private var activeTicket: Long? = null
 
     // Firebase can publish a completed login before its suspended caller resumes.
@@ -272,10 +278,10 @@ class AssetViewModel(
                     return@addAuthStateListener
                 }
                 if (rejectSupersededOwner(uid)) return@addAuthStateListener
-                if (_authState.value !is AuthState.SignedIn || (_authState.value as AuthState.SignedIn).uid != uid) {
-                    _authState.value = AuthState.SignedIn(email ?: uid, uid)
-                    setAuthenticatedWorkspace(uid)
-                }
+                val sameAccount = (_authState.value as? AuthState.SignedIn)?.uid == uid
+                // Startup restores only the UID, so the same account may still need its email.
+                _authState.value = AuthState.SignedIn(emailFor(uid, email), uid)
+                if (!sameAccount) setAuthenticatedWorkspace(uid)
             } else {
                 _authState.value = AuthState.SignedOut
                 if (_inventoryState.value.scope is WorkspaceScope.Account) {
@@ -510,7 +516,7 @@ class AssetViewModel(
         val uid = try { authGateway.getCurrentUserUid() } catch (_: Exception) { null }
         if (rejectSupersededOwner(uid)) return
         if (!uid.isNullOrBlank()) {
-            _authState.value = AuthState.SignedIn(uid, uid)
+            _authState.value = AuthState.SignedIn(emailFor(uid, null), uid)
             setAuthenticatedWorkspace(uid)
         } else {
             _authState.value = AuthState.SignedOut
