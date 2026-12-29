@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.AppDatabase
+import com.example.data.AssetEntity
 import com.example.data.LicenseRules
 import com.example.data.Reminder
 import com.example.data.ReminderKind
