@@ -139,13 +139,17 @@ private fun ScopedRemindersContent(
                     }
                 }
             }
-            if (loading) {
-                item { Text(stringResource(R.string.repairs_loading)) }
-            } else if (visible.isEmpty()) {
-                item { Text(stringResource(R.string.reminders_empty), modifier = Modifier.testTag("reminders_empty")) }
-            } else {
-                items(visible, key = { it.kind.name + ":" + it.id }) { reminder ->
-                    ReminderCard(reminder, onOpen = { onOpen(reminder) })
+            item {
+                if (loading) {
+                    Text(stringResource(R.string.repairs_loading))
+                } else if (visible.isEmpty()) {
+                    Text(stringResource(R.string.reminders_empty), modifier = Modifier.testTag("reminders_empty"))
+                } else {
+                    for (reminder in visible) {
+                        key(reminder.kind, reminder.id) {
+                            ReminderCard(reminder, onOpen = { onOpen(reminder) })
+                        }
+                    }
                 }
             }
         }
