@@ -268,6 +268,67 @@ class AuthWorkspaceRobolectricTest {
         assertTrue(sessions.all { it() == null })
     }
 
+    @Test fun delayedSyncCompletionCannotChangeNewGenerationAfterReturningToSameAccount() {
+        val owner = ViewModelStore()
+        fakeGateway.currentUid = "uid_A"
+        val starts = mutableListOf<String>()
+        val sessions = mutableListOf<() -> com.example.data.OutboxSession?>()
+        val delayedOutcome = CompletableDeferred<com.example.data.SyncOutcome>()
+        var obsoleteTransportFinished = false
+        val factory = AssetViewModel.provideFactory(repository, fakeGateway) { session, current ->
+            assertTrue(current() === session)
+            starts.add(session.uid)
+            sessions.add(current)
+            when (starts.size) {
+                // Model a transport that completes after its caller has canceled the old session.
+                1 -> kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    delayedOutcome.await().also { obsoleteTransportFinished = true }
+                }
+                2 -> com.example.data.SyncOutcome.CHECKED
+                3 -> com.example.data.SyncOutcome.LOCAL_ONLY
+                else -> error("Unexpected sync attempt")
+            }
+        }
+        val vm = ViewModelProvider(owner, factory)[AssetViewModel::class.java]
+        val job = vm.viewModelScope.coroutineContext[Job]
+        try {
+            val firstGeneration = vm.inventoryState.value.generation
+            assertEquals(listOf("uid_A"), starts)
+            assertEquals(AssetViewModel.TestSync.RUNNING, vm.testSync.value)
+
+            fakeGateway.currentUid = "uid_B"
+            fakeGateway.listener?.invoke("uid_B", "b@example.com")
+            assertEquals(WorkspaceScope.Account("uid_B"), vm.inventoryState.value.scope)
+            assertTrue(vm.inventoryState.value.generation > firstGeneration)
+            assertEquals(AssetViewModel.TestSync.CHECKED, vm.testSync.value)
+            assertTrue(sessions[0]() == null)
+
+            fakeGateway.currentUid = "uid_A"
+            fakeGateway.listener?.invoke("uid_A", "a@example.com")
+            val reopened = vm.inventoryState.value
+            assertEquals(WorkspaceScope.Account("uid_A"), reopened.scope)
+            assertTrue(reopened.generation > firstGeneration)
+            assertEquals(listOf("uid_A", "uid_B", "uid_A"), starts)
+            assertEquals(AssetViewModel.TestSync.LOCAL_ONLY, vm.testSync.value)
+            assertTrue(sessions.take(2).all { it() == null })
+            assertEquals("uid_A", sessions[2]()?.uid)
+
+            // The previous A transport must not change the status of the new A generation.
+            delayedOutcome.complete(com.example.data.SyncOutcome.CONFLICT)
+            testDispatcher.scheduler.runCurrent()
+            assertTrue(obsoleteTransportFinished)
+            assertEquals(reopened.scope, vm.inventoryState.value.scope)
+            assertEquals(reopened.generation, vm.inventoryState.value.generation)
+            assertEquals(AssetViewModel.TestSync.LOCAL_ONLY, vm.testSync.value)
+            assertTrue(sessions.take(2).all { it() == null })
+            assertEquals("uid_A", sessions[2]()?.uid)
+        } finally {
+            delayedOutcome.complete(com.example.data.SyncOutcome.CONFLICT)
+            owner.clear()
+            runBlocking { job?.join() }
+        }
+    }
+
     @After
     fun tearDown() {
         // Drain Room collectors before replacing Dispatchers.Main for the next test.
