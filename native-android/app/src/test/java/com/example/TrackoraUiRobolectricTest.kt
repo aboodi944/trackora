@@ -1239,17 +1239,32 @@ class TrackoraUiRobolectricTest {
                 com.example.ui.screens.AssetListScreen(viewModel, {}, {})
             }
         }
-        fun awaitSnapshot(scope: WorkspaceScope, expectedName: String) {
-            composeRule.waitUntil(10_000) {
-                viewModel.inventoryState.value.let {
-                    it.scope == scope && it.currentCustodians.singleOrNull()?.personName == expectedName
-                }
-            }
-        }
         fun tagPresent(tag: String) = composeRule.onAllNodes(hasTestTag("asset_item_$tag")).fetchSemanticsNodes().isNotEmpty()
+        fun awaitSnapshot(scope: WorkspaceScope, expectedGeneration: Long, expectedTag: String, expectedName: String) {
+            try {
+                composeRule.waitUntil(10_000) {
+                    // Read real semantics on each iteration before inspecting the async Room state.
+                    val cardPresent = tagPresent(expectedTag)
+                    val state = viewModel.inventoryState.value
+                    cardPresent && state.scope == scope && state.generation == expectedGeneration &&
+                        state.currentCustodians.singleOrNull()?.let {
+                            it.workspaceId == scope.id && it.assetId == "shared" && it.personName == expectedName
+                        } == true && state.assets.any { it.id == "shared" && it.assetTag == expectedTag }
+                }
+            } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+                val state = viewModel.inventoryState.value
+                throw AssertionError(
+                    "Expected scoped custody fixture: sameScope=${state.scope == scope}, " +
+                        "sameGeneration=${state.generation == expectedGeneration}, " +
+                        "tags=${state.assets.map { it.assetTag }}, " +
+                        "custodians=${state.currentCustodians.map { it.assetId to it.personName }}", failure)
+            }
+            composeRule.onNodeWithTag("asset_item_$expectedTag").assertIsDisplayed()
+        }
         fun waitVisible(tag: String) {
             composeRule.waitUntil(10_000) {
-                viewModel.inventoryState.value.computeFilteredAssets().map { it.assetTag } == listOf(tag) && tagPresent(tag)
+                val present = tagPresent(tag)
+                present && viewModel.inventoryState.value.computeFilteredAssets().map { it.assetTag } == listOf(tag)
             }
             composeRule.onNodeWithTag("asset_item_$tag").assertIsDisplayed()
         }
@@ -1261,16 +1276,15 @@ class TrackoraUiRobolectricTest {
         fun clear() = composeRule.onNodeWithTag("clear_search_button").performClick()
         fun awaitEmpty() {
             composeRule.waitUntil(10_000) {
-                viewModel.inventoryState.value.computeFilteredAssets().isEmpty() &&
-                    composeRule.onAllNodes(hasTestTag("empty_assets_text")).fetchSemanticsNodes().isNotEmpty()
+                val emptyVisible = composeRule.onAllNodes(hasTestTag("empty_assets_text")).fetchSemanticsNodes().isNotEmpty()
+                emptyVisible && viewModel.inventoryState.value.computeFilteredAssets().isEmpty()
             }
             composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
         }
 
-        awaitSnapshot(a, "Alice Fixture")
         val generation = viewModel.inventoryState.value.generation
+        awaitSnapshot(a, generation, "000071", "Alice Fixture")
         search("aLiCe")
-        composeRule.waitUntil(10_000) { viewModel.inventoryState.value.computeFilteredAssets().map { it.assetTag } == listOf("000071") }
         waitVisible("000071")
         composeRule.onNodeWithTag("asset_item_000073").assertDoesNotExist()
         composeRule.onNodeWithText("Alice Fixture").assertDoesNotExist()
@@ -1282,7 +1296,7 @@ class TrackoraUiRobolectricTest {
             assertEquals("", fresh.searchQuery)
             assertTrue(fresh.currentCustodians.isEmpty())
         }
-        awaitSnapshot(b, "Bob Fixture")
+        awaitSnapshot(b, generation + 1L, "000072", "Bob Fixture")
         search("Alice")
         awaitEmpty()
         composeRule.onNodeWithTag("asset_item_000071").assertDoesNotExist()
@@ -1296,7 +1310,7 @@ class TrackoraUiRobolectricTest {
             assertTrue(viewModel.inventoryState.value.currentCustodians.isEmpty())
             assertEquals(generation + 2L, viewModel.inventoryState.value.generation)
         }
-        awaitSnapshot(a, "Alice Fixture")
+        awaitSnapshot(a, generation + 2L, "000071", "Alice Fixture")
         search("Alice")
         waitVisible("000071")
         runBlocking {
@@ -1307,9 +1321,9 @@ class TrackoraUiRobolectricTest {
             }
         }
         awaitEmpty()
+        assertTrue(viewModel.inventoryState.value.currentCustodians.isEmpty())
         clear()
         search("000099")
-        composeRule.waitUntil(10_000) { viewModel.inventoryState.value.computeFilteredAssets().map { it.assetTag } == listOf("000071") }
         waitVisible("000071")
         composeRule.onNodeWithTag("asset_card_serial", useUnmergedTree = true).assertTextEquals("000099")
         composeRule.onNodeWithTag("asset_item_000073").assertDoesNotExist()
