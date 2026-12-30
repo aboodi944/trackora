@@ -17,6 +17,7 @@ import com.example.data.AssetDraft
 import com.example.data.SavedAssetView
 import com.example.data.AssetEntity
 import com.example.data.AssetRepository
+import com.example.data.InventoryCustodianName
 import com.example.data.AssetWriteResult
 import com.example.data.AuthGateway
 import com.example.data.RealAuthGateway
@@ -52,7 +53,8 @@ data class WorkspaceInventoryState(
     val searchQuery: String = "",
     val selectedCategory: AssetCategory? = null,
     val selectedAvailability: AssetAvailability? = null,
-    val showArchived: Boolean = false
+    val showArchived: Boolean = false,
+    val currentCustodians: List<InventoryCustodianName> = emptyList()
 ) {
     fun computeSummary(): WorkspaceSummary {
         val scopedAssets = assets.filter { it.workspaceId == scope.id }
@@ -83,6 +85,10 @@ data class WorkspaceInventoryState(
 
     fun computeFilteredAssets(): List<AssetEntity> {
         val trimmedQuery = searchQuery.trim()
+        val matchingCustodianAssetIds = if (trimmedQuery.isEmpty()) emptySet() else currentCustodians.asSequence()
+            .filter { it.workspaceId == scope.id && it.personName.isNotBlank() &&
+                it.personName.contains(trimmedQuery, ignoreCase = true) }
+            .map { it.assetId }.toSet()
         return assets.filter { asset ->
             val matchesArchive = if (showArchived) asset.isArchived else !asset.isArchived
             val matchesCategory = selectedCategory == null || asset.category == selectedCategory.storageKey
@@ -92,7 +98,9 @@ data class WorkspaceInventoryState(
                 asset.manufacturer.contains(trimmedQuery, ignoreCase = true) ||
                 asset.model.contains(trimmedQuery, ignoreCase = true) ||
                 asset.serialNumber.contains(trimmedQuery, ignoreCase = true) ||
-                asset.location.contains(trimmedQuery, ignoreCase = true)
+                asset.location.contains(trimmedQuery, ignoreCase = true) ||
+                (!asset.isArchived && asset.availability == AssetAvailability.ASSIGNED.storageKey &&
+                    asset.id in matchingCustodianAssetIds)
             asset.workspaceId == scope.id && matchesArchive && matchesCategory && matchesAvailability && matchesQuery
         }
     }
@@ -345,11 +353,11 @@ class AssetViewModel(
         stopTestSync()
         inventoryCollectorJob?.cancel()
         inventoryCollectorJob = viewModelScope.launch {
-            repository.observeInventorySnapshot(scope.id).collect { (assets, pendingCount) ->
+            repository.observeInventorySnapshot(scope.id).collect { (assets, pendingCount, currentCustodians) ->
                 // Retry against the latest state. A late Room emission cannot reinstate an old session.
                 _inventoryState.update { current ->
                     if (current.scope == scope && current.generation == generation) {
-                        current.copy(assets = assets, pendingMutationCount = pendingCount)
+                        current.copy(assets = assets, pendingMutationCount = pendingCount, currentCustodians = currentCustodians)
                     } else current
                 }
             }

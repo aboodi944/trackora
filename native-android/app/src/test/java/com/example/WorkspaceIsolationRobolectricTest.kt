@@ -4,6 +4,11 @@ import android.content.Context
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
+import androidx.room.withTransaction
+import com.example.data.ActiveCustody
+import com.example.data.AssetAvailability
+import com.example.data.CustodyEvent
+import com.example.data.InventoryCustodianName
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
 import com.example.data.AssetDraft
@@ -224,5 +229,93 @@ class WorkspaceIsolationRobolectricTest {
         assertTrue(result is AssetWriteResult.WorkspaceSessionMismatch)
         assertEquals(initialCount, repository.observeAssets(WorkspaceScope.DEFAULT.id).first().size)
         assertEquals(initialMutationCount, repository.getPendingMutations(WorkspaceScope.DEFAULT.id).size)
+    }
+
+    @Test
+    fun inventoryCustodianProjectionRejectsForeignOrBrokenLocksAndReturnedHistory() = runBlocking {
+        val a = WorkspaceScope.DEFAULT
+        val b = WorkspaceScope.GUEST
+        val assets = db.assetDao()
+        val custody = db.custodyDao()
+        db.withTransaction {
+            assets.insertAsset(inventoryCustodianAsset(a, "same", "000071", "000099"))
+            assets.insertAsset(inventoryCustodianAsset(b, "same", "000072", "000098"))
+            for (id in listOf("orphan", "kind", "wrong-person", "wrong-asset", "returned", "blank", "archive")) {
+                assets.insertAsset(inventoryCustodianAsset(a, id, archived = id == "archive"))
+            }
+            suspend fun assign(scope: WorkspaceScope, assetId: String, eventId: String,
+                person: String, name: String, eventAsset: String = assetId,
+                eventPerson: String = person, kind: String = CustodyEvent.ASSIGN) {
+                custody.insertEvent(inventoryCustodianEvent(scope, eventId, eventAsset, eventPerson, name, kind))
+                custody.insertActive(ActiveCustody(scope.id, assetId, eventId, person, 1L))
+            }
+            assign(a, "same", "same-event", "same-person", "Alice Fixture")
+            assign(b, "same", "same-event", "same-person", "Bob Fixture")
+            custody.insertActive(ActiveCustody(a.id, "orphan", "missing", "x", 1L))
+            assign(a, "kind", "kind-event", "x", "Wrong Kind", kind = CustodyEvent.RETURN)
+            assign(a, "wrong-person", "person-event", "x", "Wrong Person", eventPerson = "y")
+            assign(a, "wrong-asset", "asset-event", "x", "Wrong Asset", eventAsset = "same")
+            assign(a, "returned", "stale-event", "x", "Returned Fixture")
+            custody.insertEvent(inventoryCustodianEvent(a, "returned-event", "returned", "x",
+                "Returned Fixture", CustodyEvent.RETURN, "stale-event"))
+            assign(a, "blank", "blank-event", "x", "   ")
+            assign(a, "archive", "archive-event", "x", "Archived Fixture")
+        }
+        val local = repository.readInventorySnapshot(a.id)
+        assertEquals(listOf(InventoryCustodianName(a.id, "same", "Alice Fixture")), local.currentCustodians)
+        assertEquals(local, repository.observeInventorySnapshot(a.id).first())
+        assertEquals(listOf(InventoryCustodianName(b.id, "same", "Bob Fixture")),
+            repository.readInventorySnapshot(b.id).currentCustodians)
+        assertEquals("000099", local.assets.single { it.id == "same" }.serialNumber)
+        assertEquals(AssetAvailability.ASSIGNED.storageKey, local.assets.single { it.id == "same" }.availability)
+        assertEquals(0, local.pendingMutationCount)
+        assertTrue(repository.readInventorySnapshot(WorkspaceScope.Account("empty-custody-fixture").id)
+            .currentCustodians.isEmpty())
+    }
+
+    @Test
+    fun inventoryCustodianProjectionUpdatesAtomicallyOnReturnAndReassignment() = runBlocking {
+        val scope = WorkspaceScope.DEFAULT
+        val custody = db.custodyDao()
+        db.withTransaction {
+            db.assetDao().insertAsset(inventoryCustodianAsset(scope, "shared", "000071"))
+            custody.insertEvent(inventoryCustodianEvent(scope, "first", "shared", "a", "Alice Fixture"))
+            custody.insertActive(ActiveCustody(scope.id, "shared", "first", "a", 1L))
+        }
+        var emitted = false
+        val returned = kotlinx.coroutines.withTimeout(8_000) {
+            repository.observeInventorySnapshot(scope.id).first { snapshot ->
+                if (!emitted) {
+                    emitted = true
+                    assertEquals(AssetAvailability.ASSIGNED.storageKey, snapshot.assets.single().availability)
+                    assertEquals("Alice Fixture", snapshot.currentCustodians.single().personName)
+                    db.withTransaction {
+                        assertEquals(1, custody.finish(scope.id, "shared", "first"))
+                        custody.insertEvent(inventoryCustodianEvent(scope, "return", "shared", "a",
+                            "Alice Fixture", CustodyEvent.RETURN, "first"))
+                    }
+                    false
+                } else snapshot.currentCustodians.isEmpty()
+            }
+        }
+        assertEquals(AssetAvailability.AVAILABLE.storageKey, returned.assets.single().availability)
+        assertTrue(returned.currentCustodians.isEmpty())
+        var emptyEmitted = false
+        val reassigned = kotlinx.coroutines.withTimeout(8_000) {
+            repository.observeInventorySnapshot(scope.id).first { snapshot ->
+                if (!emptyEmitted) {
+                    emptyEmitted = true
+                    assertTrue(snapshot.currentCustodians.isEmpty())
+                    db.withTransaction {
+                        custody.insertEvent(inventoryCustodianEvent(scope, "second", "shared", "b", "Bob Fixture"))
+                        custody.insertActive(ActiveCustody(scope.id, "shared", "second", "b", 2L))
+                    }
+                    false
+                } else snapshot.currentCustodians.isNotEmpty()
+            }
+        }
+        assertEquals(listOf(InventoryCustodianName(scope.id, "shared", "Bob Fixture")), reassigned.currentCustodians)
+        assertEquals(AssetAvailability.ASSIGNED.storageKey, reassigned.assets.single().availability)
+        assertEquals(0, reassigned.pendingMutationCount)
     }
 }

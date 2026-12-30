@@ -6,7 +6,13 @@ import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import java.util.UUID
 
-data class InventorySnapshot(val assets: List<AssetEntity>, val pendingMutationCount: Int)
+data class InventoryCustodianName(val workspaceId: String, val assetId: String, val personName: String)
+
+data class InventorySnapshot(
+    val assets: List<AssetEntity>,
+    val pendingMutationCount: Int,
+    val currentCustodians: List<InventoryCustodianName> = emptyList()
+)
 
 class AssetRepository(
     private val assetDao: AssetDao,
@@ -20,14 +26,16 @@ class AssetRepository(
     private fun snapshot(rows: List<InventorySnapshotRow>): InventorySnapshot =
         InventorySnapshot(
             assets = rows.mapNotNull { it.asset?.visible() },
-            pendingMutationCount = rows.first().pendingCount
+            pendingMutationCount = rows.first().pendingCount,
+            currentCustodians = rows.mapNotNull { row ->
+                val asset = row.asset?.visible() ?: return@mapNotNull null
+                val name = row.currentCustodianName?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                if (asset.isArchived) null else InventoryCustodianName(asset.workspaceId, asset.id, name)
+            }
         )
 
     suspend fun readInventorySnapshot(workspaceId: String): InventorySnapshot =
-        InventorySnapshot(
-            assets = assetDao.deviceAssets(workspaceId).first().map { it.visible() },
-            pendingMutationCount = assetDao.observePendingMutationCount(workspaceId).first()
-        )
+        snapshot(assetDao.inventorySnapshot(workspaceId).first())
 
     fun observeInventorySnapshot(workspaceId: String): Flow<InventorySnapshot> =
         assetDao.inventorySnapshot(workspaceId).map(::snapshot)

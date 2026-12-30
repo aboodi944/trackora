@@ -26,7 +26,8 @@ data class DeviceAsset(
 // nested projection is null only for that single empty-inventory row.
 data class InventorySnapshotRow(
     @androidx.room.Embedded val asset: DeviceAsset?,
-    val pendingCount: Int
+    val pendingCount: Int,
+    val currentCustodianName: String? = null
 )
 
 private const val EVENTS = " FROM pending_mutations m WHERE m.workspaceId = a.workspaceId " +
@@ -49,9 +50,17 @@ interface AssetDao {
     @Query(DEVICE_ASSETS + " ORDER BY a.updatedAt DESC, a.assetTag ASC")
     fun deviceAssets(workspaceId: String): Flow<List<DeviceAsset>>
 
-    // Observe both tables in one SQLite statement, so an atomic asset/outbox
-    // write can never be displayed as a new asset with a stale pending count.
-    @Query("SELECT d.*, c.pendingCount FROM " +
+    // One SQLite snapshot for assets, pending count and the current custody name.
+    // Only the active lock's exact ASSIGN event may contribute a name; project no signatures or notes.
+    @Query("SELECT d.*, c.pendingCount, " +
+        "(SELECT e.personName FROM active_custody ac INNER JOIN custody_events e " +
+        "ON e.workspaceId = ac.workspaceId AND e.id = ac.assignmentEventId " +
+        "AND e.assetId = ac.assetId AND e.personId = ac.personId " +
+        "WHERE ac.workspaceId = d.workspaceId AND ac.assetId = d.id " +
+        "AND e.kind = 'ASSIGN' AND TRIM(e.personName) != '' " +
+        "AND NOT EXISTS (SELECT 1 FROM custody_events r WHERE r.workspaceId = e.workspaceId " +
+        "AND r.assignmentEventId = e.id AND r.assetId = e.assetId AND r.personId = e.personId " +
+        "AND r.kind = 'RETURN') LIMIT 1) AS currentCustodianName FROM " +
         "(SELECT COUNT(*) AS pendingCount FROM pending_mutations " +
         "WHERE workspaceId = :workspaceId AND status = 'PENDING') c " +
         "LEFT JOIN (" + DEVICE_ASSETS + ") d ON 1 = 1 " +

@@ -4,6 +4,9 @@ import android.content.Context
 import com.example.data.SyncOutcome
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelProvider
+import androidx.room.withTransaction
+import com.example.data.ActiveCustody
+import com.example.data.CustodyEvent
 import android.content.res.Configuration
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -1213,5 +1216,103 @@ class TrackoraUiRobolectricTest {
         assertNotEquals(enAppName, arAppName)
         assertTrue(arCtx.getString(R.string.confirm_archive_title).isNotBlank())
         assertTrue(arCtx.getString(R.string.unsaved_changes_title).isNotBlank())
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h800dp")
+    fun currentCustodianSearchFollowsRoomAndWorkspaceGenerationWithoutRenderingTheName() {
+        val a = WorkspaceScope.DEFAULT
+        val b = WorkspaceScope.GUEST
+        viewModel.setWorkspace(a)
+        runBlocking {
+            db.withTransaction {
+                db.assetDao().insertAsset(inventoryCustodianAsset(a, "shared", "000071", "000099"))
+                db.assetDao().insertAsset(inventoryCustodianAsset(a, "other", "000073", "99"))
+                db.assetDao().insertAsset(inventoryCustodianAsset(b, "shared", "000072", "000098"))
+                db.custodyDao().insertEvent(inventoryCustodianEvent(a, "same-event", "shared", "same-person", "Alice Fixture"))
+                db.custodyDao().insertActive(ActiveCustody(a.id, "shared", "same-event", "same-person", 1L))
+                db.custodyDao().insertEvent(inventoryCustodianEvent(b, "same-event", "shared", "same-person", "Bob Fixture"))
+                db.custodyDao().insertActive(ActiveCustody(b.id, "shared", "same-event", "same-person", 1L))
+            }
+        }
+        composeRule.setContent {
+            MyApplicationTheme {
+                com.example.ui.screens.AssetListScreen(viewModel, {}, {})
+            }
+        }
+        fun awaitSnapshot(scope: WorkspaceScope, expectedName: String) {
+            composeRule.waitUntil(10_000) {
+                viewModel.inventoryState.value.let {
+                    it.scope == scope && it.currentCustodians.singleOrNull()?.personName == expectedName
+                }
+            }
+        }
+        fun tagPresent(tag: String) = composeRule.onAllNodes(hasTestTag("asset_item_$tag")).fetchSemanticsNodes().isNotEmpty()
+        fun waitVisible(tag: String) {
+            composeRule.waitUntil(10_000) {
+                viewModel.inventoryState.value.computeFilteredAssets().map { it.assetTag } == listOf(tag) && tagPresent(tag)
+            }
+            composeRule.onNodeWithTag("asset_item_$tag").assertIsDisplayed()
+        }
+        fun search(query: String) {
+            val node = composeRule.onNodeWithTag("search_asset_input")
+            node.performTextInput(query)
+            node.performImeAction()
+        }
+        fun clear() = composeRule.onNodeWithTag("clear_search_button").performClick()
+        fun awaitEmpty() {
+            composeRule.waitUntil(10_000) {
+                viewModel.inventoryState.value.computeFilteredAssets().isEmpty() &&
+                    composeRule.onAllNodes(hasTestTag("empty_assets_text")).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
+        }
+
+        awaitSnapshot(a, "Alice Fixture")
+        val generation = viewModel.inventoryState.value.generation
+        search("aLiCe")
+        composeRule.waitUntil(10_000) { viewModel.inventoryState.value.computeFilteredAssets().map { it.assetTag } == listOf("000071") }
+        waitVisible("000071")
+        composeRule.onNodeWithTag("asset_item_000073").assertDoesNotExist()
+        composeRule.onNodeWithText("Alice Fixture").assertDoesNotExist()
+
+        composeRule.runOnIdle {
+            viewModel.setWorkspace(b)
+            val fresh = viewModel.inventoryState.value
+            assertEquals(generation + 1L, fresh.generation)
+            assertEquals("", fresh.searchQuery)
+            assertTrue(fresh.currentCustodians.isEmpty())
+        }
+        awaitSnapshot(b, "Bob Fixture")
+        search("Alice")
+        awaitEmpty()
+        composeRule.onNodeWithTag("asset_item_000071").assertDoesNotExist()
+        clear()
+        search("bOb")
+        waitVisible("000072")
+        composeRule.onNodeWithText("Bob Fixture").assertDoesNotExist()
+
+        composeRule.runOnIdle {
+            viewModel.setWorkspace(a)
+            assertTrue(viewModel.inventoryState.value.currentCustodians.isEmpty())
+            assertEquals(generation + 2L, viewModel.inventoryState.value.generation)
+        }
+        awaitSnapshot(a, "Alice Fixture")
+        search("Alice")
+        waitVisible("000071")
+        runBlocking {
+            db.withTransaction {
+                assertEquals(1, db.custodyDao().finish(a.id, "shared", "same-event"))
+                db.custodyDao().insertEvent(inventoryCustodianEvent(a, "return", "shared", "same-person",
+                    "Alice Fixture", CustodyEvent.RETURN, "same-event"))
+            }
+        }
+        awaitEmpty()
+        clear()
+        search("000099")
+        composeRule.waitUntil(10_000) { viewModel.inventoryState.value.computeFilteredAssets().map { it.assetTag } == listOf("000071") }
+        waitVisible("000071")
+        composeRule.onNodeWithTag("asset_card_serial", useUnmergedTree = true).assertTextEquals("000099")
+        composeRule.onNodeWithTag("asset_item_000073").assertDoesNotExist()
+        composeRule.onNodeWithTag("asset_item_000072").assertDoesNotExist()
     }
 }
