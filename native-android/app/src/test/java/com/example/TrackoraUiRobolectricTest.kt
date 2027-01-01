@@ -1078,7 +1078,7 @@ class TrackoraUiRobolectricTest {
                 composeRule.onAllNodes(hasTestTag(chipTag) and hasText(expected, substring = false))
                     .fetchSemanticsNodes().isNotEmpty()
             }
-            chip.performScrollTo().assertIsEnabled().assertTextContains(expected)
+            chip.assertIsDisplayed().assertIsEnabled().assertTextContains(expected)
         }
         fun visibleAsset(tag: String) {
             composeRule.onNodeWithTag("asset_list").performScrollToNode(hasTestTag("asset_item_$tag"))
@@ -1093,17 +1093,17 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("search_asset_input").performTextInput("L-TODAY")
         composeRule.onNodeWithTag("search_asset_input").performImeAction()
         composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
-        chip.performScrollTo().assertIsSelected()
+        chip.assertIsDisplayed().assertIsSelected()
         composeRule.onNodeWithTag("clear_search_button").performClick()
         visibleAsset("L-OVERDUE")
 
         composeRule.onNodeWithTag("saved_views_button").performScrollTo().performClick()
         composeRule.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.saved_views_close)).performClick()
-        chip.performScrollTo().assertIsNotSelected()
+        chip.assertIsDisplayed().assertIsNotSelected()
         visibleAsset("L-TODAY")
 
-        chip.performScrollTo().performClick().assertIsSelected()
+        chip.assertIsDisplayed().performClick().assertIsSelected()
         composeRule.onNodeWithTag("filter_archived_chip").performScrollTo().performClick()
         chip.assertDoesNotExist()
         visibleAsset("L-ARCHIVED")
@@ -1157,7 +1157,7 @@ class TrackoraUiRobolectricTest {
             composeRule.onAllNodes(hasTestTag(tag) and hasText(expected, substring = false))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        val chip = composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+        val chip = composeRule.onNodeWithTag(tag).assertIsDisplayed()
             .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         fun assertReadable() {
             val layouts = mutableListOf<TextLayoutResult>()
@@ -1165,12 +1165,19 @@ class TrackoraUiRobolectricTest {
                 useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
                 assertTrue(action(layouts))
             }
-            assertTrue(layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
+            assertTrue(
+                "Overdue label layouts: ${layouts.map {
+                    "size=${it.size}, constraints=${it.layoutInput.constraints}, lines=${it.lineCount}, overflow=${it.hasVisualOverflow}"
+                }}",
+                layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow }
+            )
         }
         assertReadable()
-        chip.performClick().assertIsSelected()
+        chip.performClick().assertIsSelected().assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         assertReadable()
-        chip.performClick().assertIsNotSelected()
+        chip.performClick().assertIsNotSelected().assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         assertReadable()
     }
 
