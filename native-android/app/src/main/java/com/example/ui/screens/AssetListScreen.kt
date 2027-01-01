@@ -640,6 +640,9 @@ fun AssetListScreen(
                     TextButton(
                         onClick = {
                             focusManager.clearFocus()
+                            // Saved views do not persist temporary attention filters. Leave the
+                            // attention result set before opening the separate modal window.
+                            overdueOnly = false
                             showSavedViews = true
                         },
                         modifier = Modifier.testTag("saved_views_button")
@@ -658,15 +661,6 @@ fun AssetListScreen(
                 if (!showArchived && expandedOverdueChip) {
                     OverdueReturnChip(overdueOnly, overdueIds?.size, { overdueOnly = !overdueOnly },
                         modifier = Modifier.fillMaxWidth().widthIn(min = 48.dp), boundedLabel = true)
-                }
-
-                if (showSavedViews) {
-                    // Saved views never store this transient filter. Clear it on dismissal/apply
-                    // so opening the modal does not also animate a changed list underneath it.
-                    SavedViewsDialog(state, viewModel) {
-                        showSavedViews = false
-                        overdueOnly = false
-                    }
                 }
 
                 AnimatedVisibility(
@@ -833,6 +827,17 @@ fun AssetListScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // Dialog is an independent window, not an item in the inventory's measured Column.
+    // Its visibility now invalidates this screen-level branch rather than the list layout.
+    if (showSavedViews) {
+        key(state.scope, state.generation) {
+            SavedViewsDialog(state, viewModel) {
+                showSavedViews = false
+                overdueOnly = false
             }
         }
     }
