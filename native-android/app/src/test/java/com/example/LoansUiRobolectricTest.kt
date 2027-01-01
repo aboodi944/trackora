@@ -76,6 +76,13 @@ class LoansUiRobolectricTest {
             }
             ui.onAllNodes(hasTestTag("loan_error")).assertCountEquals(0)
             ui.onNodeWithTag("loans_notice").assertTextEquals("Return date saved.")
+            // The save notice can precede Room's observable loan-list update.
+            // Wait for the exact new state, then retain the original UI and persistence assertions.
+            ui.waitUntil(10_000) {
+                ui.onAllNodes(hasTestTag("loan_status_assign-1") and
+                    hasText("Return by 2027-01-17 · 7 days left", substring = false),
+                    useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
             ui.onNodeWithTag("loan_status_assign-1", useUnmergedTree = true)
                 .assertTextEquals("Return by 2027-01-17 · 7 days left")
             ui.onNodeWithTag("loans_overdue").assertTextEquals("Overdue · 0")
