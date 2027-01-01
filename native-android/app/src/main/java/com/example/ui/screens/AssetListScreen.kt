@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -60,6 +68,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -76,6 +85,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.combine
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.testTag
@@ -90,6 +100,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.ActiveCustody
+import com.example.data.AppDatabase
+import com.example.data.CustodyLoan
+import com.example.data.LoanRepository
+import com.example.data.LoanRules
+import com.example.data.LoanStanding
 import com.example.data.AssetAvailability
 import com.example.data.AssetCategory
 import com.example.data.AssetEntity
@@ -154,6 +170,59 @@ internal fun inventoryWarrantyIds(
     return InventoryWarrantyIds(ending, expired, expiring30)
 }
 
+/** The original overdue-returns view includes only assigned, non-archived assets whose current
+ * signed custody assignment still owns a valid past-due loan. Never join by tag or serial. */
+internal fun inventoryOverdueIds(
+    state: WorkspaceInventoryState,
+    loans: List<CustodyLoan>,
+    assignments: List<ActiveCustody>,
+    today: String
+): Set<String> {
+    if (state.showArchived || today.isBlank() || LicenseRules.normalizeDate(today) != today) return emptySet()
+    val eligible = state.assets.asSequence().filter {
+        it.workspaceId == state.scope.id && !it.isArchived && it.availability == AssetAvailability.ASSIGNED.storageKey
+    }.map { it.id }.toSet()
+    val active = assignments.asSequence().filter {
+        it.workspaceId == state.scope.id && it.assetId in eligible
+    }.map { it.assetId to it.assignmentEventId }.toSet()
+    return loans.asSequence().filter {
+        it.workspaceId == state.scope.id && (it.assetId to it.assignmentEventId) in active &&
+            it.dueDate.isNotBlank() && LicenseRules.normalizeDate(it.dueDate) == it.dueDate &&
+            LoanRules.standing(it, today) == LoanStanding.OVERDUE
+    }.map { it.assetId }.toSet()
+}
+
+/** Refresh local calendar day on resume and system date/time changes. Test clocks stay injectable. */
+@Composable
+private fun inventoryOverdueToday(): String {
+    val provider = LocalLicenseToday.current
+    if (provider != null) return provider()
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var day by remember(context) { mutableStateOf(LicenseRules.today()) }
+    DisposableEffect(context, lifecycle) {
+        fun refresh() { day = LicenseRules.today() }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) { refresh() }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refresh()
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            context.unregisterReceiver(receiver)
+        }
+    }
+    return day
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssetListScreen(
@@ -183,15 +252,37 @@ fun AssetListScreen(
         inventoryWarrantyIds(state, financialRecords, warrantyToday)
     }
     val selectedWarrantyIds = warrantyIds.forFilter(warrantyFilter)
-    val assets = if (warrantyFilter == InventoryWarrantyFilter.ALL) filteredAssets
-        else filteredAssets.filter { it.id in selectedWarrantyIds }
+    var overdueOnly by remember(state.scope, state.generation, showArchived) { mutableStateOf(false) }
+    val loanContext = LocalContext.current
+    val injectedLoans = LocalLoanRepository.current
+    val loanRepository = remember(loanContext, injectedLoans) {
+        injectedLoans ?: LoanRepository(AppDatabase.getDatabase(loanContext))
+    }
+    // One keyed subscription: discard both previous-session values before a new join.
+    val overdueSnapshot = key(loanRepository, state.scope, state.generation) {
+        val flow = remember {
+            combine(loanRepository.loans(state.scope), loanRepository.assignments(state.scope)) { loans, active ->
+                loans to active
+            }
+        }
+        val snapshot by flow.collectAsStateWithLifecycle(initialValue = null)
+        snapshot
+    }
+    val overdueToday = inventoryOverdueToday()
+    val overdueIds = remember(state.scope, state.generation, state.assets, state.showArchived, overdueSnapshot, overdueToday) {
+        overdueSnapshot?.let { (loans, assignments) -> inventoryOverdueIds(state, loans, assignments, overdueToday) }
+    }
+    val assets = filteredAssets.filter {
+        (warrantyFilter == InventoryWarrantyFilter.ALL || it.id in selectedWarrantyIds) &&
+            (!overdueOnly || it.id in overdueIds.orEmpty())
+    }
     val allWorkspaceAssets = state.assets
 
     var showFilters by remember { mutableStateOf(false) }
     var showSavedViews by remember(state.scope, state.generation) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val hasAdvancedFilter = selectedCategory != null || selectedAvailability != null
-    val hasActiveFilter = hasAdvancedFilter || showArchived || warrantyFilter != InventoryWarrantyFilter.ALL
+    val hasActiveFilter = hasAdvancedFilter || showArchived || warrantyFilter != InventoryWarrantyFilter.ALL || overdueOnly
     val highlightFilters = showFilters || hasActiveFilter
 
     val scope = rememberCoroutineScope()
@@ -487,10 +578,27 @@ fun AssetListScreen(
                     )
                     FilterChip(
                         selected = showArchived,
-                        onClick = { viewModel.setShowArchived(true) },
+                        onClick = { overdueOnly = false; viewModel.setShowArchived(true) },
                         label = { Text(stringResource(R.string.filter_archived)) },
                         modifier = Modifier.testTag("filter_archived_chip")
                     )
+                    if (!showArchived) {
+                        FilterChip(
+                            selected = overdueOnly,
+                            enabled = overdueOnly || overdueIds != null,
+                            onClick = { overdueOnly = !overdueOnly },
+                            label = {
+                                Text(
+                                    text = overdueIds?.let { stringResource(R.string.filter_overdue_returns_count, it.size) }
+                                        ?: stringResource(R.string.filter_overdue_returns),
+                                    softWrap = true,
+                                    maxLines = Int.MAX_VALUE
+                                )
+                            },
+                            modifier = Modifier.widthIn(min = 48.dp, max = 240.dp).heightIn(min = 48.dp)
+                                .testTag("filter_overdue_returns_chip")
+                        )
+                    }
                     // Keeps the existing one-tap combined filter; a specific selection is shown
                     // here as a clearable summary when the advanced panel is collapsed.
                     val displayedWarranty = if (warrantyFilter == InventoryWarrantyFilter.ALL)
@@ -505,7 +613,7 @@ fun AssetListScreen(
                         modifier = Modifier.widthIn(min = 48.dp, max = 240.dp).heightIn(min = 48.dp).testTag("filter_warranty_chip")
                     )
                     TextButton(
-                        onClick = { showSavedViews = true },
+                        onClick = { overdueOnly = false; showSavedViews = true },
                         modifier = Modifier.testTag("saved_views_button")
                     ) {
                         Text(stringResource(R.string.saved_views_title))

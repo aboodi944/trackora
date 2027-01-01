@@ -21,4 +21,6 @@
     <string name="asset_auto_tag">Generate asset tag</string>
     <string name="asset_auto_tag_exhausted">No automatic tags are available. Enter a unique tag manually.</string>
     <string name="asset_duplicate_serial_warning">Warning: this serial number is already used by asset %1$s.</string>
+    <string name="filter_overdue_returns">Overdue returns</string>
+    <string name="filter_overdue_returns_count">Overdue returns · %1$d</string>
 </resources>

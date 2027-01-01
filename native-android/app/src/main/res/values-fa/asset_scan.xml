@@ -22,4 +22,6 @@
     <string name="asset_auto_tag">ایجاد خودکار شناسه دارایی</string>
     <string name="asset_auto_tag_exhausted">شناسه خودکار در دسترس نیست. یک شناسه یکتا به‌صورت دستی وارد کنید.</string>
     <string name="asset_duplicate_serial_warning">هشدار: این شماره سریال قبلاً برای دارایی %1$s استفاده شده است.</string>
+    <string name="filter_overdue_returns">بازگشت‌های معوق</string>
+    <string name="filter_overdue_returns_count">بازگشت‌های معوق · %1$d</string>
 </resources>

@@ -1033,6 +1033,147 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("asset_item_W-EXPIRED").assertDoesNotExist()
     }
 
+    private fun seedOverdueInventory() {
+        val opened = viewModel.inventoryState.value.scope
+        val other = WorkspaceScope.GUEST
+        fun asset(workspace: WorkspaceScope, id: String, tag: String, archived: Boolean = false) =
+            AssetEntity(id = id, workspaceId = workspace.id, assetTag = tag,
+                normalizedTag = AssetValidator.normalizeTag(tag), manufacturer = "Fixture", model = "Device",
+                serialNumber = "000042", category = AssetCategory.LAPTOP.storageKey,
+                availability = com.example.data.AssetAvailability.ASSIGNED.storageKey, isArchived = archived,
+                createdAt = 0L, updatedAt = 0L)
+        runBlocking {
+            suspend fun seed(workspace: WorkspaceScope, id: String, tag: String, due: String, archived: Boolean = false) {
+                db.assetDao().insertAsset(asset(workspace, id, tag, archived))
+                db.loanDao().insert(com.example.data.CustodyLoan(workspace.id, "assign-$id", id, tag,
+                    "Fixture custodian", due, due, 0, 1L, 0L, 0L))
+                db.custodyDao().insertActive(ActiveCustody(workspace.id, id, "assign-$id", "fixture-person", 0L))
+            }
+            seed(opened, "shared", "L-OVERDUE", "2027-01-09")
+            seed(opened, "today", "L-TODAY", "2027-01-10")
+            seed(opened, "archived", "L-ARCHIVED", "2027-01-08", archived = true)
+            if (opened != other) seed(other, "shared", "L-GUEST", "2027-01-10")
+        }
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h900dp")
+    fun overdueReturnsQuickFilterResetsOnSavedViewsArchiveAndWorkspaceGeneration() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val opened = viewModel.inventoryState.value
+        seedOverdueInventory()
+        val loans = com.example.data.LoanRepository(db)
+        val financials = com.example.data.FinancialsRepository(db)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                com.example.ui.screens.LocalLoanRepository provides loans,
+                com.example.ui.screens.LocalFinancialsRepository provides financials,
+                com.example.ui.screens.LocalLicenseToday provides { "2027-01-10" }
+            ) { MyApplicationTheme { com.example.ui.screens.AssetListScreen(viewModel, {}, {}) } }
+        }
+        val chipTag = "filter_overdue_returns_chip"
+        val chip = composeRule.onNodeWithTag(chipTag)
+        fun waitCount(count: Int) {
+            val expected = context.getString(R.string.filter_overdue_returns_count, count)
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(hasTestTag(chipTag) and hasText(expected, substring = false))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            chip.performScrollTo().assertIsEnabled().assertTextContains(expected)
+        }
+        fun visibleAsset(tag: String) {
+            composeRule.onNodeWithTag("asset_list").performScrollToNode(hasTestTag("asset_item_$tag"))
+            composeRule.onNodeWithTag("asset_item_$tag").assertIsDisplayed()
+        }
+        waitCount(1)
+        chip.performClick().assertIsSelected()
+        visibleAsset("L-OVERDUE")
+        composeRule.onNodeWithTag("asset_item_L-TODAY").assertDoesNotExist()
+        composeRule.onNodeWithTag("asset_item_L-ARCHIVED").assertDoesNotExist()
+        composeRule.onNodeWithTag("asset_item_L-GUEST").assertDoesNotExist()
+        composeRule.onNodeWithTag("search_asset_input").performTextInput("L-TODAY")
+        composeRule.onNodeWithTag("search_asset_input").performImeAction()
+        composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
+        chip.performScrollTo().assertIsSelected()
+        composeRule.onNodeWithTag("clear_search_button").performClick()
+        visibleAsset("L-OVERDUE")
+
+        composeRule.onNodeWithTag("saved_views_button").performScrollTo().performClick()
+        composeRule.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.saved_views_close)).performClick()
+        chip.performScrollTo().assertIsNotSelected()
+        visibleAsset("L-TODAY")
+
+        chip.performScrollTo().performClick().assertIsSelected()
+        composeRule.onNodeWithTag("filter_archived_chip").performScrollTo().performClick()
+        chip.assertDoesNotExist()
+        visibleAsset("L-ARCHIVED")
+        composeRule.onNodeWithTag("filter_active_chip").performScrollTo().performClick()
+        waitCount(1)
+        chip.assertIsNotSelected()
+
+        chip.performClick().assertIsSelected()
+        composeRule.runOnIdle { viewModel.setWorkspace(WorkspaceScope.GUEST) }
+        composeRule.waitUntil(10_000) {
+            val current = viewModel.inventoryState.value
+            current.scope == WorkspaceScope.GUEST && current.assets.any { it.assetTag == "L-GUEST" }
+        }
+        waitCount(0)
+        chip.assertIsNotSelected()
+        visibleAsset("L-GUEST")
+        composeRule.onNodeWithTag("asset_item_L-OVERDUE").assertDoesNotExist()
+        composeRule.runOnIdle { viewModel.setWorkspace(opened.scope) }
+        waitCount(1)
+        chip.assertIsNotSelected()
+        chip.performClick().assertIsSelected()
+        val generation = viewModel.inventoryState.value.generation
+        composeRule.runOnIdle {
+            viewModel.setWorkspace(WorkspaceScope.GUEST)
+            viewModel.setWorkspace(opened.scope)
+            assertEquals(generation + 2L, viewModel.inventoryState.value.generation)
+        }
+        waitCount(1)
+        chip.assertIsNotSelected()
+        visibleAsset("L-TODAY")
+    }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h900dp")
+    fun overdueReturnsChipWrapsAndRemainsClearableAtLargeArabicText() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        seedOverdueInventory()
+        val loans = com.example.data.LoanRepository(db)
+        val financials = com.example.data.FinancialsRepository(db)
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale = 2f),
+                com.example.ui.screens.LocalLoanRepository provides loans,
+                com.example.ui.screens.LocalFinancialsRepository provides financials,
+                com.example.ui.screens.LocalLicenseToday provides { "2027-01-10" }
+            ) { MyApplicationTheme(darkTheme = true) { com.example.ui.screens.AssetListScreen(viewModel, {}, {}) } }
+        }
+        val tag = "filter_overdue_returns_chip"
+        val expected = context.getString(R.string.filter_overdue_returns_count, 1)
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag(tag) and hasText(expected, substring = false))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        val chip = composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        fun assertReadable() {
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNode(hasText(expected, substring = false) and hasAnyAncestor(hasTestTag(tag)),
+                useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+                assertTrue(action(layouts))
+            }
+            assertTrue(layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
+        }
+        assertReadable()
+        chip.performClick().assertIsSelected()
+        assertReadable()
+        chip.performClick().assertIsNotSelected()
+        assertReadable()
+    }
+
     @Test @Config(qualifiers = "en-w360dp-h800dp")
     fun detailInformationFieldsAreCompactAndReadableOnPhone() = checkDetailInformationFields(false)
 

@@ -21,4 +21,6 @@
     <string name="asset_auto_tag">إنشاء رمز الأصل تلقائيًا</string>
     <string name="asset_auto_tag_exhausted">لا توجد رموز تلقائية متاحة. أدخل رمزًا فريدًا يدويًا.</string>
     <string name="asset_duplicate_serial_warning">تنبيه: الرقم التسلسلي مستخدم بالفعل في الأصل %1$s.</string>
+    <string name="filter_overdue_returns">إرجاعات متأخرة</string>
+    <string name="filter_overdue_returns_count">إرجاعات متأخرة · %1$d</string>
 </resources>
