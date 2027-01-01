@@ -311,9 +311,12 @@ fun AssetListScreen(
         }
     }
     val expandedOverdueChip = LocalDensity.current.fontScale >= 1.3f
-    val assets = filteredAssets.filter {
-        (warrantyFilter == InventoryWarrantyFilter.ALL || it.id in selectedWarrantyIds) &&
-            (!overdueOnly || it.id in overdueIds.orEmpty())
+    // Retain the same list identity when only overlay/focus state changes.
+    val assets = remember(filteredAssets, warrantyFilter, selectedWarrantyIds, overdueOnly, overdueIds) {
+        filteredAssets.filter {
+            (warrantyFilter == InventoryWarrantyFilter.ALL || it.id in selectedWarrantyIds) &&
+                (!overdueOnly || it.id in overdueIds.orEmpty())
+        }
     }
     val allWorkspaceAssets = state.assets
 
@@ -808,21 +811,26 @@ fun AssetListScreen(
                     }
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .widthIn(max = 600.dp)
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .testTag("asset_list"),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp)
-                ) {
-                    items(items = assets, key = { it.id }) { asset ->
-                        AssetListItemCard(
-                            asset = asset,
-                            onClick = { onNavigateToDetail(asset.id) },
-                            modifier = Modifier.animateItem()
-                        )
+                // An attention-filter toggle is a different result set, not an item deletion.
+                // Start that view at the top and dispose the old list's item animations rather
+                // than carrying its disappearing cards into another view or modal composition.
+                key(state.scope, state.generation, overdueOnly) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .widthIn(max = 600.dp)
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .testTag("asset_list"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp)
+                    ) {
+                        items(items = assets, key = { it.id }) { asset ->
+                            AssetListItemCard(
+                                asset = asset,
+                                onClick = { onNavigateToDetail(asset.id) },
+                                modifier = Modifier.animateItem()
+                            )
+                        }
                     }
                 }
             }
