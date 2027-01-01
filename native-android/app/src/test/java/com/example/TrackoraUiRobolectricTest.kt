@@ -1038,7 +1038,10 @@ class TrackoraUiRobolectricTest {
     }
 
     private fun seedOverdueInventory() {
-        val opened = viewModel.inventoryState.value.scope
+        // Follow the existing scanner fixture: seed before the inventory collector starts.
+        // Keep both workspaces deterministic, even when a previous test changed navigation.
+        store.clear()
+        val opened = WorkspaceScope.DEFAULT
         val other = WorkspaceScope.GUEST
         fun asset(workspace: WorkspaceScope, id: String, tag: String, archived: Boolean = false) =
             AssetEntity(id = id, workspaceId = workspace.id, assetTag = tag,
@@ -1053,18 +1056,24 @@ class TrackoraUiRobolectricTest {
                     "Fixture custodian", due, due, 0, 1L, 0L, 0L))
                 db.custodyDao().insertActive(ActiveCustody(workspace.id, id, "assign-$id", "fixture-person", 0L))
             }
-            seed(opened, "shared", "L-OVERDUE", "2027-01-09")
-            seed(opened, "today", "L-TODAY", "2027-01-10")
-            seed(opened, "archived", "L-ARCHIVED", "2027-01-08", archived = true)
-            if (opened != other) seed(other, "shared", "L-GUEST", "2027-01-10")
+            db.withTransaction {
+                seed(opened, "shared", "L-OVERDUE", "2027-01-09")
+                seed(opened, "today", "L-TODAY", "2027-01-10")
+                seed(opened, "archived", "L-ARCHIVED", "2027-01-08", archived = true)
+                seed(other, "shared", "L-GUEST", "2027-01-10")
+            }
+            assertEquals("L-GUEST", db.assetDao().getAssetById(other.id, "shared")?.assetTag)
+            assertEquals("L-OVERDUE", db.assetDao().getAssetById(opened.id, "shared")?.assetTag)
         }
+        viewModel = ViewModelProvider(store, AssetViewModel.provideFactory(AssetRepository(db.assetDao()), FakeAuthGateway()))[AssetViewModel::class.java]
+        assertEquals(opened, viewModel.inventoryState.value.scope)
     }
 
     @Test @Config(qualifiers = "en-w360dp-h900dp")
     fun overdueReturnsQuickFilterResetsOnArchiveAndWorkspaceGeneration() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val opened = viewModel.inventoryState.value
         seedOverdueInventory()
+        val opened = viewModel.inventoryState.value
         val loans = com.example.data.LoanRepository(db)
         val financials = com.example.data.FinancialsRepository(db)
         composeRule.setContent {
@@ -1109,17 +1118,38 @@ class TrackoraUiRobolectricTest {
         waitCount(1)
         chip.assertIsNotSelected()
 
-        chip.performClick().assertIsSelected()
-        composeRule.runOnIdle { viewModel.setWorkspace(WorkspaceScope.GUEST) }
-        composeRule.waitUntil(10_000) {
-            val current = viewModel.inventoryState.value
-            current.scope == WorkspaceScope.GUEST && current.assets.any { it.assetTag == "L-GUEST" }
+        fun switchTo(scope: WorkspaceScope, expectedTag: String) {
+            val expectedGeneration = viewModel.inventoryState.value.generation + 1L
+            composeRule.runOnIdle {
+                viewModel.setWorkspace(scope)
+                assertEquals(scope, viewModel.inventoryState.value.scope)
+                assertEquals(expectedGeneration, viewModel.inventoryState.value.generation)
+            }
+            try {
+                composeRule.waitUntil(10_000) {
+                    // Read actual semantics first, as in the scoped custody inventory test,
+                    // so the Robolectric UI and Room collector both have a chance to settle.
+                    val cardPresent = composeRule.onAllNodes(hasTestTag("asset_item_$expectedTag"))
+                        .fetchSemanticsNodes().isNotEmpty()
+                    val current = viewModel.inventoryState.value
+                    cardPresent && current.scope == scope && current.generation == expectedGeneration &&
+                        current.assets.any { it.assetTag == expectedTag && it.workspaceId == scope.id } &&
+                        current.assets.all { it.workspaceId == scope.id }
+                }
+            } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+                val actual = viewModel.inventoryState.value
+                throw AssertionError("Expected ${scope.id}/$expectedGeneration/$expectedTag; " +
+                    "actual scope=${actual.scope.id}, generation=${actual.generation}, " +
+                    "assets=${actual.assets.map { it.workspaceId to it.assetTag }}", failure)
+            }
         }
+        chip.performClick().assertIsSelected()
+        switchTo(WorkspaceScope.GUEST, "L-GUEST")
         waitCount(0)
         chip.assertIsNotSelected()
         visibleAsset("L-GUEST")
         composeRule.onNodeWithTag("asset_item_L-OVERDUE").assertDoesNotExist()
-        composeRule.runOnIdle { viewModel.setWorkspace(opened.scope) }
+        switchTo(opened.scope, "L-OVERDUE")
         waitCount(1)
         chip.assertIsNotSelected()
         chip.performClick().assertIsSelected()
@@ -1134,9 +1164,10 @@ class TrackoraUiRobolectricTest {
         visibleAsset("L-TODAY")
     }
 
-    @Test @Config(qualifiers = "en")
+    @Test @Config(qualifiers = "en-w360dp-h900dp")
     fun overdueReturnsSavedViewsApplyAndCloseClearTransientFilter() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        seedOverdueInventory()
         val opened = viewModel.inventoryState.value
         val fixtureView = com.example.data.SavedAssetView(
             "Overdue fixture view " + java.util.UUID.randomUUID().toString().take(8),
@@ -1145,7 +1176,6 @@ class TrackoraUiRobolectricTest {
         val savedViews = com.example.data.SavedAssetViewStore(context)
         assertEquals(com.example.data.ViewSaveResult.SAVED, savedViews.save(opened.scope, fixtureView))
         try {
-            seedOverdueInventory()
             val loans = com.example.data.LoanRepository(db)
             val financials = com.example.data.FinancialsRepository(db)
             // Use the real app navigation host and the established saved-views dialog fixture
@@ -1159,9 +1189,10 @@ class TrackoraUiRobolectricTest {
                 ) { MyApplicationTheme(darkTheme = false) { TrackoraApp(viewModel) } }
             }
             composeRule.waitUntil(10_000) {
+                val navPresent = composeRule.onAllNodes(hasTestTag("nav_assets")).fetchSemanticsNodes().isNotEmpty()
                 val state = viewModel.inventoryState.value
-                state.scope == opened.scope && state.generation == opened.generation &&
-                    state.assets.any { it.assetTag == "L-OVERDUE" }
+                navPresent && state.scope == opened.scope && state.generation == opened.generation &&
+                    state.assets.any { it.assetTag == "L-OVERDUE" && it.workspaceId == opened.scope.id }
             }
             composeRule.onNodeWithTag("nav_assets").assertIsDisplayed().assertIsEnabled()
                 .performSemanticsAction(SemanticsActions.OnClick)
