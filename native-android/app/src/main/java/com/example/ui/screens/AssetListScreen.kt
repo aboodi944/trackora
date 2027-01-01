@@ -80,6 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -223,6 +224,31 @@ private fun inventoryOverdueToday(): String {
     return day
 }
 
+@Composable
+private fun OverdueReturnChip(
+    selected: Boolean,
+    count: Int?,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    boundedLabel: Boolean = false
+) {
+    FilterChip(
+        selected = selected,
+        enabled = selected || count != null,
+        onClick = onClick,
+        label = {
+            Text(
+                text = count?.let { stringResource(R.string.filter_overdue_returns_count, it) }
+                    ?: stringResource(R.string.filter_overdue_returns),
+                modifier = if (boundedLabel) Modifier.fillMaxWidth() else Modifier,
+                softWrap = true,
+                maxLines = Int.MAX_VALUE
+            )
+        },
+        modifier = modifier.heightIn(min = 48.dp).testTag("filter_overdue_returns_chip")
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssetListScreen(
@@ -269,6 +295,7 @@ fun AssetListScreen(
         snapshot
     }
     val overdueToday = inventoryOverdueToday()
+    val expandedOverdueChip = LocalDensity.current.fontScale >= 1.3f
     val overdueIds = remember(state.scope, state.generation, state.assets, state.showArchived, overdueSnapshot, overdueToday) {
         overdueSnapshot?.let { (loans, assignments) -> inventoryOverdueIds(state, loans, assignments, overdueToday) }
     }
@@ -604,27 +631,18 @@ fun AssetListScreen(
                     ) {
                         Text(stringResource(R.string.saved_views_title))
                     }
+                    // Preserve the compact inventory viewport and existing controls at normal text size.
+                    if (!showArchived && !expandedOverdueChip) {
+                        OverdueReturnChip(overdueOnly, overdueIds?.size, { overdueOnly = !overdueOnly },
+                            modifier = Modifier.widthIn(min = 48.dp, max = 240.dp))
+                    }
                 }
 
-                // Keep the attention filter bounded by the actual viewport, rather than a
-                // horizontally scrolling chip's constrained intrinsic label at large font sizes.
-                if (!showArchived) {
-                    FilterChip(
-                        selected = overdueOnly,
-                        enabled = overdueOnly || overdueIds != null,
-                        onClick = { overdueOnly = !overdueOnly },
-                        label = {
-                            Text(
-                                text = overdueIds?.let { stringResource(R.string.filter_overdue_returns_count, it.size) }
-                                    ?: stringResource(R.string.filter_overdue_returns),
-                                modifier = Modifier.fillMaxWidth(),
-                                softWrap = true,
-                                maxLines = Int.MAX_VALUE
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth().widthIn(min = 48.dp).heightIn(min = 48.dp)
-                            .testTag("filter_overdue_returns_chip")
-                    )
+                // For large text the label wraps against the actual viewport, not an intrinsic
+                // constraint of a horizontal scroll container.
+                if (!showArchived && expandedOverdueChip) {
+                    OverdueReturnChip(overdueOnly, overdueIds?.size, { overdueOnly = !overdueOnly },
+                        modifier = Modifier.fillMaxWidth().widthIn(min = 48.dp), boundedLabel = true)
                 }
 
                 if (showSavedViews) {
