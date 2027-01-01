@@ -1061,15 +1061,9 @@ class TrackoraUiRobolectricTest {
     }
 
     @Test @Config(qualifiers = "en-w360dp-h900dp")
-    fun overdueReturnsQuickFilterResetsOnSavedViewsArchiveAndWorkspaceGeneration() {
+    fun overdueReturnsQuickFilterResetsOnArchiveAndWorkspaceGeneration() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val opened = viewModel.inventoryState.value
-        val fixtureView = com.example.data.SavedAssetView(
-            "Overdue fixture view", "L-TODAY", AssetCategory.LAPTOP,
-            com.example.data.AssetAvailability.ASSIGNED, false
-        )
-        val savedViews = com.example.data.SavedAssetViewStore(context)
-        assertEquals(com.example.data.ViewSaveResult.SAVED, savedViews.save(opened.scope, fixtureView))
         seedOverdueInventory()
         val loans = com.example.data.LoanRepository(db)
         val financials = com.example.data.FinancialsRepository(db)
@@ -1077,7 +1071,6 @@ class TrackoraUiRobolectricTest {
             CompositionLocalProvider(
                 com.example.ui.screens.LocalLoanRepository provides loans,
                 com.example.ui.screens.LocalFinancialsRepository provides financials,
-                com.example.ui.screens.LocalSavedViewsIoDispatcher provides kotlinx.coroutines.Dispatchers.Unconfined,
                 com.example.ui.screens.LocalLicenseToday provides { "2027-01-10" }
             ) { MyApplicationTheme { com.example.ui.screens.AssetListScreen(viewModel, {}, {}) } }
         }
@@ -1101,35 +1094,8 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("asset_item_L-TODAY").assertDoesNotExist()
         composeRule.onNodeWithTag("asset_item_L-ARCHIVED").assertDoesNotExist()
         composeRule.onNodeWithTag("asset_item_L-GUEST").assertDoesNotExist()
-        // Match the established saved-view fixture interaction: semantic click with no
-        // pending keyboard focus, and apply an actual device-only synthetic view.
-        composeRule.onNodeWithTag("saved_views_button").performScrollTo()
-            .assertIsDisplayed().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("saved_view_apply_${fixtureView.name}").performScrollTo()
-            .assertIsDisplayed().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
-        chip.performScrollTo().assertIsDisplayed().assertIsNotSelected()
-        visibleAsset("L-TODAY")
-        composeRule.runOnIdle {
-            assertEquals(fixtureView.query, viewModel.inventoryState.value.searchQuery)
-            assertEquals(fixtureView.category, viewModel.inventoryState.value.selectedCategory)
-            assertEquals(fixtureView.availability, viewModel.inventoryState.value.selectedAvailability)
-            viewModel.setSearchQuery("")
-            viewModel.setCategoryFilter(null)
-            viewModel.setAvailabilityFilter(null)
-        }
-
-        chip.performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
-        composeRule.onNodeWithTag("saved_views_button").performScrollTo()
-            .assertIsDisplayed().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
-        composeRule.onNodeWithText(context.getString(R.string.saved_views_close))
-            .assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
-        chip.performScrollTo().assertIsDisplayed().assertIsNotSelected()
-        visibleAsset("L-TODAY")
-
         chip.performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-            .assertWidthIsAtLeast(48.dp).performClick().assertIsSelected()
+            .assertWidthIsAtLeast(48.dp).assertIsSelected()
         composeRule.onNodeWithTag("search_asset_input").performTextInput("L-TODAY")
         composeRule.onNodeWithTag("search_asset_input").performImeAction()
         composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
@@ -1166,7 +1132,87 @@ class TrackoraUiRobolectricTest {
         waitCount(1)
         chip.assertIsNotSelected()
         visibleAsset("L-TODAY")
-        assertTrue(savedViews.remove(opened.scope, fixtureView.name))
+    }
+
+    @Test @Config(qualifiers = "en")
+    fun overdueReturnsSavedViewsApplyAndCloseClearTransientFilter() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val opened = viewModel.inventoryState.value
+        val fixtureView = com.example.data.SavedAssetView(
+            "Overdue fixture view " + java.util.UUID.randomUUID().toString().take(8),
+            "L-TODAY", AssetCategory.LAPTOP, com.example.data.AssetAvailability.ASSIGNED, false
+        )
+        val savedViews = com.example.data.SavedAssetViewStore(context)
+        assertEquals(com.example.data.ViewSaveResult.SAVED, savedViews.save(opened.scope, fixtureView))
+        try {
+            seedOverdueInventory()
+            val loans = com.example.data.LoanRepository(db)
+            val financials = com.example.data.FinancialsRepository(db)
+            // Use the real app navigation host and the established saved-views dialog fixture
+            // configuration. Keep the direct inventory generation test independent of modal windows.
+            composeRule.setContent {
+                CompositionLocalProvider(
+                    com.example.ui.screens.LocalLoanRepository provides loans,
+                    com.example.ui.screens.LocalFinancialsRepository provides financials,
+                    com.example.ui.screens.LocalSavedViewsIoDispatcher provides Dispatchers.Unconfined,
+                    com.example.ui.screens.LocalLicenseToday provides { "2027-01-10" }
+                ) { MyApplicationTheme(darkTheme = false) { TrackoraApp(viewModel) } }
+            }
+            composeRule.waitUntil(10_000) {
+                val state = viewModel.inventoryState.value
+                state.scope == opened.scope && state.generation == opened.generation &&
+                    state.assets.any { it.assetTag == "L-OVERDUE" }
+            }
+            composeRule.onNodeWithTag("nav_assets").assertIsDisplayed().assertIsEnabled()
+                .performSemanticsAction(SemanticsActions.OnClick)
+            val chipTag = "filter_overdue_returns_chip"
+            val count = context.getString(R.string.filter_overdue_returns_count, 1)
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(hasTestTag(chipTag) and hasText(count, substring = false))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            val chip = composeRule.onNodeWithTag(chipTag)
+            fun selectOverdue() {
+                chip.performScrollTo().assertIsDisplayed().assertIsEnabled()
+                    .assertTextContains(count).performSemanticsAction(SemanticsActions.OnClick)
+                chip.assertIsSelected()
+            }
+            fun visibleAsset(tag: String) {
+                composeRule.onNodeWithTag("asset_list").performScrollToNode(hasTestTag("asset_item_$tag"))
+                composeRule.onNodeWithTag("asset_item_$tag").assertIsDisplayed()
+            }
+            fun openSavedViews() {
+                composeRule.onNodeWithTag("saved_views_button").performScrollTo()
+                    .assertIsDisplayed().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+                composeRule.waitForIdle()
+                composeRule.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
+            }
+            selectOverdue()
+            visibleAsset("L-OVERDUE")
+            composeRule.onNodeWithTag("asset_item_L-TODAY").assertDoesNotExist()
+            openSavedViews()
+            composeRule.onNodeWithTag("saved_view_apply_${fixtureView.name}").performScrollTo()
+                .assertIsDisplayed().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+            chip.performScrollTo().assertIsDisplayed().assertIsNotSelected()
+            visibleAsset("L-TODAY")
+            composeRule.runOnIdle {
+                assertEquals(fixtureView.query, viewModel.inventoryState.value.searchQuery)
+                assertEquals(fixtureView.category, viewModel.inventoryState.value.selectedCategory)
+                assertEquals(fixtureView.availability, viewModel.inventoryState.value.selectedAvailability)
+                viewModel.setSearchQuery("")
+                viewModel.setCategoryFilter(null)
+                viewModel.setAvailabilityFilter(null)
+            }
+            selectOverdue()
+            visibleAsset("L-OVERDUE")
+            openSavedViews()
+            composeRule.onNodeWithText(context.getString(R.string.saved_views_close))
+                .assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+            chip.performScrollTo().assertIsDisplayed().assertIsNotSelected()
+            visibleAsset("L-TODAY")
+        } finally {
+            assertTrue(savedViews.remove(opened.scope, fixtureView.name))
+        }
     }
 
     @Test @Config(qualifiers = "ar-ldrtl-w360dp-h900dp")
