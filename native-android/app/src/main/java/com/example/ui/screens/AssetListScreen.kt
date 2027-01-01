@@ -582,23 +582,6 @@ fun AssetListScreen(
                         label = { Text(stringResource(R.string.filter_archived)) },
                         modifier = Modifier.testTag("filter_archived_chip")
                     )
-                    if (!showArchived) {
-                        FilterChip(
-                            selected = overdueOnly,
-                            enabled = overdueOnly || overdueIds != null,
-                            onClick = { overdueOnly = !overdueOnly },
-                            label = {
-                                Text(
-                                    text = overdueIds?.let { stringResource(R.string.filter_overdue_returns_count, it.size) }
-                                        ?: stringResource(R.string.filter_overdue_returns),
-                                    softWrap = true,
-                                    maxLines = Int.MAX_VALUE
-                                )
-                            },
-                            modifier = Modifier.widthIn(min = 48.dp, max = 240.dp).heightIn(min = 48.dp)
-                                .testTag("filter_overdue_returns_chip")
-                        )
-                    }
                     // Keeps the existing one-tap combined filter; a specific selection is shown
                     // here as a clearable summary when the advanced panel is collapsed.
                     val displayedWarranty = if (warrantyFilter == InventoryWarrantyFilter.ALL)
@@ -613,15 +596,44 @@ fun AssetListScreen(
                         modifier = Modifier.widthIn(min = 48.dp, max = 240.dp).heightIn(min = 48.dp).testTag("filter_warranty_chip")
                     )
                     TextButton(
-                        onClick = { overdueOnly = false; showSavedViews = true },
+                        onClick = {
+                            focusManager.clearFocus()
+                            showSavedViews = true
+                        },
                         modifier = Modifier.testTag("saved_views_button")
                     ) {
                         Text(stringResource(R.string.saved_views_title))
                     }
                 }
 
+                // Keep the attention filter bounded by the actual viewport, rather than a
+                // horizontally scrolling chip's constrained intrinsic label at large font sizes.
+                if (!showArchived) {
+                    FilterChip(
+                        selected = overdueOnly,
+                        enabled = overdueOnly || overdueIds != null,
+                        onClick = { overdueOnly = !overdueOnly },
+                        label = {
+                            Text(
+                                text = overdueIds?.let { stringResource(R.string.filter_overdue_returns_count, it.size) }
+                                    ?: stringResource(R.string.filter_overdue_returns),
+                                modifier = Modifier.fillMaxWidth(),
+                                softWrap = true,
+                                maxLines = Int.MAX_VALUE
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth().widthIn(min = 48.dp).heightIn(min = 48.dp)
+                            .testTag("filter_overdue_returns_chip")
+                    )
+                }
+
                 if (showSavedViews) {
-                    SavedViewsDialog(state, viewModel) { showSavedViews = false }
+                    // Saved views never store this transient filter. Clear it on dismissal/apply
+                    // so opening the modal does not also animate a changed list underneath it.
+                    SavedViewsDialog(state, viewModel) {
+                        showSavedViews = false
+                        overdueOnly = false
+                    }
                 }
 
                 AnimatedVisibility(
