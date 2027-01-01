@@ -102,6 +102,9 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       all {
+        // The resource-backed Robolectric suite exceeded the default test JVM heap.
+        // Bound only the test worker, not the Android app or release compilation.
+        it.maxHeapSize = "1g"
         it.systemProperty(
           "robolectric.dependency.repo.url",
           "https://maven-central.storage-download.googleapis.com/maven2"

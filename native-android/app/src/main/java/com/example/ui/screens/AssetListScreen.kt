@@ -171,6 +171,11 @@ internal fun inventoryWarrantyIds(
     return InventoryWarrantyIds(ending, expired, expiring30)
 }
 
+private fun inventoryOverdueEligibleIds(state: WorkspaceInventoryState): Set<String> =
+    if (state.showArchived) emptySet() else state.assets.asSequence().filter {
+        it.workspaceId == state.scope.id && !it.isArchived && it.availability == AssetAvailability.ASSIGNED.storageKey
+    }.map { it.id }.toSet()
+
 /** The original overdue-returns view includes only assigned, non-archived assets whose current
  * signed custody assignment still owns a valid past-due loan. Never join by tag or serial. */
 internal fun inventoryOverdueIds(
@@ -180,9 +185,7 @@ internal fun inventoryOverdueIds(
     today: String
 ): Set<String> {
     if (state.showArchived || today.isBlank() || LicenseRules.normalizeDate(today) != today) return emptySet()
-    val eligible = state.assets.asSequence().filter {
-        it.workspaceId == state.scope.id && !it.isArchived && it.availability == AssetAvailability.ASSIGNED.storageKey
-    }.map { it.id }.toSet()
+    val eligible = inventoryOverdueEligibleIds(state)
     val active = assignments.asSequence().filter {
         it.workspaceId == state.scope.id && it.assetId in eligible
     }.map { it.assetId to it.assignmentEventId }.toSet()
@@ -279,26 +282,35 @@ fun AssetListScreen(
     }
     val selectedWarrantyIds = warrantyIds.forFilter(warrantyFilter)
     var overdueOnly by remember(state.scope, state.generation, showArchived) { mutableStateOf(false) }
-    val loanContext = LocalContext.current
-    val injectedLoans = LocalLoanRepository.current
-    val loanRepository = remember(loanContext, injectedLoans) {
-        injectedLoans ?: LoanRepository(AppDatabase.getDatabase(loanContext))
+    val hasOverdueCandidates = remember(state.scope, state.generation, state.assets, state.showArchived) {
+        inventoryOverdueEligibleIds(state).isNotEmpty()
     }
-    // One keyed subscription: discard both previous-session values before a new join.
-    val overdueSnapshot = key(loanRepository, state.scope, state.generation) {
-        val flow = remember {
-            combine(loanRepository.loans(state.scope), loanRepository.assignments(state.scope)) { loans, active ->
-                loans to active
-            }
+    // No eligible assets means the count is exactly zero. Do not open extra Room observers
+    // or register a clock receiver for empty, available-only or archived inventory.
+    val overdueIds: Set<String>? = if (!hasOverdueCandidates) {
+        emptySet()
+    } else {
+        val loanContext = LocalContext.current
+        val injectedLoans = LocalLoanRepository.current
+        val loanRepository = remember(loanContext, injectedLoans) {
+            injectedLoans ?: LoanRepository(AppDatabase.getDatabase(loanContext))
         }
-        val snapshot by flow.collectAsStateWithLifecycle(initialValue = null)
-        snapshot
+        // One keyed subscription: discard both previous-session values before a new join.
+        val overdueSnapshot = key(loanRepository, state.scope, state.generation) {
+            val flow = remember {
+                combine(loanRepository.loans(state.scope), loanRepository.assignments(state.scope)) { loans, active ->
+                    loans to active
+                }
+            }
+            val snapshot by flow.collectAsStateWithLifecycle(initialValue = null)
+            snapshot
+        }
+        val overdueToday = inventoryOverdueToday()
+        remember(state.scope, state.generation, state.assets, state.showArchived, overdueSnapshot, overdueToday) {
+            overdueSnapshot?.let { (loans, assignments) -> inventoryOverdueIds(state, loans, assignments, overdueToday) }
+        }
     }
-    val overdueToday = inventoryOverdueToday()
     val expandedOverdueChip = LocalDensity.current.fontScale >= 1.3f
-    val overdueIds = remember(state.scope, state.generation, state.assets, state.showArchived, overdueSnapshot, overdueToday) {
-        overdueSnapshot?.let { (loans, assignments) -> inventoryOverdueIds(state, loans, assignments, overdueToday) }
-    }
     val assets = filteredAssets.filter {
         (warrantyFilter == InventoryWarrantyFilter.ALL || it.id in selectedWarrantyIds) &&
             (!overdueOnly || it.id in overdueIds.orEmpty())

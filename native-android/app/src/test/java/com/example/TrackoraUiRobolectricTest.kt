@@ -62,6 +62,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import com.example.data.AssetCategory
 import com.example.data.AssetWriteResult
 import com.example.data.WorkspaceScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -1459,6 +1463,40 @@ class TrackoraUiRobolectricTest {
             composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
         }
 
+        // Observe the reset itself, not the timing of the first authorized Room response.
+        // Main.immediate may already deliver the new scope's rows before setWorkspace returns.
+        fun switchAndAssertReset(scope: WorkspaceScope, expectedGeneration: Long, expectedName: String) {
+            composeRule.runOnIdle {
+                val transitions = mutableListOf<com.example.ui.WorkspaceInventoryState>()
+                val observer = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+                    viewModel.inventoryState.collect { if (it.generation == expectedGeneration) transitions.add(it) }
+                }
+                try {
+                    viewModel.setWorkspace(scope)
+                    val reset = transitions.firstOrNull()
+                        ?: throw AssertionError("Missing synchronous inventory reset for generation $expectedGeneration")
+                    assertEquals(scope, reset.scope)
+                    assertEquals(expectedGeneration, reset.generation)
+                    assertEquals("", reset.searchQuery)
+                    assertTrue("Reset emitted stale custodian rows", reset.currentCustodians.isEmpty())
+                    assertTrue("Reset emitted stale inventory rows", reset.assets.isEmpty())
+                    val current = viewModel.inventoryState.value
+                    assertEquals(scope, current.scope)
+                    assertEquals(expectedGeneration, current.generation)
+                    assertEquals("", current.searchQuery)
+                    // Also reject a foreign/old name even if authorized data loaded synchronously.
+                    (transitions + current).forEach { snapshot ->
+                        assertTrue(snapshot.assets.all { it.workspaceId == scope.id })
+                        assertTrue(snapshot.currentCustodians.all {
+                            it.workspaceId == scope.id && it.assetId == "shared" && it.personName == expectedName
+                        })
+                    }
+                } finally {
+                    observer.cancel()
+                }
+            }
+        }
+
         val generation = viewModel.inventoryState.value.generation
         awaitSnapshot(a, generation, "000071", "Alice Fixture")
         search("aLiCe")
@@ -1466,13 +1504,7 @@ class TrackoraUiRobolectricTest {
         composeRule.onNodeWithTag("asset_item_000073").assertDoesNotExist()
         composeRule.onNodeWithText("Alice Fixture").assertDoesNotExist()
 
-        composeRule.runOnIdle {
-            viewModel.setWorkspace(b)
-            val fresh = viewModel.inventoryState.value
-            assertEquals(generation + 1L, fresh.generation)
-            assertEquals("", fresh.searchQuery)
-            assertTrue(fresh.currentCustodians.isEmpty())
-        }
+        switchAndAssertReset(b, generation + 1L, "Bob Fixture")
         awaitSnapshot(b, generation + 1L, "000072", "Bob Fixture")
         search("Alice")
         awaitEmpty()
@@ -1482,11 +1514,7 @@ class TrackoraUiRobolectricTest {
         waitVisible("000072")
         composeRule.onNodeWithText("Bob Fixture").assertDoesNotExist()
 
-        composeRule.runOnIdle {
-            viewModel.setWorkspace(a)
-            assertTrue(viewModel.inventoryState.value.currentCustodians.isEmpty())
-            assertEquals(generation + 2L, viewModel.inventoryState.value.generation)
-        }
+        switchAndAssertReset(a, generation + 2L, "Alice Fixture")
         awaitSnapshot(a, generation + 2L, "000071", "Alice Fixture")
         search("Alice")
         waitVisible("000071")
