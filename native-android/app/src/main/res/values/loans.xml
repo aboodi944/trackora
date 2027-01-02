@@ -41,4 +41,12 @@
     <string name="loans_error_stale">The loan changed. Refresh the list.</string>
     <string name="loans_error_workspace">The workspace changed. Nothing was saved.</string>
     <string name="loans_error_storage">Loans could not be loaded or saved.</string>
+    <string name="detail_custody_title">Current custody</string>
+    <string name="detail_custody_person">Custodian</string>
+    <string name="detail_custody_due">Return-by date</string>
+    <string name="detail_custody_loading">Loading current custody…</string>
+    <string name="detail_custody_none">No current custody recorded</string>
+    <string name="detail_custody_incomplete">Current custody details are incomplete</string>
+    <string name="detail_custody_unavailable">Current custody could not be loaded</string>
+    <string name="detail_custody_invalid_due">Return date is invalid</string>
 </resources>

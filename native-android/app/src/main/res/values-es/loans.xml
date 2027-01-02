@@ -41,4 +41,12 @@
     <string name="loans_error_stale">El préstamo cambió. Actualiza la lista.</string>
     <string name="loans_error_workspace">El espacio de trabajo cambió. No se guardó nada.</string>
     <string name="loans_error_storage">No se pudieron cargar ni guardar los préstamos.</string>
+    <string name="detail_custody_title">Custodia actual</string>
+    <string name="detail_custody_person">Responsable</string>
+    <string name="detail_custody_due">Fecha de devolución</string>
+    <string name="detail_custody_loading">Cargando custodia actual…</string>
+    <string name="detail_custody_none">No hay custodia actual registrada</string>
+    <string name="detail_custody_incomplete">Los datos de custodia actual están incompletos</string>
+    <string name="detail_custody_unavailable">No se pudo cargar la custodia actual</string>
+    <string name="detail_custody_invalid_due">La fecha de devolución no es válida</string>
 </resources>

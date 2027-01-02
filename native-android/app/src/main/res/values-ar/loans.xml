@@ -41,4 +41,12 @@
     <string name="loans_error_stale">تغيّرت الإعارة. حدّث القائمة.</string>
     <string name="loans_error_workspace">تغيّرت مساحة العمل. لم يُحفظ أي شيء.</string>
     <string name="loans_error_storage">تعذّر تحميل الإعارات أو حفظها.</string>
+    <string name="detail_custody_title">العهدة الحالية</string>
+    <string name="detail_custody_person">صاحب العهدة</string>
+    <string name="detail_custody_due">موعد الإرجاع</string>
+    <string name="detail_custody_loading">جارٍ تحميل العهدة الحالية…</string>
+    <string name="detail_custody_none">لا توجد عهدة حالية مسجلة</string>
+    <string name="detail_custody_incomplete">بيانات العهدة الحالية غير مكتملة</string>
+    <string name="detail_custody_unavailable">تعذّر تحميل العهدة الحالية</string>
+    <string name="detail_custody_invalid_due">موعد الإرجاع غير صالح</string>
 </resources>

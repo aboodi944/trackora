@@ -44,11 +44,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -61,15 +63,22 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.AppDatabase
 import com.example.data.AssetAvailability
+import com.example.data.AssetCurrentCustody
+import com.example.data.LoanRepository
+import com.example.data.LoanRules
 import com.example.data.AssetCategory
 import com.example.data.AssetWriteResult
 import com.example.data.WorkspaceScope
 import com.example.ui.AssetViewModel
+import com.example.ui.WorkspaceInventoryState
 import com.example.ui.components.AvailabilityBadge
 import com.example.ui.components.labelRes
 import com.example.ui.components.nameRes
 import com.example.ui.theme.TrackoraMonoFontFamily
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +88,8 @@ fun AssetDetailScreen(
     onNavigateBack: () -> Unit,
     onNavigateToEdit: (String) -> Unit
 ) {
-    val assetFlow = remember(assetId) { viewModel.observeAsset(assetId) }
+    val opened = remember(viewModel, assetId) { viewModel.inventoryState.value }
+    val assetFlow = remember(viewModel, assetId) { viewModel.observeAsset(assetId) }
     val asset by assetFlow.collectAsStateWithLifecycle(initialValue = null)
 
     var showArchiveDialog by remember { mutableStateOf(false) }
@@ -299,6 +309,10 @@ fun AssetDetailScreen(
                         }
                     }
 
+                    if (currentAsset.id == assetId && currentAsset.workspaceId == opened.scope.id) {
+                        AssetCurrentCustodyCard(viewModel, opened, assetId)
+                    }
+
                     // Group the actual operational actions before the administrative
                     // fields. These are the existing scoped controls, not new routes.
                     Surface(
@@ -468,6 +482,106 @@ fun AssetDetailScreen(
 }
 
 @Composable
+private fun AssetCurrentCustodyCard(
+    viewModel: AssetViewModel,
+    opened: WorkspaceInventoryState,
+    assetId: String
+) {
+    val inventory by viewModel.inventoryState.collectAsStateWithLifecycle()
+    if (inventory.scope != opened.scope || inventory.generation != opened.generation ||
+        !viewModel.isStillOpen(opened)) return
+
+    val context = LocalContext.current
+    val injected = LocalLoanRepository.current
+    val repository = remember(injected, context) { injected ?: LoanRepository(AppDatabase.getDatabase(context)) }
+
+    // A changed generation or asset must discard the old collected value, including A → B → A.
+    key(repository, opened.scope, opened.generation, assetId) {
+        val flow = remember {
+            repository.assetCurrentCustody(opened.scope, assetId)
+                .map { Result.success(it) }
+                .catch { emit(Result.failure(it)) }
+        }
+        val snapshot by flow.collectAsStateWithLifecycle(initialValue = null)
+        val rows = snapshot?.getOrNull()
+        val row = rows?.singleOrNull()?.takeIf {
+            it.workspaceId == opened.scope.id && it.assetId == assetId
+        }
+        val name = row?.personName?.takeIf { it.isNotBlank() }
+        if (viewModel.isStillOpen(opened)) {
+            Card(
+                modifier = Modifier.fillMaxWidth().testTag("detail_custody_card"),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.detail_custody_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.fillMaxWidth().semantics { heading() }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (name == null || row == null) {
+                        val message = when {
+                            snapshot == null -> R.string.detail_custody_loading
+                            rows == null -> R.string.detail_custody_unavailable
+                            rows.isEmpty() -> R.string.detail_custody_none
+                            else -> R.string.detail_custody_incomplete
+                        }
+                        Text(stringResource(message), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().testTag("detail_custody_message"))
+                    } else {
+                        AssetInfoField("custodian", stringResource(R.string.detail_custody_person), name)
+                        row.employeeId?.takeIf { it.isNotBlank() }?.let {
+                            AssetInfoField("custodian_employee", stringResource(R.string.people_id), it, identifier = true)
+                        }
+                        AssetCustodyReturnDate(row)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssetCustodyReturnDate(row: AssetCurrentCustody) {
+    val due = row.dueDate
+    if (due == null) {
+        Text(stringResource(R.string.loans_no_date), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().testTag("detail_custody_due_status"))
+        return
+    }
+    val days = row.returnDays(inventoryAttentionToday())
+    if (days == null) {
+        Text(stringResource(R.string.detail_custody_invalid_due), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().testTag("detail_custody_due_status"))
+        return
+    }
+    AssetInfoField("custody_due", stringResource(R.string.detail_custody_due), due, identifier = true)
+    val status = when {
+        days < 0 -> stringResource(R.string.loans_overdue_by, (-days).toInt())
+        days == 0L -> stringResource(R.string.loans_due_today)
+        else -> stringResource(R.string.loans_days_left, days.toInt())
+    }
+    Text(status,
+        color = when {
+            days < 0L -> MaterialTheme.colorScheme.error
+            days <= LoanRules.DUE_SOON_DAYS -> MaterialTheme.colorScheme.tertiary
+            else -> MaterialTheme.colorScheme.primary
+        },
+        fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.fillMaxWidth().testTag("detail_custody_due_status"))
+}
+
+@Composable
 private fun AssetIdentityTile(
     label: String,
     value: String,
@@ -508,7 +622,8 @@ private fun AssetIdentityTile(
 private fun AssetInfoField(
     field: String,
     label: String,
-    value: String
+    value: String,
+    identifier: Boolean = false
 ) {
     // Keep label and selectable value in natural-height, full-width blocks.
     // Do not distribute width using parent-data weights on selection containers.
@@ -525,7 +640,9 @@ private fun AssetInfoField(
         SelectionContainer {
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodyMedium,
+                style = if (identifier) MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr)
+                    else MaterialTheme.typography.bodyMedium,
+                fontFamily = if (identifier) TrackoraMonoFontFamily else null,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth().testTag("detail_${field}_value")

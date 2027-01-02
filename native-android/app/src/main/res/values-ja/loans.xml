@@ -41,4 +41,12 @@
     <string name="loans_error_stale">貸出が変更されました。一覧を更新してください。</string>
     <string name="loans_error_workspace">ワークスペースが変更されました。何も保存されていません。</string>
     <string name="loans_error_storage">貸出を読み込みまたは保存できませんでした。</string>
+    <string name="detail_custody_title">現在の貸与管理</string>
+    <string name="detail_custody_person">貸与先</string>
+    <string name="detail_custody_due">返却期限</string>
+    <string name="detail_custody_loading">現在の貸与情報を読み込み中…</string>
+    <string name="detail_custody_none">現在の貸与記録はありません</string>
+    <string name="detail_custody_incomplete">現在の貸与情報が不完全です</string>
+    <string name="detail_custody_unavailable">現在の貸与情報を読み込めませんでした</string>
+    <string name="detail_custody_invalid_due">返却期限が無効です</string>
 </resources>

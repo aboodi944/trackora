@@ -124,6 +124,8 @@ class LoanRepository(
     fun loans(scope: WorkspaceScope): Flow<List<CustodyLoan>> = dao.observe(scope.id)
     fun assignments(scope: WorkspaceScope): Flow<List<ActiveCustody>> = db.custodyDao().observeActive(scope.id)
     fun custodyEvents(scope: WorkspaceScope): Flow<List<CustodyEvent>> = db.custodyDao().observeEvents(scope.id)
+    fun assetCurrentCustody(scope: WorkspaceScope, assetId: String): Flow<List<AssetCurrentCustody>> =
+        db.custodyDao().observeAssetCurrentCustody(scope.id, assetId)
 
     /**
      * Sets or moves the return-by date of an active assignment. [expectedRevision] is null for a new

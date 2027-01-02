@@ -41,4 +41,12 @@
     <string name="loans_error_stale">Le prêt a changé. Actualisez la liste.</string>
     <string name="loans_error_workspace">L\'espace de travail a changé. Rien n\'a été enregistré.</string>
     <string name="loans_error_storage">Impossible de charger ou d\'enregistrer les prêts.</string>
+    <string name="detail_custody_title">Prise en charge actuelle</string>
+    <string name="detail_custody_person">Responsable</string>
+    <string name="detail_custody_due">Date de retour</string>
+    <string name="detail_custody_loading">Chargement de la prise en charge actuelle…</string>
+    <string name="detail_custody_none">Aucune prise en charge actuelle enregistrée</string>
+    <string name="detail_custody_incomplete">Les données de prise en charge sont incomplètes</string>
+    <string name="detail_custody_unavailable">Impossible de charger la prise en charge actuelle</string>
+    <string name="detail_custody_invalid_due">La date de retour est invalide</string>
 </resources>

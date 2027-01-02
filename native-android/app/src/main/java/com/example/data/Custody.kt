@@ -48,6 +48,24 @@ data class ActiveCustody(
     val assignedAt: Long
 )
 
+/** Minimal read-only snapshot for one asset's current custody. Missing assignment details stay null. */
+data class AssetCurrentCustody(
+    val workspaceId: String,
+    val assetId: String,
+    val assignmentEventId: String,
+    val personName: String?,
+    val employeeId: String?,
+    val dueDate: String?
+) {
+    /** Only canonical, actual calendar days qualify for return status. */
+    fun returnDays(today: String): Long? {
+        val due = dueDate ?: return null
+        if (due.isEmpty() || LicenseRules.normalizeDate(due) != due ||
+            today.isEmpty() || LicenseRules.normalizeDate(today) != today) return null
+        return LicenseRules.daysUntil(due, today)
+    }
+}
+
 data class CustodyDraft(
     val condition: String = "",
     val notes: String = "",
@@ -88,6 +106,24 @@ interface CustodyDao {
     suspend fun active(workspace: String, asset: String): ActiveCustody?
     @Query("SELECT * FROM active_custody WHERE workspaceId = :workspace ORDER BY assignedAt DESC")
     fun observeActive(workspace: String): Flow<List<ActiveCustody>>
+    // Match only the active lock's exact ASSIGN event, never a returned historical loan.
+    // Keep the lock even if its details are incomplete; do not project signatures or logo data.
+    @Query(
+        """
+        SELECT a.workspaceId, a.assetId, a.assignmentEventId, e.personName, e.employeeId, l.dueDate
+        FROM active_custody a
+        LEFT JOIN custody_events e ON e.workspaceId = a.workspaceId AND e.id = a.assignmentEventId
+            AND e.assetId = a.assetId AND e.personId = a.personId AND e.kind = 'ASSIGN'
+            AND NOT EXISTS (SELECT 1 FROM custody_events r WHERE r.workspaceId = e.workspaceId
+                AND r.assignmentEventId = e.id AND r.assetId = e.assetId AND r.personId = e.personId
+                AND r.kind = 'RETURN')
+        LEFT JOIN custody_loans l ON l.workspaceId = e.workspaceId
+            AND l.assignmentEventId = e.id AND l.assetId = e.assetId
+        WHERE a.workspaceId = :workspace AND a.assetId = :asset
+        """
+    )
+    fun observeAssetCurrentCustody(workspace: String, asset: String): Flow<List<AssetCurrentCustody>>
+
     @Query("SELECT * FROM custody_events WHERE workspaceId = :workspace ORDER BY createdAt DESC, id DESC")
     fun observeEvents(workspace: String): Flow<List<CustodyEvent>>
     @Query("SELECT * FROM custody_events WHERE workspaceId = :workspace AND batchId = :batch ORDER BY assetId, id")

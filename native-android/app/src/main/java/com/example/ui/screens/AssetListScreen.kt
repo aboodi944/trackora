@@ -253,7 +253,7 @@ internal fun inventoryPickupTodayIds(
 
 /** Refresh local calendar day on resume and system date/time changes. Test clocks stay injectable. */
 @Composable
-private fun inventoryAttentionToday(): String {
+internal fun inventoryAttentionToday(): String {
     val provider = LocalLicenseToday.current
     if (provider != null) return provider()
     val context = LocalContext.current
