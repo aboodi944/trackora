@@ -31,4 +31,9 @@
     <string name="filter_local_verification_loading">Consultando los registros de verificación locales…</string>
     <string name="filter_local_verification_error">No se pudieron cargar los registros de verificación locales. Quita el filtro para volver al inventario.</string>
     <string name="filter_local_verification_empty">No hay activos elegibles sin verificación de auditoría en este dispositivo.</string>
+    <string name="inventory_sort_title">Ordenar activos</string>
+    <string name="inventory_sort_summary">Orden: %1$s</string>
+    <string name="inventory_sort_recent">Actualizados recientemente</string>
+    <string name="inventory_sort_tag_asc">Etiqueta (ascendente)</string>
+    <string name="inventory_sort_tag_desc">Etiqueta (descendente)</string>
 </resources>

@@ -31,4 +31,9 @@
     <string name="filter_local_verification_loading">端末内の確認記録を照合中…</string>
     <string name="filter_local_verification_error">端末内の確認記録を読み込めませんでした。フィルターを解除して資産一覧に戻ってください。</string>
     <string name="filter_local_verification_empty">この端末で棚卸確認されていない対象資産はありません。</string>
+    <string name="inventory_sort_title">資産の並べ替え</string>
+    <string name="inventory_sort_summary">並べ替え：%1$s</string>
+    <string name="inventory_sort_recent">最近更新した順</string>
+    <string name="inventory_sort_tag_asc">資産タグ（昇順）</string>
+    <string name="inventory_sort_tag_desc">資産タグ（降順）</string>
 </resources>

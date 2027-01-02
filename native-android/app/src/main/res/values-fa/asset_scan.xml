@@ -31,4 +31,9 @@
     <string name="filter_local_verification_loading">در حال بررسی سوابق تأیید محلی…</string>
     <string name="filter_local_verification_error">بارگذاری سوابق تأیید محلی ممکن نشد. برای بازگشت به دارایی‌ها فیلتر را پاک کنید.</string>
     <string name="filter_local_verification_empty">هیچ دارایی واجد شرایطی بدون تأیید در ممیزی این دستگاه وجود ندارد.</string>
+    <string name="inventory_sort_title">مرتب‌سازی دارایی‌ها</string>
+    <string name="inventory_sort_summary">ترتیب: %1$s</string>
+    <string name="inventory_sort_recent">آخرین به‌روزرسانی</string>
+    <string name="inventory_sort_tag_asc">برچسب دارایی (صعودی)</string>
+    <string name="inventory_sort_tag_desc">برچسب دارایی (نزولی)</string>
 </resources>

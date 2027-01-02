@@ -30,4 +30,9 @@
     <string name="filter_local_verification_loading">Checking local verification records…</string>
     <string name="filter_local_verification_error">Could not load local verification records. Clear the filter to return to inventory.</string>
     <string name="filter_local_verification_empty">No eligible assets without a verified audit on this device.</string>
+    <string name="inventory_sort_title">Sort inventory</string>
+    <string name="inventory_sort_summary">Sort: %1$s</string>
+    <string name="inventory_sort_recent">Recently updated</string>
+    <string name="inventory_sort_tag_asc">Asset tag (ascending)</string>
+    <string name="inventory_sort_tag_desc">Asset tag (descending)</string>
 </resources>

@@ -30,4 +30,9 @@
     <string name="filter_local_verification_loading">جارٍ فحص سجلات التحقق المحلية…</string>
     <string name="filter_local_verification_error">تعذر تحميل سجلات التحقق المحلية. ألغِ الفلتر للعودة إلى الأصول.</string>
     <string name="filter_local_verification_empty">لا توجد أصول مؤهلة لم يتم التحقق منها في جرد على هذا الجهاز.</string>
+    <string name="inventory_sort_title">ترتيب الأصول</string>
+    <string name="inventory_sort_summary">الترتيب: %1$s</string>
+    <string name="inventory_sort_recent">آخر تحديث</string>
+    <string name="inventory_sort_tag_asc">رمز الأصل (تصاعدي)</string>
+    <string name="inventory_sort_tag_desc">رمز الأصل (تنازلي)</string>
 </resources>

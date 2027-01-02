@@ -368,6 +368,8 @@ fun AssetListScreen(
     val selectedAvailability = state.selectedAvailability
     val showArchived = state.showArchived
     val filteredAssets = remember(state) { state.computeFilteredAssets() }
+    var inventorySort by remember(state.scope, state.generation) { mutableStateOf(InventorySort.RECENTLY_UPDATED) }
+    var showInventorySort by remember(state.scope, state.generation) { mutableStateOf(false) }
     var warrantyFilter by remember(state.scope, state.generation) { mutableStateOf(InventoryWarrantyFilter.ALL) }
     val financialsRepository = rememberFinancialsRepository()
     // A new composition identity discards even same-workspace values from an older session.
@@ -464,11 +466,11 @@ fun AssetListScreen(
         InventoryAttentionFilter.NEVER_VERIFIED_LOCAL -> neverVerifiedIds
     }
     // Retain the same list identity when only overlay/focus state changes.
-    val assets = remember(filteredAssets, warrantyFilter, selectedWarrantyIds, attentionFilter, selectedAttentionIds) {
-        filteredAssets.filter {
+    val assets = remember(filteredAssets, warrantyFilter, selectedWarrantyIds, attentionFilter, selectedAttentionIds, inventorySort) {
+        sortInventoryAssets(filteredAssets.filter {
             (warrantyFilter == InventoryWarrantyFilter.ALL || it.id in selectedWarrantyIds) &&
                 (attentionFilter == InventoryAttentionFilter.ALL || it.id in selectedAttentionIds.orEmpty())
-        }
+        }, inventorySort)
     }
     val allWorkspaceAssets = state.assets
 
@@ -809,6 +811,11 @@ fun AssetListScreen(
                             },
                             modifier = Modifier.widthIn(min = 48.dp, max = 240.dp))
                     }
+                    if (showArchived || !expandedAttentionChips) {
+                        InventorySortButton(inventorySort,
+                            onClick = { focusManager.clearFocus(); showInventorySort = true },
+                            modifier = Modifier.widthIn(min = 48.dp, max = 240.dp))
+                    }
                 }
 
                 // At large text each attention chip wraps to the actual viewport width; they
@@ -825,6 +832,9 @@ fun AssetListScreen(
                                     attentionFilter = if (attentionFilter == filter) InventoryAttentionFilter.ALL else filter
                                 },
                                 modifier = Modifier.width(chipWidth), boundedLabel = true)
+                            InventorySortButton(inventorySort,
+                                onClick = { focusManager.clearFocus(); showInventorySort = true },
+                                modifier = Modifier.width(chipWidth))
                         }
                     }
                 }
@@ -982,7 +992,7 @@ fun AssetListScreen(
                 // An attention-filter toggle is a different result set, not an item deletion.
                 // Start that view at the top and dispose the old list's item animations rather
                 // than carrying its disappearing cards into another view or modal composition.
-                key(state.scope, state.generation, attentionFilter) {
+                key(state.scope, state.generation, attentionFilter, inventorySort) {
                     LazyColumn(
                         modifier = Modifier
                             .widthIn(max = 600.dp)
@@ -1002,6 +1012,16 @@ fun AssetListScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (showInventorySort) {
+        key(state.scope, state.generation) {
+            InventorySortDialog(inventorySort, onSelect = { choice ->
+                val latest = viewModel.inventoryState.value
+                if (latest.scope == state.scope && latest.generation == state.generation) inventorySort = choice
+                showInventorySort = false
+            }, onDismiss = { showInventorySort = false })
         }
     }
 

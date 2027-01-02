@@ -31,4 +31,9 @@
     <string name="filter_local_verification_loading">Vérification des rapports locaux…</string>
     <string name="filter_local_verification_error">Impossible de charger les rapports de vérification locaux. Effacez le filtre pour revenir à l\'inventaire.</string>
     <string name="filter_local_verification_empty">Aucun actif admissible sans vérification d\'audit sur cet appareil.</string>
+    <string name="inventory_sort_title">Trier les actifs</string>
+    <string name="inventory_sort_summary">Tri : %1$s</string>
+    <string name="inventory_sort_recent">Mis à jour récemment</string>
+    <string name="inventory_sort_tag_asc">Étiquette (ordre croissant)</string>
+    <string name="inventory_sort_tag_desc">Étiquette (ordre décroissant)</string>
 </resources>
