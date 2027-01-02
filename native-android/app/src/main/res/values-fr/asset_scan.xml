@@ -26,4 +26,9 @@
     <string name="filter_overdue_returns_count">Retours en retard · %1$d</string>
     <string name="filter_pickups_today">Retraits du jour</string>
     <string name="filter_pickups_today_count">Retraits du jour · %1$d</string>
+    <string name="filter_never_verified_local">Jamais vérifiés sur cet appareil</string>
+    <string name="filter_never_verified_local_count">Jamais vérifiés sur cet appareil · %1$d</string>
+    <string name="filter_local_verification_loading">Vérification des rapports locaux…</string>
+    <string name="filter_local_verification_error">Impossible de charger les rapports de vérification locaux. Effacez le filtre pour revenir à l\'inventaire.</string>
+    <string name="filter_local_verification_empty">Aucun actif admissible sans vérification d\'audit sur cet appareil.</string>
 </resources>

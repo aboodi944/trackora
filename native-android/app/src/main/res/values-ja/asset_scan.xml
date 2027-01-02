@@ -26,4 +26,9 @@
     <string name="filter_overdue_returns_count">返却期限超過 · %1$d</string>
     <string name="filter_pickups_today">本日の受け取り</string>
     <string name="filter_pickups_today_count">本日の受け取り · %1$d</string>
+    <string name="filter_never_verified_local">この端末で未確認の資産</string>
+    <string name="filter_never_verified_local_count">この端末で未確認の資産 · %1$d</string>
+    <string name="filter_local_verification_loading">端末内の確認記録を照合中…</string>
+    <string name="filter_local_verification_error">端末内の確認記録を読み込めませんでした。フィルターを解除して資産一覧に戻ってください。</string>
+    <string name="filter_local_verification_empty">この端末で棚卸確認されていない対象資産はありません。</string>
 </resources>

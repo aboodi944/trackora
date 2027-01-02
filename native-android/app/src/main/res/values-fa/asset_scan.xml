@@ -26,4 +26,9 @@
     <string name="filter_overdue_returns_count">بازگشت‌های معوق · %1$d</string>
     <string name="filter_pickups_today">تحویل‌های امروز</string>
     <string name="filter_pickups_today_count">تحویل‌های امروز · %1$d</string>
+    <string name="filter_never_verified_local">تأییدنشده در این دستگاه</string>
+    <string name="filter_never_verified_local_count">تأییدنشده در این دستگاه · %1$d</string>
+    <string name="filter_local_verification_loading">در حال بررسی سوابق تأیید محلی…</string>
+    <string name="filter_local_verification_error">بارگذاری سوابق تأیید محلی ممکن نشد. برای بازگشت به دارایی‌ها فیلتر را پاک کنید.</string>
+    <string name="filter_local_verification_empty">هیچ دارایی واجد شرایطی بدون تأیید در ممیزی این دستگاه وجود ندارد.</string>
 </resources>

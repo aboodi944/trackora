@@ -25,4 +25,9 @@
     <string name="filter_overdue_returns_count">إرجاعات متأخرة · %1$d</string>
     <string name="filter_pickups_today">استلام اليوم</string>
     <string name="filter_pickups_today_count">استلام اليوم · %1$d</string>
+    <string name="filter_never_verified_local">لم يتم التحقق منها على هذا الجهاز</string>
+    <string name="filter_never_verified_local_count">لم يتم التحقق منها على هذا الجهاز · %1$d</string>
+    <string name="filter_local_verification_loading">جارٍ فحص سجلات التحقق المحلية…</string>
+    <string name="filter_local_verification_error">تعذر تحميل سجلات التحقق المحلية. ألغِ الفلتر للعودة إلى الأصول.</string>
+    <string name="filter_local_verification_empty">لا توجد أصول مؤهلة لم يتم التحقق منها في جرد على هذا الجهاز.</string>
 </resources>

@@ -25,4 +25,9 @@
     <string name="filter_overdue_returns_count">Overdue returns · %1$d</string>
     <string name="filter_pickups_today">Pickups today</string>
     <string name="filter_pickups_today_count">Pickups today · %1$d</string>
+    <string name="filter_never_verified_local">Never verified on this device</string>
+    <string name="filter_never_verified_local_count">Never verified on this device · %1$d</string>
+    <string name="filter_local_verification_loading">Checking local verification records…</string>
+    <string name="filter_local_verification_error">Could not load local verification records. Clear the filter to return to inventory.</string>
+    <string name="filter_local_verification_empty">No eligible assets without a verified audit on this device.</string>
 </resources>

@@ -26,4 +26,9 @@
     <string name="filter_overdue_returns_count">Devoluciones atrasadas · %1$d</string>
     <string name="filter_pickups_today">Recogidas de hoy</string>
     <string name="filter_pickups_today_count">Recogidas de hoy · %1$d</string>
+    <string name="filter_never_verified_local">Nunca verificados en este dispositivo</string>
+    <string name="filter_never_verified_local_count">Nunca verificados en este dispositivo · %1$d</string>
+    <string name="filter_local_verification_loading">Consultando los registros de verificación locales…</string>
+    <string name="filter_local_verification_error">No se pudieron cargar los registros de verificación locales. Quita el filtro para volver al inventario.</string>
+    <string name="filter_local_verification_empty">No hay activos elegibles sin verificación de auditoría en este dispositivo.</string>
 </resources>

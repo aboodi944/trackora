@@ -88,6 +88,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.catch
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.testTag
@@ -103,6 +105,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.ActiveCustody
+import com.example.data.AuditDatabase
+import com.example.data.AuditRepository
+import com.example.data.AuditVerifiedAsset
 import com.example.data.AppDatabase
 import com.example.data.CustodyLoan
 import com.example.data.LoanRepository
@@ -200,7 +205,28 @@ internal fun inventoryOverdueIds(
     }.map { it.assetId }.toSet()
 }
 
-private enum class InventoryAttentionFilter { ALL, OVERDUE, PICKUPS_TODAY }
+private enum class InventoryAttentionFilter { ALL, OVERDUE, PICKUPS_TODAY, NEVER_VERIFIED_LOCAL }
+
+/** A verified completed report is historical evidence for the exact asset, not its
+ * mutable tag/serial. Missing, draft, archived and foreign rows never change that history. */
+internal fun inventoryNeverVerifiedIds(
+    state: WorkspaceInventoryState,
+    verified: List<AuditVerifiedAsset>
+): Set<String> {
+    if (state.showArchived) return emptySet()
+    val verifiedIds = verified.asSequence().filter { it.workspaceId == state.scope.id }
+        .map { it.assetId }.toSet()
+    return state.assets.asSequence().filter {
+        it.workspaceId == state.scope.id && !it.isArchived &&
+            it.availability != AssetAvailability.RETIRED.storageKey && it.id !in verifiedIds
+    }.map { it.id }.toSet()
+}
+
+private sealed interface LocalAuditEvidence {
+    data object Loading : LocalAuditEvidence
+    data object Unavailable : LocalAuditEvidence
+    data class Ready(val verified: List<AuditVerifiedAsset>) : LocalAuditEvidence
+}
 
 private fun inventoryPickupEligibleIds(state: WorkspaceInventoryState): Set<String> =
     if (state.showArchived) emptySet() else state.assets.asSequence()
@@ -264,11 +290,12 @@ private fun InventoryAttentionChip(
     tag: String,
     onClick: () -> Unit,
     modifier: Modifier,
-    boundedLabel: Boolean = false
+    boundedLabel: Boolean = false,
+    enableWhenUnloaded: Boolean = false
 ) {
     FilterChip(
         selected = selected,
-        enabled = selected || count != null,
+        enabled = selected || count != null || enableWhenUnloaded,
         onClick = onClick,
         label = {
             Text(
@@ -287,6 +314,7 @@ private fun InventoryAttentionChoices(
     filter: InventoryAttentionFilter,
     overdueCount: Int?,
     pickupCount: Int?,
+    neverVerifiedCount: Int?,
     onSelect: (InventoryAttentionFilter) -> Unit,
     modifier: Modifier,
     boundedLabel: Boolean = false
@@ -310,6 +338,17 @@ private fun InventoryAttentionChoices(
         onClick = { onSelect(InventoryAttentionFilter.PICKUPS_TODAY) },
         modifier = modifier,
         boundedLabel = boundedLabel
+    )
+    InventoryAttentionChip(
+        selected = filter == InventoryAttentionFilter.NEVER_VERIFIED_LOCAL,
+        count = neverVerifiedCount,
+        labelRes = R.string.filter_never_verified_local,
+        countRes = R.string.filter_never_verified_local_count,
+        tag = "filter_never_verified_local_chip",
+        onClick = { onSelect(InventoryAttentionFilter.NEVER_VERIFIED_LOCAL) },
+        modifier = modifier,
+        boundedLabel = boundedLabel,
+        enableWhenUnloaded = true
     )
 }
 
@@ -393,11 +432,36 @@ fun AssetListScreen(
             reservations?.let { inventoryPickupTodayIds(state, it, attentionToday) }
         }
     }
+    // Audit history is intentionally device-local. Open its collector only when the
+    // filter is selected; switching scope/generation disposes the old collector and count.
+    val localAuditEvidence = if (attentionFilter == InventoryAttentionFilter.NEVER_VERIFIED_LOCAL) {
+        val auditContext = LocalContext.current
+        val injectedAudit = LocalAuditRepository.current
+        val repository = remember(auditContext, injectedAudit) {
+            injectedAudit ?: AuditRepository(AuditDatabase.get(auditContext))
+        }
+        key(repository, state.scope, state.generation) {
+            val flow = remember {
+                repository.verifiedAssets(state.scope)
+                    .map<List<AuditVerifiedAsset>, LocalAuditEvidence> { LocalAuditEvidence.Ready(it) }
+                    .catch { cause ->
+                        if (cause is CancellationException || cause !is Exception) throw cause
+                        emit(LocalAuditEvidence.Unavailable)
+                    }
+            }
+            val evidence by flow.collectAsStateWithLifecycle(initialValue = LocalAuditEvidence.Loading)
+            evidence
+        }
+    } else null
+    val neverVerifiedIds = remember(state.scope, state.generation, state.assets, showArchived, localAuditEvidence) {
+        (localAuditEvidence as? LocalAuditEvidence.Ready)?.let { inventoryNeverVerifiedIds(state, it.verified) }
+    }
     val expandedAttentionChips = LocalDensity.current.fontScale >= 1.3f
     val selectedAttentionIds = when (attentionFilter) {
         InventoryAttentionFilter.ALL -> emptySet()
         InventoryAttentionFilter.OVERDUE -> overdueIds
         InventoryAttentionFilter.PICKUPS_TODAY -> pickupIds
+        InventoryAttentionFilter.NEVER_VERIFIED_LOCAL -> neverVerifiedIds
     }
     // Retain the same list identity when only overlay/focus state changes.
     val assets = remember(filteredAssets, warrantyFilter, selectedWarrantyIds, attentionFilter, selectedAttentionIds) {
@@ -739,7 +803,7 @@ fun AssetListScreen(
                     }
                     // Preserve the compact inventory viewport and existing controls at normal text size.
                     if (!showArchived && !expandedAttentionChips) {
-                        InventoryAttentionChoices(attentionFilter, overdueIds?.size, pickupIds?.size,
+                        InventoryAttentionChoices(attentionFilter, overdueIds?.size, pickupIds?.size, neverVerifiedIds?.size,
                             onSelect = { filter ->
                                 attentionFilter = if (attentionFilter == filter) InventoryAttentionFilter.ALL else filter
                             },
@@ -756,7 +820,7 @@ fun AssetListScreen(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            InventoryAttentionChoices(attentionFilter, overdueIds?.size, pickupIds?.size,
+                            InventoryAttentionChoices(attentionFilter, overdueIds?.size, pickupIds?.size, neverVerifiedIds?.size,
                                 onSelect = { filter ->
                                     attentionFilter = if (attentionFilter == filter) InventoryAttentionFilter.ALL else filter
                                 },
@@ -875,7 +939,15 @@ fun AssetListScreen(
 
             if (assets.isEmpty()) {
                 val hasScopedRecords = allWorkspaceAssets.any { it.isArchived == showArchived }
+                val auditStatus = when (localAuditEvidence) {
+                    LocalAuditEvidence.Loading -> R.string.filter_local_verification_loading
+                    LocalAuditEvidence.Unavailable -> R.string.filter_local_verification_error
+                    else -> null
+                }
                 val emptyTextRes = when {
+                    auditStatus != null -> auditStatus
+                    attentionFilter == InventoryAttentionFilter.NEVER_VERIFIED_LOCAL &&
+                        neverVerifiedIds?.isEmpty() == true -> R.string.filter_local_verification_empty
                     hasScopedRecords -> R.string.empty_search_assets
                     showArchived -> R.string.empty_archived_assets
                     else -> R.string.empty_assets
@@ -902,7 +974,7 @@ fun AssetListScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.testTag("empty_assets_text")
+                            modifier = Modifier.testTag(if (auditStatus != null) "audit_attention_status" else "empty_assets_text")
                         )
                     }
                 }

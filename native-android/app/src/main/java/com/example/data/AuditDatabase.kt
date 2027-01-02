@@ -13,6 +13,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.withTransaction
 import java.util.Locale
+import kotlinx.coroutines.flow.Flow
 
 // A new local-only database, never a legacy inventory or migration target.
 // Scope is part of every primary/foreign key, including child rows.
@@ -51,6 +52,9 @@ data class AuditHistoryEntry(
     val missingCount get() = expectedCount - verifiedCount
 }
 
+/** Immutable completed-report evidence, identified by the original scoped asset ID. */
+data class AuditVerifiedAsset(val workspaceId: String, val assetId: String)
+
 @Dao
 interface AuditDao {
     @Query("SELECT * FROM audit_sessions WHERE workspaceId = :workspace AND completedAt IS NULL LIMIT 1")
@@ -65,6 +69,14 @@ interface AuditDao {
         FROM audit_sessions s WHERE s.workspaceId = :workspace AND s.completedAt IS NOT NULL
         ORDER BY s.completedAt DESC, s.id ASC""")
     suspend fun history(workspace: String): List<AuditHistoryEntry>
+
+    @Query("""SELECT DISTINCT i.workspaceId, i.assetId
+        FROM audit_items i INNER JOIN audit_sessions s
+          ON i.workspaceId = s.workspaceId AND i.sessionId = s.id
+        WHERE i.workspaceId = :workspace AND s.completedAt IS NOT NULL
+          AND i.kind = 'EXPECTED' AND i.verified = 1
+        ORDER BY i.assetId""")
+    fun verifiedAssets(workspace: String): Flow<List<AuditVerifiedAsset>>
 
     @Query("SELECT * FROM audit_items WHERE workspaceId = :workspace AND sessionId = :id ORDER BY assetId, kind")
     suspend fun items(workspace: String, id: String): List<AuditItemRow>
@@ -108,6 +120,9 @@ sealed interface AuditFinishResult {
 /** All operations take an explicit open scope; callers also guard generation before UI updates. */
 class AuditRepository(private val database: AuditDatabase) {
     private val dao = database.dao()
+
+    /** Observe completed, revalidated snapshots only; draft scans never count as evidence. */
+    fun verifiedAssets(scope: WorkspaceScope): Flow<List<AuditVerifiedAsset>> = dao.verifiedAssets(scope.id)
     private suspend fun draft(row: AuditSessionRow): AuditDraft {
         check(row.completedAt == null)
         val items = dao.items(row.workspaceId, row.id)
