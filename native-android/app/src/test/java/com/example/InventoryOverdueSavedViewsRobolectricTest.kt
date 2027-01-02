@@ -32,7 +32,9 @@ import org.robolectric.annotation.Config
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "en-w360dp-h900dp")
+// Keep the tall test viewport, but use Robolectric’s default width for its Dialog/TextField.
+// Explicit width qualifiers can cause repeated dialog measurement (Robolectric issue #8460).
+@Config(sdk = [36], qualifiers = "en-h900dp")
 class InventoryOverdueSavedViewsRobolectricTest {
     private val ui = createComposeRule()
     private val viewModels = ViewModelStore()
