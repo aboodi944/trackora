@@ -834,7 +834,7 @@ fun AssetListScreen(
                                 modifier = Modifier.width(chipWidth), boundedLabel = true)
                             InventorySortButton(inventorySort,
                                 onClick = { focusManager.clearFocus(); showInventorySort = true },
-                                modifier = Modifier.width(chipWidth))
+                                modifier = Modifier.width(chipWidth), boundedLabel = true)
                         }
                     }
                 }
