@@ -39,6 +39,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,8 +48,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -58,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.AppDatabase
 import com.example.data.AssetAvailability
+import com.example.data.AssetCustodyHistoryEvent
 import com.example.data.AssetEntity
 import com.example.data.RepairEvent
 import com.example.data.RepairInput
@@ -66,8 +71,11 @@ import com.example.data.RepairResult
 import com.example.data.RepairRules
 import com.example.data.RepairStatus
 import com.example.data.RepairTicket
+import com.example.data.WorkspaceScope
 import com.example.ui.AssetViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -147,13 +155,16 @@ internal fun AssetRepairsButton(viewModel: AssetViewModel, asset: AssetEntity) {
                 Modifier.fillMaxSize().padding(12.dp).testTag("asset_repairs_dialog"),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                RepairsPanel(
-                    repository = repository,
-                    asset = asset,
-                    tickets = tickets,
-                    isCurrent = ::isCurrent,
-                    onClose = { show = false }
-                )
+                key(repository, opened.scope, opened.generation, asset.id) {
+                    RepairsPanel(
+                        repository = repository,
+                        scope = opened.scope,
+                        asset = asset,
+                        tickets = tickets,
+                        isCurrent = ::isCurrent,
+                        onClose = { show = false }
+                    )
+                }
             }
         }
     }
@@ -162,12 +173,12 @@ internal fun AssetRepairsButton(viewModel: AssetViewModel, asset: AssetEntity) {
 @Composable
 private fun RepairsPanel(
     repository: RepairRepository,
+    scope: WorkspaceScope,
     asset: AssetEntity,
     tickets: List<RepairTicket>?,
     isCurrent: () -> Boolean,
     onClose: () -> Unit
 ) {
-    val scope = remember(asset.workspaceId) { com.example.data.WorkspaceScope.fromId(asset.workspaceId) }
     var form by remember(asset.id) { mutableStateOf<RepairFormMode?>(null) }
     var notice by remember(asset.id) { mutableStateOf<Int?>(null) }
     val current = form
@@ -214,6 +225,11 @@ private fun RepairsPanel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("repairs_not_eligible"))
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Keep the read-only context scrollable with the tickets, not above the fixed actions.
+            if (!asset.isArchived && asset.availability == AssetAvailability.MAINTENANCE.storageKey &&
+                asset.workspaceId == scope.id && isCurrent()) {
+                item { LastReturnDamageCard(repository, scope, asset.id, isCurrent) }
+            }
             when {
                 tickets == null -> item { Text(stringResource(R.string.repairs_loading)) }
                 tickets.isEmpty() -> item {
@@ -235,6 +251,57 @@ private fun RepairsPanel(
             enabled = !asset.isArchived,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("repairs_log_completed")) {
             Text(stringResource(R.string.repairs_log_completed))
+        }
+    }
+}
+
+@Composable
+private fun LastReturnDamageCard(
+    repository: RepairRepository,
+    scope: WorkspaceScope,
+    assetId: String,
+    isCurrent: () -> Boolean
+) {
+    key(repository, scope, assetId) {
+        val flow = remember {
+            repository.lastReturnDamage(scope, assetId)
+                .map { Result.success(it) }.catch { emit(Result.failure(it)) }
+        }
+        val snapshot by flow.collectAsStateWithLifecycle(initialValue = null)
+        if (isCurrent()) {
+            val damage: AssetCustodyHistoryEvent? = snapshot?.getOrNull()
+            if (snapshot == null || snapshot?.isFailure == true) {
+                Text(
+                    stringResource(if (snapshot == null) R.string.detail_history_loading else R.string.detail_history_error),
+                    modifier = Modifier.fillMaxWidth().testTag("repairs_return_damage_message"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (damage != null && damage.workspaceId == scope.id && damage.assetId == assetId) {
+                val locale = LocalConfiguration.current.locales[0]
+                val recorded = remember(damage.createdAt, locale) {
+                    if (damage.createdAt > 0L) DateFormat.getDateTimeInstance(
+                        DateFormat.MEDIUM, DateFormat.SHORT, locale
+                    ).format(Date(damage.createdAt)) else null
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth().testTag("repairs_return_damage"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.repairs_return_damage_title),
+                            modifier = Modifier.fillMaxWidth().semantics { heading() },
+                            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(recorded ?: stringResource(R.string.detail_history_unknown_date),
+                            modifier = Modifier.fillMaxWidth().testTag("repairs_return_damage_date"),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(damage.notes, modifier = Modifier.fillMaxWidth().testTag("repairs_return_damage_notes"),
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
         }
     }
 }

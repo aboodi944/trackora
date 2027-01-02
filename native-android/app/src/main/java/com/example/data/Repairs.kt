@@ -8,6 +8,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.math.BigDecimal
@@ -198,6 +199,19 @@ class RepairRepository(
 
     fun ticketsForAsset(scope: WorkspaceScope, assetId: String): Flow<List<RepairTicket>> =
         dao.observeForAsset(scope.id, assetId)
+
+    /**
+     * On-device context for the repair handoff, never a diagnosis of a current ticket.
+     * Only the newest exact asset event qualifies; a later assignment or healthy return
+     * deliberately hides earlier damage. Reuse the bounded, payload-free history projection.
+     */
+    fun lastReturnDamage(scope: WorkspaceScope, assetId: String): Flow<AssetCustodyHistoryEvent?> =
+        db.custodyDao().observeAssetCustodyHistory(scope.id, assetId).map { rows ->
+            check(rows.all { it.workspaceId == scope.id && it.assetId == assetId })
+            rows.firstOrNull()?.takeIf {
+                it.kind == CustodyEvent.RETURN && CustodyCondition.isDamaged(it.condition) && it.notes.isNotBlank()
+            }
+        }
 
     fun allTickets(scope: WorkspaceScope): Flow<List<RepairTicket>> = dao.observeAll(scope.id)
 

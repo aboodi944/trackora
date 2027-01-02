@@ -55,4 +55,5 @@
     <string name="repairs_review_hint">未解決のチケットなしでメンテナンス中。</string>
     <string name="repairs_report_empty">表示するものはありません。</string>
     <string name="repairs_back">戻る</string>
+    <string name="repairs_return_damage_title">前回返却時に報告された損傷</string>
 </resources>

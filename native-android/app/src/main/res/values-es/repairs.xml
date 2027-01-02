@@ -55,4 +55,5 @@
     <string name="repairs_review_hint">En mantenimiento sin ticket abierto.</string>
     <string name="repairs_report_empty">Nada que mostrar.</string>
     <string name="repairs_back">Atrás</string>
+    <string name="repairs_return_damage_title">Daños notificados en la última devolución</string>
 </resources>
