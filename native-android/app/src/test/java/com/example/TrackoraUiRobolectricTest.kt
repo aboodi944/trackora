@@ -1620,9 +1620,19 @@ class TrackoraUiRobolectricTest {
                 db.custodyDao().insertActive(ActiveCustody(b.id, "shared", "same-event", "same-person", 1L))
             }
         }
+        val financials = com.example.data.FinancialsRepository(db)
+        val loans = com.example.data.LoanRepository(db)
+        val reservations = com.example.data.ReservationRepository(db)
         composeRule.setContent {
-            MyApplicationTheme {
-                com.example.ui.screens.AssetListScreen(viewModel, {}, {})
+            CompositionLocalProvider(
+                com.example.ui.screens.LocalFinancialsRepository provides financials,
+                com.example.ui.screens.LocalLoanRepository provides loans,
+                com.example.ui.screens.LocalReservationRepository provides reservations,
+                com.example.ui.screens.LocalLicenseToday provides { "2027-01-10" }
+            ) {
+                MyApplicationTheme {
+                    com.example.ui.screens.AssetListScreen(viewModel, {}, {})
+                }
             }
         }
         fun tagPresent(tag: String) = composeRule.onAllNodes(hasTestTag("asset_item_$tag")).fetchSemanticsNodes().isNotEmpty()
@@ -1654,16 +1664,57 @@ class TrackoraUiRobolectricTest {
             }
             composeRule.onNodeWithTag("asset_item_$tag").assertIsDisplayed()
         }
-        fun search(query: String) {
-            val node = composeRule.onNodeWithTag("search_asset_input")
-            node.performTextInput(query)
-            node.performImeAction()
+        fun searchText(): String? =
+            composeRule.onAllNodes(hasTestTag("search_asset_input")).fetchSemanticsNodes()
+                .singleOrNull()?.config?.get(SemanticsProperties.EditableText)?.text
+
+        fun describeSearch(): String {
+            val state = viewModel.inventoryState.value
+            return "uiQuery=${searchText()}, modelQuery=${state.searchQuery}, " +
+                "scope=${state.scope.id}, generation=${state.generation}, " +
+                "filteredTags=${state.computeFilteredAssets().map { it.assetTag }}, " +
+                "custodians=${state.currentCustodians.map { it.assetId to it.personName }}, " +
+                "emptyComposed=${composeRule.onAllNodes(hasTestTag("empty_assets_text")).fetchSemanticsNodes().isNotEmpty()}"
         }
-        fun clear() = composeRule.onNodeWithTag("clear_search_button").performClick()
-        fun awaitEmpty() {
-            composeRule.waitUntil(10_000) {
-                val emptyVisible = composeRule.onAllNodes(hasTestTag("empty_assets_text")).fetchSemanticsNodes().isNotEmpty()
-                emptyVisible && viewModel.inventoryState.value.computeFilteredAssets().isEmpty()
+
+        fun awaitSearchValue(expected: String) {
+            try {
+                composeRule.waitUntil(10_000) {
+                    val actual = searchText()
+                    actual == expected && viewModel.inventoryState.value.searchQuery == expected
+                }
+            } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+                throw AssertionError("Expected exact search '$expected': ${describeSearch()}", failure)
+            }
+        }
+
+        fun search(query: String) {
+            // Don't silently clear a stale field on workspace re-entry: the reset must
+            // reach both the real UI and controlled model before accepting new input.
+            awaitSearchValue("")
+            val node = composeRule.onNodeWithTag("search_asset_input")
+            node.assertIsDisplayed().performClick().assertIsFocused()
+            node.performTextInput(query)
+            awaitSearchValue(query)
+            node.performImeAction()
+            awaitSearchValue(query)
+        }
+        fun clear() {
+            composeRule.onNodeWithTag("clear_search_button").performClick()
+            awaitSearchValue("")
+        }
+        fun awaitEmpty(expectedQuery: String, expectedScope: WorkspaceScope, expectedGeneration: Long) {
+            try {
+                composeRule.waitUntil(10_000) {
+                    val emptyVisible = composeRule.onAllNodes(hasTestTag("empty_assets_text")).fetchSemanticsNodes().isNotEmpty()
+                    val state = viewModel.inventoryState.value
+                    emptyVisible && state.computeFilteredAssets().isEmpty() &&
+                        state.scope == expectedScope && state.generation == expectedGeneration &&
+                        state.searchQuery == expectedQuery && searchText() == expectedQuery
+                }
+            } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+                throw AssertionError("Expected empty results for '$expectedQuery' in generation $expectedGeneration: " +
+                    describeSearch(), failure)
             }
             composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
         }
@@ -1712,7 +1763,7 @@ class TrackoraUiRobolectricTest {
         switchAndAssertReset(b, generation + 1L, "Bob Fixture")
         awaitSnapshot(b, generation + 1L, "000072", "Bob Fixture")
         search("Alice")
-        awaitEmpty()
+        awaitEmpty("Alice", b, generation + 1L)
         composeRule.onNodeWithTag("asset_item_000071").assertDoesNotExist()
         clear()
         search("bOb")
@@ -1730,7 +1781,7 @@ class TrackoraUiRobolectricTest {
                     "Alice Fixture", CustodyEvent.RETURN, "same-event"))
             }
         }
-        awaitEmpty()
+        awaitEmpty("Alice", a, generation + 2L)
         assertTrue(viewModel.inventoryState.value.currentCustodians.isEmpty())
         clear()
         search("000099")
