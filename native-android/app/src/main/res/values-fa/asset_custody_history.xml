@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_history_show">نمایش سابقه امانت تجهیزات در این دستگاه</string>
+    <string name="detail_history_hide">پنهان کردن سابقه امانت تجهیزات در این دستگاه</string>
+    <string name="detail_history_loading">در حال بارگیری سابقه امانت…</string>
+    <string name="detail_history_empty">سابقه امانتی برای این دارایی در این دستگاه وجود ندارد.</string>
+    <string name="detail_history_error">سابقه امانت بارگیری نشد.</string>
+    <string name="detail_history_truncated">۲۰ رویداد اخیر امانت در این دستگاه نمایش داده می‌شود.</string>
+    <string name="detail_history_handover">تحویل</string>
+    <string name="detail_history_return">بازگرداندن</string>
+    <string name="detail_history_unknown_kind">رویداد امانت ناشناخته</string>
+    <string name="detail_history_unknown_date">تاریخ در دسترس نیست</string>
+    <string name="detail_history_condition">وضعیت تجهیزات</string>
+</resources>

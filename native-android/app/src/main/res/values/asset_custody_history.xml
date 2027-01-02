@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_history_show">Show custody history on this device</string>
+    <string name="detail_history_hide">Hide custody history on this device</string>
+    <string name="detail_history_loading">Loading custody history…</string>
+    <string name="detail_history_empty">No custody history for this asset on this device.</string>
+    <string name="detail_history_error">Custody history could not be loaded.</string>
+    <string name="detail_history_truncated">Showing the 20 most recent custody events on this device.</string>
+    <string name="detail_history_handover">Handover</string>
+    <string name="detail_history_return">Return</string>
+    <string name="detail_history_unknown_kind">Unknown custody event</string>
+    <string name="detail_history_unknown_date">Date unavailable</string>
+    <string name="detail_history_condition">Equipment condition</string>
+</resources>

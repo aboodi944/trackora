@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -66,6 +67,8 @@ import com.example.R
 import com.example.data.AppDatabase
 import com.example.data.AssetAvailability
 import com.example.data.AssetCurrentCustody
+import com.example.data.AssetCustodyHistoryEvent
+import com.example.data.CustodyEvent
 import com.example.data.LoanRepository
 import com.example.data.LoanRules
 import com.example.data.AssetCategory
@@ -77,8 +80,11 @@ import com.example.ui.components.AvailabilityBadge
 import com.example.ui.components.labelRes
 import com.example.ui.components.nameRes
 import com.example.ui.theme.TrackoraMonoFontFamily
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import java.text.DateFormat
+import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -311,6 +317,7 @@ fun AssetDetailScreen(
 
                     if (currentAsset.id == assetId && currentAsset.workspaceId == opened.scope.id) {
                         AssetCurrentCustodyCard(viewModel, opened, assetId)
+                        AssetCustodyHistorySection(viewModel, opened, assetId)
                     }
 
                     // Group the actual operational actions before the administrative
@@ -546,6 +553,113 @@ private fun AssetCurrentCustodyCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AssetCustodyHistorySection(
+    viewModel: AssetViewModel,
+    opened: WorkspaceInventoryState,
+    assetId: String
+) {
+    val state by viewModel.inventoryState.collectAsStateWithLifecycle()
+    if (state.scope != opened.scope || state.generation != opened.generation ||
+        !viewModel.isStillOpen(opened)) return
+    val context = LocalContext.current
+    val injected = LocalLoanRepository.current
+    val repository = remember(injected, context) { injected ?: LoanRepository(AppDatabase.getDatabase(context)) }
+    key(repository, opened.scope, opened.generation, assetId) {
+        var expanded by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = { if (viewModel.isStillOpen(opened)) expanded = !expanded },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("detail_custody_history_toggle")
+        ) {
+            Text(stringResource(if (expanded) R.string.detail_history_hide else R.string.detail_history_show),
+                textAlign = TextAlign.Center)
+        }
+        // No history collection or retained snapshot when collapsed.
+        if (expanded && viewModel.isStillOpen(opened)) {
+            val flow = remember { repository.assetCustodyHistory(opened.scope, assetId) }
+            AssetCustodyHistoryRecords(opened.scope, assetId, flow) { viewModel.isStillOpen(opened) }
+        }
+    }
+}
+
+/** Bounded display, shared by the scoped detail and synthetic flow-state tests. */
+@Composable
+internal fun AssetCustodyHistoryRecords(
+    scope: WorkspaceScope,
+    assetId: String,
+    history: Flow<List<AssetCustodyHistoryEvent>>,
+    isCurrent: () -> Boolean
+) {
+    key(scope, assetId, history) {
+        val flow = remember(history) { history.map { Result.success(it) }.catch { emit(Result.failure(it)) } }
+        val snapshot by flow.collectAsStateWithLifecycle(initialValue = null)
+        if (!isCurrent()) return@key
+        val rows = snapshot?.getOrNull()
+        val valid = rows != null && rows.size <= 21 &&
+            rows.all { it.workspaceId == scope.id && it.assetId == assetId } &&
+            rows.map { it.id }.distinct().size == rows.size
+        Card(
+            modifier = Modifier.fillMaxWidth().testTag("detail_custody_history_card"),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (snapshot == null || !valid || rows.isNullOrEmpty()) {
+                    val message = when {
+                        snapshot == null -> R.string.detail_history_loading
+                        !valid -> R.string.detail_history_error
+                        else -> R.string.detail_history_empty
+                    }
+                    Text(stringResource(message), modifier = Modifier.fillMaxWidth().testTag("detail_history_message"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    if (rows.size > 20) {
+                        Text(stringResource(R.string.detail_history_truncated),
+                            modifier = Modifier.fillMaxWidth().testTag("detail_history_truncated"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                    rows.take(20).forEachIndexed { index, event ->
+                        key(event.id) {
+                            if (index != 0) HorizontalDivider()
+                            AssetCustodyHistoryRow(event)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssetCustodyHistoryRow(event: AssetCustodyHistoryEvent) {
+    val locale = LocalConfiguration.current.locales[0]
+    val recorded = remember(event.createdAt, locale) {
+        if (event.createdAt > 0L) DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
+            .format(Date(event.createdAt)) else null
+    }
+    val field = "history_${event.id}"
+    Column(Modifier.fillMaxWidth().testTag("detail_${field}_event"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(when (event.kind) {
+            CustodyEvent.ASSIGN -> R.string.detail_history_handover
+            CustodyEvent.RETURN -> R.string.detail_history_return
+            else -> R.string.detail_history_unknown_kind
+        }), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.fillMaxWidth().semantics { heading() }.testTag("detail_${field}_kind"))
+        Text(recorded?.let { stringResource(R.string.locations_transfer_recorded_at, it) }
+            ?: stringResource(R.string.detail_history_unknown_date),
+            modifier = Modifier.fillMaxWidth().testTag("detail_${field}_date"),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (event.personName.isNotBlank()) AssetInfoField("${field}_person",
+            stringResource(R.string.detail_custody_person), event.personName)
+        if (event.employeeId.isNotBlank()) AssetInfoField("${field}_employee",
+            stringResource(R.string.people_id), event.employeeId, identifier = true)
+        if (event.condition.isNotBlank()) AssetInfoField("${field}_condition",
+            stringResource(R.string.detail_history_condition), event.condition)
+        if (event.notes.isNotBlank()) AssetInfoField("${field}_notes", stringResource(R.string.custody_notes), event.notes)
     }
 }
 

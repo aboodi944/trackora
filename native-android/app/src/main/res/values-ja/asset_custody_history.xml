@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_history_show">この端末の貸出・返却履歴を表示</string>
+    <string name="detail_history_hide">この端末の貸出・返却履歴を非表示</string>
+    <string name="detail_history_loading">貸出・返却履歴を読み込み中…</string>
+    <string name="detail_history_empty">この端末にはこの資産の貸出・返却履歴がありません。</string>
+    <string name="detail_history_error">貸出・返却履歴を読み込めませんでした。</string>
+    <string name="detail_history_truncated">この端末の最新20件の履歴を表示しています。</string>
+    <string name="detail_history_handover">引き渡し</string>
+    <string name="detail_history_return">返却</string>
+    <string name="detail_history_unknown_kind">不明な履歴</string>
+    <string name="detail_history_unknown_date">日時不明</string>
+    <string name="detail_history_condition">機器の状態</string>
+</resources>

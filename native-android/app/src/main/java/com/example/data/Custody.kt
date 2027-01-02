@@ -66,6 +66,19 @@ data class AssetCurrentCustody(
     }
 }
 
+/** Small immutable event snapshot for the on-device asset history preview. */
+data class AssetCustodyHistoryEvent(
+    val workspaceId: String,
+    val assetId: String,
+    val id: String,
+    val kind: String,
+    val personName: String,
+    val employeeId: String,
+    val condition: String,
+    val notes: String,
+    val createdAt: Long
+)
+
 data class CustodyDraft(
     val condition: String = "",
     val notes: String = "",
@@ -123,6 +136,14 @@ interface CustodyDao {
         """
     )
     fun observeAssetCurrentCustody(workspace: String, asset: String): Flow<List<AssetCurrentCustody>>
+
+    // One extra row indicates truncation. Never read signature or branding-logo payloads here.
+    @Query("""
+        SELECT workspaceId, assetId, id, kind, personName, employeeId, condition, notes, createdAt
+        FROM custody_events WHERE workspaceId = :workspace AND assetId = :asset
+        ORDER BY createdAt DESC, id DESC LIMIT 21
+    """)
+    fun observeAssetCustodyHistory(workspace: String, asset: String): Flow<List<AssetCustodyHistoryEvent>>
 
     @Query("SELECT * FROM custody_events WHERE workspaceId = :workspace ORDER BY createdAt DESC, id DESC")
     fun observeEvents(workspace: String): Flow<List<CustodyEvent>>

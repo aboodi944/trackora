@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_history_show">Mostrar historial de custodia en este dispositivo</string>
+    <string name="detail_history_hide">Ocultar historial de custodia en este dispositivo</string>
+    <string name="detail_history_loading">Cargando historial de custodia…</string>
+    <string name="detail_history_empty">No hay historial de custodia de este activo en este dispositivo.</string>
+    <string name="detail_history_error">No se pudo cargar el historial de custodia.</string>
+    <string name="detail_history_truncated">Se muestran los 20 eventos de custodia más recientes en este dispositivo.</string>
+    <string name="detail_history_handover">Entrega</string>
+    <string name="detail_history_return">Devolución</string>
+    <string name="detail_history_unknown_kind">Evento de custodia desconocido</string>
+    <string name="detail_history_unknown_date">Fecha no disponible</string>
+    <string name="detail_history_condition">Estado del equipo</string>
+</resources>

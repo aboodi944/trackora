@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_history_show">Afficher l’historique de garde sur cet appareil</string>
+    <string name="detail_history_hide">Masquer l’historique de garde sur cet appareil</string>
+    <string name="detail_history_loading">Chargement de l’historique de garde…</string>
+    <string name="detail_history_empty">Aucun historique de garde pour cet actif sur cet appareil.</string>
+    <string name="detail_history_error">Impossible de charger l’historique de garde.</string>
+    <string name="detail_history_truncated">Les 20 événements de garde les plus récents sur cet appareil sont affichés.</string>
+    <string name="detail_history_handover">Remise</string>
+    <string name="detail_history_return">Retour</string>
+    <string name="detail_history_unknown_kind">Événement de garde inconnu</string>
+    <string name="detail_history_unknown_date">Date indisponible</string>
+    <string name="detail_history_condition">État du matériel</string>
+</resources>

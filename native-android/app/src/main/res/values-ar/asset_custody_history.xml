@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_history_show">عرض سجل العهدة على هذا الجهاز</string>
+    <string name="detail_history_hide">إخفاء سجل العهدة على هذا الجهاز</string>
+    <string name="detail_history_loading">جارٍ تحميل سجل العهدة…</string>
+    <string name="detail_history_empty">لا يوجد سجل عهدة لهذا الأصل على هذا الجهاز.</string>
+    <string name="detail_history_error">تعذر تحميل سجل العهدة.</string>
+    <string name="detail_history_truncated">يتم عرض أحدث 20 حدث عهدة على هذا الجهاز.</string>
+    <string name="detail_history_handover">تسليم العهدة</string>
+    <string name="detail_history_return">إرجاع العهدة</string>
+    <string name="detail_history_unknown_kind">حدث عهدة غير معروف</string>
+    <string name="detail_history_unknown_date">التاريخ غير متاح</string>
+    <string name="detail_history_condition">حالة المعدات</string>
+</resources>
