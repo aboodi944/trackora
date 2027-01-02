@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.activity.compose.BackHandler
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -480,6 +481,7 @@ fun AssetListScreen(
     val hasAdvancedFilter = selectedCategory != null || selectedAvailability != null
     val hasActiveFilter = hasAdvancedFilter || showArchived || warrantyFilter != InventoryWarrantyFilter.ALL || attentionFilter != InventoryAttentionFilter.ALL
     val highlightFilters = showFilters || hasActiveFilter
+    BackHandler(enabled = showInventorySort) { showInventorySort = false }
 
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -565,7 +567,7 @@ fun AssetListScreen(
                             else MaterialTheme.colorScheme.background
                     ) {
                         IconButton(
-                            onClick = { showFilters = !showFilters },
+                            onClick = { showInventorySort = false; showFilters = !showFilters },
                             modifier = Modifier
                                 .size(48.dp)
                                 .testTag("toggle_filters_button")
@@ -797,6 +799,7 @@ fun AssetListScreen(
                             // Saved views do not persist temporary attention filters. Leave the
                             // attention result set before opening the separate modal window.
                             attentionFilter = InventoryAttentionFilter.ALL
+                            showInventorySort = false
                             showSavedViews = true
                         },
                         modifier = Modifier.testTag("saved_views_button")
@@ -811,32 +814,44 @@ fun AssetListScreen(
                             },
                             modifier = Modifier.widthIn(min = 48.dp, max = 240.dp))
                     }
-                    if (showArchived || !expandedAttentionChips) {
+                    if (!expandedAttentionChips) {
                         InventorySortButton(inventorySort,
-                            onClick = { focusManager.clearFocus(); showInventorySort = true },
-                            modifier = Modifier.widthIn(min = 48.dp, max = 240.dp))
+                            onClick = { focusManager.clearFocus(); showFilters = false; showInventorySort = !showInventorySort },
+                            modifier = Modifier.widthIn(min = 48.dp, max = 240.dp),
+                            expanded = showInventorySort)
                     }
                 }
 
                 // At large text each attention chip wraps to the actual viewport width; they
                 // share one scrollable row rather than crowding the inventory vertically.
-                if (!showArchived && expandedAttentionChips) {
+                if (expandedAttentionChips) {
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                         val chipWidth = maxWidth
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            InventoryAttentionChoices(attentionFilter, overdueIds?.size, pickupIds?.size, neverVerifiedIds?.size,
-                                onSelect = { filter ->
-                                    attentionFilter = if (attentionFilter == filter) InventoryAttentionFilter.ALL else filter
-                                },
-                                modifier = Modifier.width(chipWidth), boundedLabel = true)
+                            if (!showArchived) {
+                                InventoryAttentionChoices(attentionFilter, overdueIds?.size, pickupIds?.size, neverVerifiedIds?.size,
+                                    onSelect = { filter ->
+                                        attentionFilter = if (attentionFilter == filter) InventoryAttentionFilter.ALL else filter
+                                    },
+                                    modifier = Modifier.width(chipWidth), boundedLabel = true)
+                            }
                             InventorySortButton(inventorySort,
-                                onClick = { focusManager.clearFocus(); showInventorySort = true },
-                                modifier = Modifier.width(chipWidth), boundedLabel = true)
+                                onClick = { focusManager.clearFocus(); showFilters = false; showInventorySort = !showInventorySort },
+                                modifier = Modifier.width(chipWidth), boundedLabel = true,
+                                expanded = showInventorySort)
                         }
                     }
+                }
+
+                if (showInventorySort) {
+                    InventorySortChooser(inventorySort, onSelect = { choice ->
+                        val latest = viewModel.inventoryState.value
+                        if (latest.scope == state.scope && latest.generation == state.generation) inventorySort = choice
+                        showInventorySort = false
+                    }, onDismiss = { showInventorySort = false })
                 }
 
                 AnimatedVisibility(
@@ -1012,16 +1027,6 @@ fun AssetListScreen(
                     }
                 }
             }
-        }
-    }
-
-    if (showInventorySort) {
-        key(state.scope, state.generation) {
-            InventorySortDialog(inventorySort, onSelect = { choice ->
-                val latest = viewModel.inventoryState.value
-                if (latest.scope == state.scope && latest.generation == state.generation) inventorySort = choice
-                showInventorySort = false
-            }, onDismiss = { showInventorySort = false })
         }
     }
 
