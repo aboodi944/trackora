@@ -596,36 +596,37 @@ internal fun AssetCustodyHistoryRecords(
     key(scope, assetId, history) {
         val flow = remember(history) { history.map { Result.success(it) }.catch { emit(Result.failure(it)) } }
         val snapshot by flow.collectAsStateWithLifecycle(initialValue = null)
-        if (!isCurrent()) return@key
-        val rows = snapshot?.getOrNull()
-        val valid = rows != null && rows.size <= 21 &&
-            rows.all { it.workspaceId == scope.id && it.assetId == assetId } &&
-            rows.map { it.id }.distinct().size == rows.size
-        Card(
-            modifier = Modifier.fillMaxWidth().testTag("detail_custody_history_card"),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (snapshot == null || !valid || rows.isNullOrEmpty()) {
-                    val message = when {
-                        snapshot == null -> R.string.detail_history_loading
-                        !valid -> R.string.detail_history_error
-                        else -> R.string.detail_history_empty
-                    }
-                    Text(stringResource(message), modifier = Modifier.fillMaxWidth().testTag("detail_history_message"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    if (rows.size > 20) {
-                        Text(stringResource(R.string.detail_history_truncated),
-                            modifier = Modifier.fillMaxWidth().testTag("detail_history_truncated"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                    rows.take(20).forEachIndexed { index, event ->
-                        key(event.id) {
-                            if (index != 0) HorizontalDivider()
-                            AssetCustodyHistoryRow(event)
+        if (isCurrent()) {
+            val rows = snapshot?.getOrNull()
+            val valid = rows != null && rows.size <= 21 &&
+                rows.all { it.workspaceId == scope.id && it.assetId == assetId } &&
+                rows.map { it.id }.distinct().size == rows.size
+            Card(
+                modifier = Modifier.fillMaxWidth().testTag("detail_custody_history_card"),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (snapshot == null || !valid || rows.isNullOrEmpty()) {
+                        val message = when {
+                            snapshot == null -> R.string.detail_history_loading
+                            !valid -> R.string.detail_history_error
+                            else -> R.string.detail_history_empty
+                        }
+                        Text(stringResource(message), modifier = Modifier.fillMaxWidth().testTag("detail_history_message"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        if (rows.size > 20) {
+                            Text(stringResource(R.string.detail_history_truncated),
+                                modifier = Modifier.fillMaxWidth().testTag("detail_history_truncated"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        for ((index, event) in rows.take(20).withIndex()) {
+                            key(event.id) {
+                                if (index != 0) HorizontalDivider()
+                                AssetCustodyHistoryRow(event)
+                            }
                         }
                     }
                 }
@@ -649,8 +650,8 @@ private fun AssetCustodyHistoryRow(event: AssetCustodyHistoryEvent) {
             else -> R.string.detail_history_unknown_kind
         }), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.fillMaxWidth().semantics { heading() }.testTag("detail_${field}_kind"))
-        Text(recorded?.let { stringResource(R.string.locations_transfer_recorded_at, it) }
-            ?: stringResource(R.string.detail_history_unknown_date),
+        Text(if (recorded != null) stringResource(R.string.locations_transfer_recorded_at, recorded)
+            else stringResource(R.string.detail_history_unknown_date),
             modifier = Modifier.fillMaxWidth().testTag("detail_${field}_date"),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (event.personName.isNotBlank()) AssetInfoField("${field}_person",
