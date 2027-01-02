@@ -180,12 +180,26 @@ class InventoryLocalAuditFilterRobolectricTest {
         runBlocking { all.forEach { db.assetDao().insertAsset(it) } }
         completeFirst()
         content(model, repo)
-        fun awaitScope(scope: WorkspaceScope, expected: Set<String>) {
-            ui.waitUntil(10_000) {
-                val state = model.inventoryState.value
-                state.scope == scope && state.assets.all { it.workspaceId == scope.id } &&
-                    state.assets.map { it.assetTag }.toSet() == expected &&
-                    ui.onAllNodes(hasTestTag(chipTag)).fetchSemanticsNodes().size == 1
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val unselectedLabel = context.getString(R.string.filter_never_verified_local)
+        fun awaitScope(scope: WorkspaceScope, expected: Set<String>, expectedGeneration: Long) {
+            try {
+                ui.waitUntil(10_000) {
+                    // Synchronize Compose before inspecting the asynchronous Room snapshot.
+                    val chipPresent = ui.onAllNodes(hasTestTag(chipTag) and
+                        hasText(unselectedLabel, substring = false) and
+                        SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+                        .fetchSemanticsNodes().size == 1
+                    val state = model.inventoryState.value
+                    chipPresent && state.scope == scope && state.generation == expectedGeneration &&
+                        state.assets.all { it.workspaceId == scope.id } &&
+                        state.assets.map { it.assetTag }.toSet() == expected
+                }
+            } catch (failure: ComposeTimeoutException) {
+                val actual = model.inventoryState.value
+                throw AssertionError("Expected ${scope.id}/$expectedGeneration/$expected; " +
+                    "actual scope=${actual.scope.id}, generation=${actual.generation}, " +
+                    "assets=${actual.assets.map { it.workspaceId to it.assetTag }}", failure)
             }
         }
         fun showPending() {
@@ -197,9 +211,7 @@ class InventoryLocalAuditFilterRobolectricTest {
             ui.onNodeWithTag("asset_item_A-ARCHIVED").assertDoesNotExist()
         }
         val aTags = all.filter { it.workspaceId == a.id }.map { it.assetTag }.toSet()
-        awaitScope(a, aTags)
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val unselectedLabel = context.getString(R.string.filter_never_verified_local)
+        awaitScope(a, aTags, model.inventoryState.value.generation)
         ui.onNodeWithTag(chipTag).performScrollTo().assertIsNotSelected().assertTextEquals(unselectedLabel)
         clickChip()
         showPending()
@@ -234,8 +246,16 @@ class InventoryLocalAuditFilterRobolectricTest {
         clickChip()
         showPending()
         val generation = model.inventoryState.value.generation
-        ui.runOnIdle { model.setWorkspace(b) }
-        awaitScope(b, setOf("B-COLLISION"))
+        runBlocking {
+            assertEquals(verified.assetTag, db.assetDao().getAssetById(a.id, verified.id)?.assetTag)
+            assertEquals(guest.assetTag, db.assetDao().getAssetById(b.id, guest.id)?.assetTag)
+        }
+        ui.runOnIdle {
+            model.setWorkspace(b)
+            assertEquals(b, model.inventoryState.value.scope)
+            assertEquals(generation + 1, model.inventoryState.value.generation)
+        }
+        awaitScope(b, setOf("B-COLLISION"), generation + 1)
         assertEquals(generation + 1, model.inventoryState.value.generation)
         ui.onNodeWithTag(chipTag).performScrollTo().assertIsNotSelected().assertTextEquals(unselectedLabel)
         clickChip()
@@ -243,8 +263,12 @@ class InventoryLocalAuditFilterRobolectricTest {
         ui.onNodeWithTag("asset_list").performScrollToIndex(0)
         ui.onNodeWithTag("asset_item_B-COLLISION").assertIsDisplayed()
         ui.onNodeWithTag("asset_item_A-PENDING").assertDoesNotExist()
-        ui.runOnIdle { model.setWorkspace(a) }
-        awaitScope(a, aTags)
+        ui.runOnIdle {
+            model.setWorkspace(a)
+            assertEquals(a, model.inventoryState.value.scope)
+            assertEquals(generation + 2, model.inventoryState.value.generation)
+        }
+        awaitScope(a, aTags, generation + 2)
         assertEquals(generation + 2, model.inventoryState.value.generation)
         ui.onNodeWithTag(chipTag).performScrollTo().assertIsNotSelected().assertTextEquals(unselectedLabel)
         clickChip()
