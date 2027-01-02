@@ -9,8 +9,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.espresso.IdlingPolicies
-import androidx.test.espresso.IdlingPolicy
 import androidx.compose.ui.unit.dp
 import com.example.data.*
 import com.example.ui.AssetViewModel
@@ -32,7 +30,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "en-w360dp-h900dp")
@@ -45,26 +42,11 @@ class InventoryOverdueSavedViewsRobolectricTest {
     // with an independently seeded account and Room disposed after the Compose host.
     @get:Rule
     val rules: TestRule = RuleChain.outerRule(object : ExternalResource() {
-        private lateinit var previousPolicy: IdlingPolicy
-
-        override fun before() {
-            // Robolectric's Compose idling loop records a trace per frame. Bound a
-            // non-idle stage before an unbounded trace queue obscures the failure.
-            previousPolicy = IdlingPolicies.getMasterIdlingPolicy()
-            IdlingPolicies.setMasterPolicyTimeout(10L, TimeUnit.SECONDS)
-        }
-
         override fun after() {
             try {
-                try {
-                    viewModels.clear()
-                } finally {
-                    if (this@InventoryOverdueSavedViewsRobolectricTest::db.isInitialized) db.close()
-                }
+                viewModels.clear()
             } finally {
-                IdlingPolicies.setMasterPolicyTimeout(
-                    previousPolicy.getIdleTimeout(), previousPolicy.getIdleTimeoutUnit()
-                )
+                if (this@InventoryOverdueSavedViewsRobolectricTest::db.isInitialized) db.close()
             }
         }
     }).around(ui)
