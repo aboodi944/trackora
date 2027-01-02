@@ -9,6 +9,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.IdlingPolicies
+import androidx.test.espresso.IdlingPolicy
+import androidx.compose.ui.unit.dp
 import com.example.data.*
 import com.example.ui.AssetViewModel
 import com.example.ui.screens.LocalAssetScanner
@@ -29,9 +32,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "en")
+@Config(sdk = [36], qualifiers = "en-w360dp-h900dp")
 class InventoryOverdueSavedViewsRobolectricTest {
     private val ui = createComposeRule()
     private val viewModels = ViewModelStore()
@@ -41,11 +45,26 @@ class InventoryOverdueSavedViewsRobolectricTest {
     // with an independently seeded account and Room disposed after the Compose host.
     @get:Rule
     val rules: TestRule = RuleChain.outerRule(object : ExternalResource() {
+        private lateinit var previousPolicy: IdlingPolicy
+
+        override fun before() {
+            // Robolectric's Compose idling loop records a trace per frame. Bound a
+            // non-idle stage before an unbounded trace queue obscures the failure.
+            previousPolicy = IdlingPolicies.getMasterIdlingPolicy()
+            IdlingPolicies.setMasterPolicyTimeout(10L, TimeUnit.SECONDS)
+        }
+
         override fun after() {
             try {
-                viewModels.clear()
+                try {
+                    viewModels.clear()
+                } finally {
+                    if (this@InventoryOverdueSavedViewsRobolectricTest::db.isInitialized) db.close()
+                }
             } finally {
-                if (this@InventoryOverdueSavedViewsRobolectricTest::db.isInitialized) db.close()
+                IdlingPolicies.setMasterPolicyTimeout(
+                    previousPolicy.getIdleTimeout(), previousPolicy.getIdleTimeoutUnit()
+                )
             }
         }
     }).around(ui)
@@ -60,6 +79,7 @@ class InventoryOverdueSavedViewsRobolectricTest {
             "L-TODAY", AssetCategory.LAPTOP, AssetAvailability.ASSIGNED, false)
         val savedViews = SavedAssetViewStore(context)
         var saved = false
+        var stage = "seed scoped inventory"
         try {
             runBlocking {
                 suspend fun seed(id: String, tag: String, due: String) {
@@ -86,6 +106,7 @@ class InventoryOverdueSavedViewsRobolectricTest {
                 AssetRepository(db.assetDao()), FakeAuthGateway(account)))[AssetViewModel::class.java]
             val loans = LoanRepository(db)
             val financials = FinancialsRepository(db)
+            stage = "compose real navigation host"
             ui.setContent {
                 CompositionLocalProvider(
                     LocalAssetScanner provides { null },
@@ -95,6 +116,7 @@ class InventoryOverdueSavedViewsRobolectricTest {
                     LocalLicenseToday provides { "2027-01-10" }
                 ) { MyApplicationTheme(darkTheme = false) { TrackoraApp(model) } }
             }
+            stage = "await exact seeded inventory"
             ui.waitUntil(10_000) {
                 val state = model.inventoryState.value
                 state.scope == scope && state.assets.map { it.assetTag }.toSet() ==
@@ -108,7 +130,9 @@ class InventoryOverdueSavedViewsRobolectricTest {
                     .performSemanticsAction(SemanticsActions.OnClick)
                 ui.waitForIdle()
             }
+            stage = "navigate to assets"
             click("nav_assets")
+            stage = "await overdue count"
             val chipTag = "filter_overdue_returns_chip"
             val count = context.getString(R.string.filter_overdue_returns_count, 1)
             ui.waitUntil(10_000) {
@@ -116,49 +140,61 @@ class InventoryOverdueSavedViewsRobolectricTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }
             val chip = ui.onNodeWithTag(chipTag)
-            fun selectOverdue() {
-                chip.performScrollTo().assertIsDisplayed().assertIsEnabled()
-                    .assertTextContains(count).performSemanticsAction(SemanticsActions.OnClick)
+            fun selectOverdue(step: String) {
+                stage = "$step / scroll to attention chip"
+                chip.performScrollTo().assertIsDisplayed().assertIsEnabled().assertTextContains(count)
+                ui.waitForIdle()
+                stage = "$step / select attention chip"
+                chip.performSemanticsAction(SemanticsActions.OnClick)
                 chip.assertIsSelected()
             }
-            fun visibleAsset(tag: String) {
-                ui.onNodeWithTag("asset_list").performScrollToNode(hasTestTag("asset_item_$tag"))
+            fun visibleAsset(step: String, tag: String, index: Int = 0) {
+                stage = "$step / exact asset $tag at index $index"
+                // Only two known synthetic rows exist. Avoid performScrollToNode's
+                // open-ended search if a result list is clipped or the row is absent.
+                ui.onNodeWithTag("asset_list").assertHeightIsAtLeast(48.dp).performScrollToIndex(index)
                 ui.onNodeWithTag("asset_item_$tag").assertIsDisplayed()
             }
-            fun openSavedViews(stage: String) {
-                try {
-                    ui.onNodeWithTag("saved_views_button").performScrollTo()
-                    click("saved_views_button")
-                    ui.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
-                } catch (failure: RuntimeException) {
-                    throw AssertionError("Saved-view modal failed at $stage", failure)
-                } catch (failure: AssertionError) {
-                    throw AssertionError("Saved-view modal assertion failed at $stage", failure)
-                }
+            fun openSavedViews(step: String) {
+                stage = "$step / bring saved views button into viewport"
+                ui.onNodeWithTag("saved_views_button").performScrollTo().assertIsDisplayed()
+                ui.waitForIdle()
+                stage = "$step / invoke saved views"
+                click("saved_views_button")
+                stage = "$step / verify modal visible"
+                ui.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
             }
-            fun closeSavedViews() {
+            fun closeSavedViews(step: String) {
+                stage = "$step / dismiss modal"
                 ui.onNodeWithText(context.getString(R.string.saved_views_close))
                     .assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+                ui.waitForIdle()
+                ui.onNodeWithTag("saved_views_dialog").assertDoesNotExist()
             }
-            fun clearOrdinaryFilters() {
+            fun clearOrdinaryFilters(step: String) {
+                stage = "$step / clear ordinary filters"
                 ui.runOnIdle {
                     model.setSearchQuery("")
                     model.setCategoryFilter(null)
                     model.setAvailabilityFilter(null)
                 }
+                ui.waitForIdle()
             }
             // Diagnostic control: create the actual view using the existing, unselected
             // inventory dialog before testing either selected-filter transition.
+            stage = "set ordinary saved-view filters"
             ui.runOnIdle {
                 model.setSearchQuery(fixtureView.query)
                 model.setCategoryFilter(fixtureView.category)
                 model.setAvailabilityFilter(fixtureView.availability)
             }
             openSavedViews("create without attention filter")
+            stage = "enter unique saved view name"
             ui.waitUntil(10_000) {
                 ui.onAllNodes(hasTestTag("saved_view_name") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
             ui.onNodeWithTag("saved_view_name").performTextInput(fixtureView.name)
+            stage = "save and verify exact preferences entry"
             ui.onNodeWithTag("saved_view_save").performScrollTo().performClick()
             ui.waitUntil(10_000) {
                 ui.onAllNodes(hasTestTag("saved_view_apply_${fixtureView.name}") and isEnabled())
@@ -166,29 +202,41 @@ class InventoryOverdueSavedViewsRobolectricTest {
             }
             saved = true
             assertEquals(fixtureView, savedViews.load(scope).single { it.name == fixtureView.name })
-            closeSavedViews()
-            clearOrdinaryFilters()
+            closeSavedViews("initial create")
+            clearOrdinaryFilters("before apply case")
 
-            selectOverdue()
-            visibleAsset("L-OVERDUE")
+            selectOverdue("apply case")
+            visibleAsset("apply case", "L-OVERDUE")
             ui.onNodeWithTag("asset_item_L-TODAY").assertDoesNotExist()
             openSavedViews("apply from selected attention filter")
+            stage = "apply saved view"
             ui.onNodeWithTag("saved_view_apply_${fixtureView.name}").performScrollTo()
                 .assertIsDisplayed().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+            ui.waitForIdle()
+            ui.onNodeWithTag("saved_views_dialog").assertDoesNotExist()
+            stage = "verify apply cleared attention"
             chip.performScrollTo().assertIsDisplayed().assertIsNotSelected()
-            visibleAsset("L-TODAY")
+            visibleAsset("apply result", "L-TODAY")
+            stage = "verify exact restored ordinary filters"
             ui.runOnIdle {
                 assertEquals(fixtureView.query, model.inventoryState.value.searchQuery)
                 assertEquals(fixtureView.category, model.inventoryState.value.selectedCategory)
                 assertEquals(fixtureView.availability, model.inventoryState.value.selectedAvailability)
             }
-            clearOrdinaryFilters()
-            selectOverdue()
-            visibleAsset("L-OVERDUE")
+            clearOrdinaryFilters("before close case")
+            selectOverdue("close case")
+            visibleAsset("close case", "L-OVERDUE")
             openSavedViews("close from selected attention filter")
-            closeSavedViews()
+            closeSavedViews("close case")
+            stage = "verify close cleared attention"
             chip.performScrollTo().assertIsDisplayed().assertIsNotSelected()
-            visibleAsset("L-TODAY")
+            // Both assets have equal updatedAt; the DAO sorts by assetTag ASC.
+            visibleAsset("close result", "L-OVERDUE", 0)
+            visibleAsset("close result", "L-TODAY", 1)
+        } catch (failure: RuntimeException) {
+            throw AssertionError("Overdue saved-view verification failed at: $stage", failure)
+        } catch (failure: AssertionError) {
+            throw AssertionError("Overdue saved-view assertion failed at: $stage", failure)
         } finally {
             // Clean up only the uniquely named synthetic fixture, including partial saves.
             if (saved || savedViews.load(scope).any { it.name == fixtureView.name }) {
