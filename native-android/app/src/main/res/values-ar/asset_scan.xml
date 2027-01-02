@@ -23,4 +23,6 @@
     <string name="asset_duplicate_serial_warning">تنبيه: الرقم التسلسلي مستخدم بالفعل في الأصل %1$s.</string>
     <string name="filter_overdue_returns">إرجاعات متأخرة</string>
     <string name="filter_overdue_returns_count">إرجاعات متأخرة · %1$d</string>
+    <string name="filter_pickups_today">استلام اليوم</string>
+    <string name="filter_pickups_today_count">استلام اليوم · %1$d</string>
 </resources>

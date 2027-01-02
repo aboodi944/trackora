@@ -24,4 +24,6 @@
     <string name="asset_duplicate_serial_warning">Aviso: este número de serie ya se usa en el activo %1$s.</string>
     <string name="filter_overdue_returns">Devoluciones atrasadas</string>
     <string name="filter_overdue_returns_count">Devoluciones atrasadas · %1$d</string>
+    <string name="filter_pickups_today">Recogidas de hoy</string>
+    <string name="filter_pickups_today_count">Recogidas de hoy · %1$d</string>
 </resources>

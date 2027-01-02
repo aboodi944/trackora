@@ -24,4 +24,6 @@
     <string name="asset_duplicate_serial_warning">هشدار: این شماره سریال قبلاً برای دارایی %1$s استفاده شده است.</string>
     <string name="filter_overdue_returns">بازگشت‌های معوق</string>
     <string name="filter_overdue_returns_count">بازگشت‌های معوق · %1$d</string>
+    <string name="filter_pickups_today">تحویل‌های امروز</string>
+    <string name="filter_pickups_today_count">تحویل‌های امروز · %1$d</string>
 </resources>

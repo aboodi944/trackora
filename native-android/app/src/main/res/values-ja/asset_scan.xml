@@ -24,4 +24,6 @@
     <string name="asset_duplicate_serial_warning">注意：このシリアル番号は資産 %1$s ですでに使用されています。</string>
     <string name="filter_overdue_returns">返却期限超過</string>
     <string name="filter_overdue_returns_count">返却期限超過 · %1$d</string>
+    <string name="filter_pickups_today">本日の受け取り</string>
+    <string name="filter_pickups_today_count">本日の受け取り · %1$d</string>
 </resources>

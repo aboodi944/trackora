@@ -16,6 +16,7 @@ import com.example.ui.screens.LocalAssetScanner
 import com.example.ui.screens.LocalFinancialsRepository
 import com.example.ui.screens.LocalLicenseToday
 import com.example.ui.screens.LocalLoanRepository
+import com.example.ui.screens.LocalReservationRepository
 import com.example.ui.screens.LocalSavedViewsIoDispatcher
 import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.Dispatchers
@@ -84,17 +85,22 @@ class InventoryOverdueSavedViewsRobolectricTest {
                 db.withTransaction {
                     seed("overdue", "L-OVERDUE", "2027-01-09")
                     seed("today", "L-TODAY", "2027-01-10")
+                    db.reservationDao().insert(AssetReservation(scope.id, "pickup-today", "today",
+                        "L-TODAY", "000042", ReservationKind.EMPLOYEE.key, "Fixture recipient",
+                        "2027-01-10", "2027-01-10", ReservationState.BOOKED.key, 1L, 0L, 0L))
                 }
             }
             val model = ViewModelProvider(viewModels, AssetViewModel.provideFactory(
                 AssetRepository(db.assetDao()), FakeAuthGateway(account)))[AssetViewModel::class.java]
             val loans = LoanRepository(db)
             val financials = FinancialsRepository(db)
+            val reservations = ReservationRepository(db)
             stage = "compose real navigation host"
             ui.setContent {
                 CompositionLocalProvider(
                     LocalAssetScanner provides { null },
                     LocalLoanRepository provides loans,
+                    LocalReservationRepository provides reservations,
                     LocalFinancialsRepository provides financials,
                     LocalSavedViewsIoDispatcher provides Dispatchers.Unconfined,
                     LocalLicenseToday provides { "2027-01-10" }
@@ -242,6 +248,31 @@ class InventoryOverdueSavedViewsRobolectricTest {
             // Both assets have equal updatedAt; the DAO sorts by assetTag ASC.
             visibleAsset("close result", "L-OVERDUE", 0)
             visibleAsset("close result", "L-TODAY", 1)
+
+            stage = "select pickups before opening saved views"
+            val pickupTag = "filter_pickups_today_chip"
+            val pickupCount = context.getString(R.string.filter_pickups_today_count, 1)
+            ui.waitUntil(10_000) {
+                ui.onAllNodes(hasTestTag(pickupTag) and hasText(pickupCount, substring = false))
+                    .fetchSemanticsNodes().size == 1
+            }
+            val pickup = ui.onNodeWithTag(pickupTag).performScrollTo()
+                .assertIsDisplayed().assertIsEnabled()
+            pickup.performSemanticsAction(SemanticsActions.OnClick)
+            pickup.assertIsSelected()
+            visibleAsset("pickup before saved view", "L-TODAY")
+            ui.onNodeWithTag("asset_item_L-OVERDUE").assertDoesNotExist()
+            openSavedViews("apply from pickups")
+            stage = "apply saved view from pickups"
+            ui.onNodeWithTag("saved_view_apply_${fixtureView.name}").performScrollTo()
+                .assertIsDisplayed().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+            ui.waitForIdle()
+            ui.onNodeWithTag("saved_views_dialog").assertDoesNotExist()
+            pickup.performScrollTo().assertIsDisplayed().assertIsNotSelected()
+            visibleAsset("pickup apply result", "L-TODAY")
+            clearOrdinaryFilters("after pickup apply")
+            visibleAsset("pickup apply clears hidden filter", "L-OVERDUE", 0)
+            visibleAsset("pickup apply restores full inventory", "L-TODAY", 1)
         } catch (failure: RuntimeException) {
             throw AssertionError("Overdue saved-view verification failed at: $stage", failure)
         } catch (failure: AssertionError) {

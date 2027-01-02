@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -111,6 +112,9 @@ import com.example.data.AssetAvailability
 import com.example.data.AssetCategory
 import com.example.data.AssetEntity
 import com.example.data.AssetFinancials
+import com.example.data.AssetReservation
+import com.example.data.ReservationRepository
+import com.example.data.ReservationState
 import com.example.data.FinancialRules
 import com.example.data.LicenseRules
 import com.example.data.WarrantyState
@@ -196,9 +200,33 @@ internal fun inventoryOverdueIds(
     }.map { it.assetId }.toSet()
 }
 
+private enum class InventoryAttentionFilter { ALL, OVERDUE, PICKUPS_TODAY }
+
+private fun inventoryPickupEligibleIds(state: WorkspaceInventoryState): Set<String> =
+    if (state.showArchived) emptySet() else state.assets.asSequence()
+        .filter { it.workspaceId == state.scope.id && !it.isArchived }
+        .map { it.id }.toSet()
+
+/** Today's scheduled pickups, not all open pickup windows. A booked asset can have any
+ * current availability; the actual handover still enforces the reservation rules. */
+internal fun inventoryPickupTodayIds(
+    state: WorkspaceInventoryState,
+    reservations: List<AssetReservation>,
+    today: String
+): Set<String> {
+    if (state.showArchived || today.isBlank() || LicenseRules.normalizeDate(today) != today) return emptySet()
+    val eligible = inventoryPickupEligibleIds(state)
+    return reservations.asSequence().filter {
+        it.workspaceId == state.scope.id && it.assetId in eligible &&
+            // The convenience reservationState getter defaults unknown values to BOOKED.
+            it.state == ReservationState.BOOKED.key && it.pickupDate == today &&
+            it.dueDate >= today && LicenseRules.normalizeDate(it.dueDate) == it.dueDate
+    }.map { it.assetId }.toSet()
+}
+
 /** Refresh local calendar day on resume and system date/time changes. Test clocks stay injectable. */
 @Composable
-private fun inventoryOverdueToday(): String {
+private fun inventoryAttentionToday(): String {
     val provider = LocalLicenseToday.current
     if (provider != null) return provider()
     val context = LocalContext.current
@@ -228,9 +256,12 @@ private fun inventoryOverdueToday(): String {
 }
 
 @Composable
-private fun OverdueReturnChip(
+private fun InventoryAttentionChip(
     selected: Boolean,
     count: Int?,
+    labelRes: Int,
+    countRes: Int,
+    tag: String,
     onClick: () -> Unit,
     modifier: Modifier,
     boundedLabel: Boolean = false
@@ -241,14 +272,44 @@ private fun OverdueReturnChip(
         onClick = onClick,
         label = {
             Text(
-                text = count?.let { stringResource(R.string.filter_overdue_returns_count, it) }
-                    ?: stringResource(R.string.filter_overdue_returns),
+                text = count?.let { stringResource(countRes, it) } ?: stringResource(labelRes),
                 modifier = if (boundedLabel) Modifier.fillMaxWidth() else Modifier,
                 softWrap = true,
                 maxLines = Int.MAX_VALUE
             )
         },
-        modifier = modifier.heightIn(min = 48.dp).testTag("filter_overdue_returns_chip")
+        modifier = modifier.heightIn(min = 48.dp).testTag(tag)
+    )
+}
+
+@Composable
+private fun InventoryAttentionChoices(
+    filter: InventoryAttentionFilter,
+    overdueCount: Int?,
+    pickupCount: Int?,
+    onSelect: (InventoryAttentionFilter) -> Unit,
+    modifier: Modifier,
+    boundedLabel: Boolean = false
+) {
+    InventoryAttentionChip(
+        selected = filter == InventoryAttentionFilter.OVERDUE,
+        count = overdueCount,
+        labelRes = R.string.filter_overdue_returns,
+        countRes = R.string.filter_overdue_returns_count,
+        tag = "filter_overdue_returns_chip",
+        onClick = { onSelect(InventoryAttentionFilter.OVERDUE) },
+        modifier = modifier,
+        boundedLabel = boundedLabel
+    )
+    InventoryAttentionChip(
+        selected = filter == InventoryAttentionFilter.PICKUPS_TODAY,
+        count = pickupCount,
+        labelRes = R.string.filter_pickups_today,
+        countRes = R.string.filter_pickups_today_count,
+        tag = "filter_pickups_today_chip",
+        onClick = { onSelect(InventoryAttentionFilter.PICKUPS_TODAY) },
+        modifier = modifier,
+        boundedLabel = boundedLabel
     )
 }
 
@@ -281,12 +342,18 @@ fun AssetListScreen(
         inventoryWarrantyIds(state, financialRecords, warrantyToday)
     }
     val selectedWarrantyIds = warrantyIds.forFilter(warrantyFilter)
-    var overdueOnly by remember(state.scope, state.generation, showArchived) { mutableStateOf(false) }
+    var attentionFilter by remember(state.scope, state.generation, showArchived) {
+        mutableStateOf(InventoryAttentionFilter.ALL)
+    }
+    val hasPickupCandidates = remember(state.scope, state.generation, state.assets, showArchived) {
+        inventoryPickupEligibleIds(state).isNotEmpty()
+    }
+    // Both attention modes use the same local clock. Keep empty/archive views cheap.
+    val attentionToday = if (hasPickupCandidates) inventoryAttentionToday() else warrantyToday
     val hasOverdueCandidates = remember(state.scope, state.generation, state.assets, state.showArchived) {
         inventoryOverdueEligibleIds(state).isNotEmpty()
     }
-    // No eligible assets means the count is exactly zero. Do not open extra Room observers
-    // or register a clock receiver for empty, available-only or archived inventory.
+    // No eligible assets means the count is exactly zero; do not open extra Room observers.
     val overdueIds: Set<String>? = if (!hasOverdueCandidates) {
         emptySet()
     } else {
@@ -305,17 +372,38 @@ fun AssetListScreen(
             val snapshot by flow.collectAsStateWithLifecycle(initialValue = null)
             snapshot
         }
-        val overdueToday = inventoryOverdueToday()
-        remember(state.scope, state.generation, state.assets, state.showArchived, overdueSnapshot, overdueToday) {
-            overdueSnapshot?.let { (loans, assignments) -> inventoryOverdueIds(state, loans, assignments, overdueToday) }
+        remember(state.scope, state.generation, state.assets, state.showArchived, overdueSnapshot, attentionToday) {
+            overdueSnapshot?.let { (loans, assignments) -> inventoryOverdueIds(state, loans, assignments, attentionToday) }
         }
     }
-    val expandedOverdueChip = LocalDensity.current.fontScale >= 1.3f
+    val pickupIds: Set<String>? = if (!hasPickupCandidates) {
+        emptySet()
+    } else {
+        val reservationContext = LocalContext.current
+        val injectedReservations = LocalReservationRepository.current
+        val repository = remember(reservationContext, injectedReservations) {
+            injectedReservations ?: ReservationRepository(AppDatabase.getDatabase(reservationContext))
+        }
+        val reservations = key(repository, state.scope, state.generation) {
+            val flow = remember { repository.reservations(state.scope) }
+            val rows by flow.collectAsStateWithLifecycle(initialValue = null)
+            rows
+        }
+        remember(state.scope, state.generation, state.assets, showArchived, reservations, attentionToday) {
+            reservations?.let { inventoryPickupTodayIds(state, it, attentionToday) }
+        }
+    }
+    val expandedAttentionChips = LocalDensity.current.fontScale >= 1.3f
+    val selectedAttentionIds = when (attentionFilter) {
+        InventoryAttentionFilter.ALL -> emptySet()
+        InventoryAttentionFilter.OVERDUE -> overdueIds
+        InventoryAttentionFilter.PICKUPS_TODAY -> pickupIds
+    }
     // Retain the same list identity when only overlay/focus state changes.
-    val assets = remember(filteredAssets, warrantyFilter, selectedWarrantyIds, overdueOnly, overdueIds) {
+    val assets = remember(filteredAssets, warrantyFilter, selectedWarrantyIds, attentionFilter, selectedAttentionIds) {
         filteredAssets.filter {
             (warrantyFilter == InventoryWarrantyFilter.ALL || it.id in selectedWarrantyIds) &&
-                (!overdueOnly || it.id in overdueIds.orEmpty())
+                (attentionFilter == InventoryAttentionFilter.ALL || it.id in selectedAttentionIds.orEmpty())
         }
     }
     val allWorkspaceAssets = state.assets
@@ -324,7 +412,7 @@ fun AssetListScreen(
     var showSavedViews by remember(state.scope, state.generation) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val hasAdvancedFilter = selectedCategory != null || selectedAvailability != null
-    val hasActiveFilter = hasAdvancedFilter || showArchived || warrantyFilter != InventoryWarrantyFilter.ALL || overdueOnly
+    val hasActiveFilter = hasAdvancedFilter || showArchived || warrantyFilter != InventoryWarrantyFilter.ALL || attentionFilter != InventoryAttentionFilter.ALL
     val highlightFilters = showFilters || hasActiveFilter
 
     val scope = rememberCoroutineScope()
@@ -620,7 +708,7 @@ fun AssetListScreen(
                     )
                     FilterChip(
                         selected = showArchived,
-                        onClick = { overdueOnly = false; viewModel.setShowArchived(true) },
+                        onClick = { attentionFilter = InventoryAttentionFilter.ALL; viewModel.setShowArchived(true) },
                         label = { Text(stringResource(R.string.filter_archived)) },
                         modifier = Modifier.testTag("filter_archived_chip")
                     )
@@ -642,7 +730,7 @@ fun AssetListScreen(
                             focusManager.clearFocus()
                             // Saved views do not persist temporary attention filters. Leave the
                             // attention result set before opening the separate modal window.
-                            overdueOnly = false
+                            attentionFilter = InventoryAttentionFilter.ALL
                             showSavedViews = true
                         },
                         modifier = Modifier.testTag("saved_views_button")
@@ -650,17 +738,31 @@ fun AssetListScreen(
                         Text(stringResource(R.string.saved_views_title))
                     }
                     // Preserve the compact inventory viewport and existing controls at normal text size.
-                    if (!showArchived && !expandedOverdueChip) {
-                        OverdueReturnChip(overdueOnly, overdueIds?.size, { overdueOnly = !overdueOnly },
+                    if (!showArchived && !expandedAttentionChips) {
+                        InventoryAttentionChoices(attentionFilter, overdueIds?.size, pickupIds?.size,
+                            onSelect = { filter ->
+                                attentionFilter = if (attentionFilter == filter) InventoryAttentionFilter.ALL else filter
+                            },
                             modifier = Modifier.widthIn(min = 48.dp, max = 240.dp))
                     }
                 }
 
-                // For large text the label wraps against the actual viewport, not an intrinsic
-                // constraint of a horizontal scroll container.
-                if (!showArchived && expandedOverdueChip) {
-                    OverdueReturnChip(overdueOnly, overdueIds?.size, { overdueOnly = !overdueOnly },
-                        modifier = Modifier.fillMaxWidth().widthIn(min = 48.dp), boundedLabel = true)
+                // At large text each attention chip wraps to the actual viewport width; they
+                // share one scrollable row rather than crowding the inventory vertically.
+                if (!showArchived && expandedAttentionChips) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val chipWidth = maxWidth
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            InventoryAttentionChoices(attentionFilter, overdueIds?.size, pickupIds?.size,
+                                onSelect = { filter ->
+                                    attentionFilter = if (attentionFilter == filter) InventoryAttentionFilter.ALL else filter
+                                },
+                                modifier = Modifier.width(chipWidth), boundedLabel = true)
+                        }
+                    }
                 }
 
                 AnimatedVisibility(
@@ -808,7 +910,7 @@ fun AssetListScreen(
                 // An attention-filter toggle is a different result set, not an item deletion.
                 // Start that view at the top and dispose the old list's item animations rather
                 // than carrying its disappearing cards into another view or modal composition.
-                key(state.scope, state.generation, overdueOnly) {
+                key(state.scope, state.generation, attentionFilter) {
                     LazyColumn(
                         modifier = Modifier
                             .widthIn(max = 600.dp)
@@ -837,7 +939,7 @@ fun AssetListScreen(
         key(state.scope, state.generation) {
             SavedViewsDialog(state, viewModel) {
                 showSavedViews = false
-                overdueOnly = false
+                attentionFilter = InventoryAttentionFilter.ALL
             }
         }
     }

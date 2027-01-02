@@ -38,6 +38,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
@@ -1224,6 +1225,198 @@ class TrackoraUiRobolectricTest {
         chip.performClick().assertIsNotSelected().assertIsDisplayed()
             .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         assertReadable()
+    }
+
+    private fun seedPickupInventory() {
+        seedOverdueInventory()
+        val account = viewModel.inventoryState.value.scope
+        fun booking(workspace: WorkspaceScope, assetId: String, tag: String, pickup: String) =
+            com.example.data.AssetReservation(
+                workspaceId = workspace.id, id = "pickup-$assetId", assetId = assetId,
+                assetTag = tag, serialNumber = "000042", kind = com.example.data.ReservationKind.EMPLOYEE.key,
+                recipient = "Fixture recipient", pickupDate = pickup, dueDate = pickup,
+                state = com.example.data.ReservationState.BOOKED.key,
+                revision = 1L, createdAt = 0L, updatedAt = 0L
+            )
+        runBlocking {
+            db.withTransaction {
+                db.reservationDao().insert(booking(account, "today", "L-TODAY", "2027-01-10"))
+                db.reservationDao().insert(booking(account, "shared", "L-OVERDUE", "2027-01-11"))
+                db.reservationDao().insert(booking(account, "archived", "L-ARCHIVED", "2027-01-10"))
+                db.reservationDao().insert(booking(WorkspaceScope.GUEST, "shared", "L-GUEST", "2027-01-10"))
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "en-w360dp-h900dp")
+    fun pickupsTodaySwitchAttentionAndResetAcrossArchiveAndGenerations() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        seedPickupInventory()
+        val opened = viewModel.inventoryState.value.scope
+        val day = mutableStateOf("2027-01-10")
+        val loans = com.example.data.LoanRepository(db)
+        val reservations = com.example.data.ReservationRepository(db)
+        val financials = com.example.data.FinancialsRepository(db)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                com.example.ui.screens.LocalLoanRepository provides loans,
+                com.example.ui.screens.LocalReservationRepository provides reservations,
+                com.example.ui.screens.LocalFinancialsRepository provides financials,
+                com.example.ui.screens.LocalLicenseToday provides { day.value }
+            ) { MyApplicationTheme { com.example.ui.screens.AssetListScreen(viewModel, {}, {}) } }
+        }
+        val tag = "filter_pickups_today_chip"
+        val pickup = composeRule.onNodeWithTag(tag)
+        val overdue = composeRule.onNodeWithTag("filter_overdue_returns_chip")
+        val count = context.getString(R.string.filter_pickups_today_count, 1)
+        val overdueCount = context.getString(R.string.filter_overdue_returns_count, 1)
+        fun waitPickup() {
+            composeRule.waitUntil(10_000) {
+                composeRule.onAllNodes(hasTestTag(tag) and hasText(count, substring = false))
+                    .fetchSemanticsNodes().size == 1
+            }
+            pickup.performScrollTo().assertIsDisplayed().assertIsEnabled().assertTextContains(count)
+        }
+        fun visibleAsset(assetTag: String, index: Int = 0) {
+            composeRule.onNodeWithTag("asset_list").performScrollToIndex(index)
+            composeRule.onNodeWithTag("asset_item_$assetTag").assertIsDisplayed()
+        }
+        waitPickup()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("filter_overdue_returns_chip") and hasText(overdueCount, substring = false))
+                .fetchSemanticsNodes().size == 1
+        }
+        overdue.performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
+        visibleAsset("L-OVERDUE")
+        pickup.performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
+        overdue.performScrollTo().assertIsNotSelected().assertTextContains(overdueCount)
+        visibleAsset("L-TODAY")
+        composeRule.onNodeWithTag("asset_item_L-OVERDUE").assertDoesNotExist()
+        composeRule.onNodeWithTag("asset_item_L-GUEST").assertDoesNotExist()
+        composeRule.onNodeWithTag("asset_item_L-ARCHIVED").assertDoesNotExist()
+        composeRule.onNodeWithTag("toggle_filters_button").assertIsSelected()
+
+        // The count stays independent of other filters, including a zero-match intersection.
+        composeRule.onNodeWithTag("search_asset_input").performTextInput("L-OVERDUE")
+        composeRule.onNodeWithTag("search_asset_input").performImeAction()
+        composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
+        pickup.performScrollTo().assertIsSelected().assertTextContains(count)
+        composeRule.onNodeWithTag("clear_search_button").performClick()
+        visibleAsset("L-TODAY")
+        composeRule.onNodeWithTag("filter_warranty_chip").performScrollTo().performClick()
+        composeRule.onNodeWithTag("empty_assets_text").assertIsDisplayed()
+        pickup.performScrollTo().assertIsSelected().assertTextContains(count)
+        composeRule.onNodeWithTag("filter_warranty_chip").performScrollTo().performClick()
+        visibleAsset("L-TODAY")
+
+        // A changed local day switches the selected result without changing the selection.
+        composeRule.runOnIdle { day.value = "2027-01-11" }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("asset_item_L-OVERDUE")).fetchSemanticsNodes().size == 1
+        }
+        visibleAsset("L-OVERDUE")
+        pickup.performScrollTo().assertIsSelected().assertTextContains(count)
+        composeRule.runOnIdle { day.value = "2027-01-10" }
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("asset_item_L-TODAY")).fetchSemanticsNodes().size == 1
+        }
+        visibleAsset("L-TODAY")
+
+        composeRule.onNodeWithTag("filter_archived_chip").performScrollTo().performClick()
+        pickup.assertDoesNotExist()
+        overdue.assertDoesNotExist()
+        visibleAsset("L-ARCHIVED")
+        composeRule.onNodeWithTag("filter_active_chip").performScrollTo().performClick()
+        waitPickup()
+        pickup.assertIsNotSelected()
+        pickup.performClick().assertIsSelected()
+
+        fun switchTo(workspace: WorkspaceScope, expectedTags: Set<String>) {
+            val next = viewModel.inventoryState.value.generation + 1L
+            composeRule.runOnIdle { viewModel.setWorkspace(workspace) }
+            composeRule.waitUntil(10_000) {
+                val cleared = composeRule.onAllNodes(hasTestTag(tag) and hasText(count, substring = false) and
+                    androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+                    .fetchSemanticsNodes().size == 1
+                val state = viewModel.inventoryState.value
+                cleared && state.scope == workspace && state.generation == next &&
+                    state.assets.all { it.workspaceId == workspace.id } &&
+                    state.assets.filterNot { it.isArchived }.map { it.assetTag }.toSet() == expectedTags
+            }
+            waitPickup()
+            pickup.assertIsNotSelected()
+        }
+        switchTo(WorkspaceScope.GUEST, setOf("L-GUEST"))
+        pickup.performClick().assertIsSelected()
+        visibleAsset("L-GUEST")
+        composeRule.onNodeWithTag("asset_item_L-TODAY").assertDoesNotExist()
+        switchTo(opened, setOf("L-OVERDUE", "L-TODAY"))
+        pickup.performClick().assertIsSelected()
+        val generation = viewModel.inventoryState.value.generation
+        composeRule.runOnIdle {
+            viewModel.setWorkspace(WorkspaceScope.GUEST)
+            viewModel.setWorkspace(opened)
+        }
+        composeRule.waitUntil(10_000) {
+            val cleared = composeRule.onAllNodes(hasTestTag(tag) and hasText(count, substring = false) and
+                androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+                .fetchSemanticsNodes().size == 1
+            val state = viewModel.inventoryState.value
+            cleared && state.scope == opened && state.generation == generation + 2L &&
+                state.assets.all { it.workspaceId == opened.id } &&
+                state.assets.filterNot { it.isArchived }.map { it.assetTag }.toSet() == setOf("L-OVERDUE", "L-TODAY")
+        }
+        waitPickup()
+        pickup.assertIsNotSelected().performClick().assertIsSelected()
+        visibleAsset("L-TODAY")
+        pickup.performScrollTo().performClick().assertIsNotSelected()
+        visibleAsset("L-OVERDUE")
+        visibleAsset("L-TODAY", 1)
+    }
+
+    @Test @Config(qualifiers = "ar-ldrtl-w360dp-h900dp")
+    fun pickupsTodayChipWrapsAndRemainsReachableAtLargeArabicText() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        seedPickupInventory()
+        val loans = com.example.data.LoanRepository(db)
+        val reservations = com.example.data.ReservationRepository(db)
+        val financials = com.example.data.FinancialsRepository(db)
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale = 2f),
+                com.example.ui.screens.LocalLoanRepository provides loans,
+                com.example.ui.screens.LocalReservationRepository provides reservations,
+                com.example.ui.screens.LocalFinancialsRepository provides financials,
+                com.example.ui.screens.LocalLicenseToday provides { "2027-01-10" }
+            ) { MyApplicationTheme(darkTheme = true) { com.example.ui.screens.AssetListScreen(viewModel, {}, {}) } }
+        }
+        val tag = "filter_pickups_today_chip"
+        val expected = context.getString(R.string.filter_pickups_today_count, 1)
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag(tag) and hasText(expected, substring = false))
+                .fetchSemanticsNodes().size == 1
+        }
+        val chip = composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        fun assertReadable() {
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNode(hasText(expected, substring = false) and hasAnyAncestor(hasTestTag(tag)),
+                useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action ->
+                assertTrue(action(layouts))
+            }
+            assertTrue("Pickup label layouts: ${layouts.map {
+                "size=${it.size}, constraints=${it.layoutInput.constraints}, lines=${it.lineCount}, overflow=${it.hasVisualOverflow}"
+            }}", layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
+        }
+        assertReadable()
+        chip.performClick().assertIsSelected().assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        assertReadable()
+        chip.performClick().assertIsNotSelected().assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        assertReadable()
+        composeRule.onNodeWithTag("filter_overdue_returns_chip").performScrollTo().assertIsDisplayed().assertIsNotSelected()
     }
 
     @Test @Config(qualifiers = "en-w360dp-h800dp")
