@@ -285,27 +285,83 @@ class OfflineEmulatorTest {
         // Do not send a screen touch while another system window owns input. Wait for the
         // actual app window to regain focus, then route a touch to the visible editor.
         fun tapLocation(): String {
-            location.performScrollTo().assertIsDisplayed()
-            val bounds = location.fetchSemanticsNode().boundsInWindow
-            val point = androidx.compose.ui.geometry.Offset(
-                bounds.left + 34f * pixelsPerDp, bounds.top + 32f * pixelsPerDp
-            )
-            assertTrue("Destination touch must be inside the visible editor", bounds.contains(point))
-            val (windowOrigin, visibleFrame) = ui.runOnIdle {
-                val decor = ui.activity.window.decorView
-                val onScreen = IntArray(2)
-                val inWindow = IntArray(2)
-                decor.getLocationOnScreen(onScreen)
-                decor.getLocationInWindow(inWindow)
-                val visible = android.graphics.Rect()
-                decor.getWindowVisibleDisplayFrame(visible)
-                intArrayOf(onScreen[0] - inWindow[0], onScreen[1] - inWindow[1]) to visible
+            // Bounds from semantics are clipped by the Compose viewport; a displayed node
+            // may expose only its supporting text or a small strip during IME/scroll layout.
+            // Keep the original field-interior target when usable, but calculate it from the
+            // unclipped editor and sample the actual visible intersection in window coordinates.
+            data class TouchGeometry(
+                val bounds: androidx.compose.ui.geometry.Rect,
+                val raw: androidx.compose.ui.geometry.Rect,
+                val origin: IntArray,
+                val frame: android.graphics.Rect
+            ) {
+                // The tagged single-line OutlinedTextField includes its supporting text.
+                // Limit the target to the first 56dp of the raw field, above that text,
+                // and keep an interior margin from the floating label and bottom border.
+                val editor = androidx.compose.ui.geometry.Rect(
+                    raw.left, raw.top + 8f * pixelsPerDp,
+                    raw.right, minOf(raw.bottom, raw.top + 56f * pixelsPerDp)
+                )
+                val safe = androidx.compose.ui.geometry.Rect(
+                    maxOf(bounds.left, editor.left, (frame.left - origin[0]).toFloat()),
+                    maxOf(bounds.top, editor.top, (frame.top - origin[1]).toFloat()),
+                    minOf(bounds.right, editor.right, (frame.right - origin[0]).toFloat()),
+                    minOf(bounds.bottom, editor.bottom, (frame.bottom - origin[1]).toFloat())
+                )
+                // Require a usable interior, not a one-pixel intersection. The original
+                // 34dp × 32dp offset required at least this much visible space.
+                val usable = safe.width > 34f * pixelsPerDp && safe.height > 32f * pixelsPerDp
+                val point = if (usable) androidx.compose.ui.geometry.Offset(
+                    (raw.left + 34f * pixelsPerDp).coerceIn(safe.left + 4f * pixelsPerDp, safe.right - 4f * pixelsPerDp),
+                    (raw.top + 32f * pixelsPerDp).coerceIn(safe.top + 4f * pixelsPerDp, safe.bottom - 4f * pixelsPerDp)
+                ) else null
+                fun describe() = "bounds=$bounds raw=$raw editor=$editor safe=$safe point=$point " +
+                    "origin=${origin.contentToString()} visibleFrame=$frame density=$pixelsPerDp"
             }
-            val x = point.x + windowOrigin[0]
-            val y = point.y + windowOrigin[1]
-            val geometry = "bounds=$bounds touch=($x,$y) visibleFrame=$visibleFrame"
+            fun measure(): TouchGeometry {
+                val field = location.fetchSemanticsNode()
+                return ui.runOnIdle {
+                    val decor = ui.activity.window.decorView
+                    val onScreen = IntArray(2)
+                    val inWindow = IntArray(2)
+                    decor.getLocationOnScreen(onScreen)
+                    decor.getLocationInWindow(inWindow)
+                    val visible = android.graphics.Rect()
+                    decor.getWindowVisibleDisplayFrame(visible)
+                    val position = field.positionInWindow
+                    val raw = androidx.compose.ui.geometry.Rect(
+                        position.x, position.y,
+                        position.x + field.size.width, position.y + field.size.height
+                    )
+                    TouchGeometry(field.boundsInWindow, raw,
+                        intArrayOf(onScreen[0] - inWindow[0], onScreen[1] - inWindow[1]), visible)
+                }
+            }
+            var lastMeasurement: TouchGeometry? = null
+            val measured = try {
+                location.performScrollTo()
+                ui.waitUntil(8000) {
+                    measure().also { lastMeasurement = it }.usable
+                }
+                location.assertIsDisplayed()
+                measure().also { lastMeasurement = it }
+            } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+                // Do not enter the existing post-injection keyboard Next fallback
+                // if a real touch has not even been possible.
+                throw AssertionError(
+                    "No usable visible destination editor: ${lastMeasurement?.describe() ?: "not measured"}", failure
+                )
+            }
+            val point = measured.point ?: throw AssertionError(
+                "Destination geometry changed before touch: ${measured.describe()}"
+            )
+            val x = point.x + measured.origin[0]
+            val y = point.y + measured.origin[1]
+            val geometry = "${measured.describe()} touch=($x,$y)"
+            assertTrue("Destination touch must be inside the visible editor: $geometry",
+                measured.bounds.contains(point) && measured.editor.contains(point) && measured.safe.contains(point))
             assertTrue("Destination lies outside visible window: $geometry",
-                visibleFrame.contains(x.toInt(), y.toInt()))
+                measured.frame.contains(x.toInt(), y.toInt()))
             if (!appWindowFocused()) {
                 throw AssertionError("App lost Android focus before destination touch: ${windowFocusEvidence()}")
             }
