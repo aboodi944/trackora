@@ -204,7 +204,9 @@ class InventorySortRobolectricTest {
             val layouts = mutableListOf<TextLayoutResult>()
             ui.onNode(hasText(label, substring = false) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action -> assertTrue(action(layouts)) }
-            assertTrue("Unreadable $tag, bounds=${node.getUnclippedBoundsInRoot()}, layouts=${layouts.map { it.size }}",
+            assertTrue("Unreadable $tag, bounds=${node.getUnclippedBoundsInRoot()}, layouts=" +
+                layouts.map { "size=${it.size}, constraints=${it.layoutInput.constraints}, " +
+                    "overflow=(${it.didOverflowWidth},${it.didOverflowHeight}), lines=${it.lineCount}" },
                 layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow })
         }
         awaitScope(model, a, model.inventoryState.value.generation, setOf("TAG-10", "TAG-2", "TAG-001", "ARCHIVED"))

@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AssetEntity
@@ -113,9 +114,20 @@ internal fun sortInventoryAssets(assets: List<AssetEntity>, sort: InventorySort)
     }
 
 @Composable
-internal fun InventorySortButton(current: InventorySort, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun InventorySortButton(
+    current: InventorySort,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    boundedLabel: Boolean = false
+) {
     TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).testTag("inventory_sort_button")) {
-        Text(stringResource(R.string.inventory_sort_summary, stringResource(current.labelRes)), softWrap = true)
+        Text(
+            stringResource(R.string.inventory_sort_summary, stringResource(current.labelRes)),
+            modifier = if (boundedLabel) Modifier.fillMaxWidth() else Modifier,
+            textAlign = TextAlign.Center,
+            softWrap = true,
+            maxLines = Int.MAX_VALUE
+        )
     }
 }
 
