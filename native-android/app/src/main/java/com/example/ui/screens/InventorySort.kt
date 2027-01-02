@@ -10,7 +10,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,6 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -118,9 +124,11 @@ internal fun InventorySortButton(
     current: InventorySort,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    boundedLabel: Boolean = false
+    boundedLabel: Boolean = false,
+    expanded: Boolean = false
 ) {
-    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).testTag("inventory_sort_button")) {
+    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)
+        .testTag("inventory_sort_button").semantics { selected = expanded }) {
         Text(
             stringResource(R.string.inventory_sort_summary, stringResource(current.labelRes)),
             modifier = if (boundedLabel) Modifier.fillMaxWidth() else Modifier,
@@ -131,22 +139,32 @@ internal fun InventorySortButton(
     }
 }
 
+// Keep this chooser in the inventory's existing composition/window. A bounded
+// scroll region keeps the three options and Cancel reachable at large font sizes.
 @Composable
-internal fun InventorySortDialog(
+internal fun InventorySortChooser(
     current: InventorySort,
     onSelect: (InventorySort) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.testTag("inventory_sort_dialog"),
-        title = { Text(stringResource(R.string.inventory_sort_title)) },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState()).selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("inventory_sort_chooser"),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)
+                .verticalScroll(rememberScrollState()).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                stringResource(R.string.inventory_sort_title),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.fillMaxWidth().semantics { heading() },
+                softWrap = true
+            )
+            Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
                 InventorySort.entries.forEach { option ->
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -166,13 +184,11 @@ internal fun InventorySortDialog(
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .testTag("inventory_sort_cancel")) {
-                Text(stringResource(R.string.scan_cancel))
+                Text(stringResource(R.string.scan_cancel), modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center, softWrap = true)
             }
         }
-    )
+    }
 }

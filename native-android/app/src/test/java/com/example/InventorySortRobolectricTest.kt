@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -42,6 +43,8 @@ class InventorySortRobolectricTest {
     private val a = WorkspaceScope.DEFAULT
     private val b = WorkspaceScope.GUEST
     private val buttonTag = "inventory_sort_button"
+    private val chooserTag = "inventory_sort_chooser"
+    private val mounted = mutableStateOf(true)
 
     @get:Rule
     val rules: TestRule = RuleChain.outerRule(object : ExternalResource() {
@@ -88,7 +91,9 @@ class InventorySortRobolectricTest {
                 LocalReservationRepository provides reservations,
                 LocalLicenseToday provides { "2027-01-10" }
             ) {
-                MyApplicationTheme(darkTheme = large) { AssetListScreen(model, {}, {}) }
+                MyApplicationTheme(darkTheme = large) {
+                    if (mounted.value) AssetListScreen(model, {}, {})
+                }
             }
         }
     }
@@ -116,11 +121,21 @@ class InventorySortRobolectricTest {
 
     private fun choose(previous: InventorySort, next: InventorySort) {
         ui.onNodeWithTag(buttonTag).performScrollTo().assertIsDisplayed().assertTextEquals(summary(previous)).performClick()
-        ui.onNodeWithTag("inventory_sort_dialog").assertIsDisplayed()
+        ui.onNodeWithTag(chooserTag).assertIsDisplayed()
         ui.onNodeWithTag("inventory_sort_${previous.name}").performScrollTo().assertIsSelected()
         ui.onNodeWithTag("inventory_sort_${next.name}").performScrollTo().assertIsDisplayed().performClick()
-        ui.onNodeWithTag("inventory_sort_dialog").assertDoesNotExist()
-        ui.onNodeWithTag(buttonTag).assertTextEquals(summary(next))
+        ui.onNodeWithTag(chooserTag).assertDoesNotExist()
+        ui.onNodeWithTag(buttonTag).assertTextEquals(summary(next)).assertIsNotSelected()
+    }
+
+    // Explicitly dispose the screen's collectors before the existing outer rule clears
+    // the ViewModelStore and Room. No global timeout/idling or animation policy changes.
+    private fun finishScreen() {
+        ui.onNodeWithTag(chooserTag).assertDoesNotExist()
+        ui.waitForIdle()
+        ui.runOnIdle { mounted.value = false }
+        ui.waitForIdle()
+        ui.onNodeWithTag(buttonTag).assertDoesNotExist()
     }
 
     private fun assertOrder(vararg tags: String) {
@@ -169,7 +184,14 @@ class InventorySortRobolectricTest {
         ui.onNodeWithTag("filter_active_chip").performScrollTo().performClick()
         ui.onNodeWithTag(buttonTag).performScrollTo().assertTextEquals(summary(InventorySort.TAG_ASC)).performClick()
         ui.onNodeWithTag("inventory_sort_TAG_ASC").assertIsSelected()
-        ui.onNodeWithTag("inventory_sort_cancel").performClick()
+        ui.onNodeWithTag("inventory_sort_cancel").performScrollTo().assertIsDisplayed().performClick()
+        ui.onNodeWithTag(chooserTag).assertDoesNotExist()
+        ui.onNodeWithTag(buttonTag).assertTextEquals(summary(InventorySort.TAG_ASC)).assertIsNotSelected()
+        // Reopening and toggling the trigger is another non-mutating dismissal.
+        ui.onNodeWithTag(buttonTag).performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithTag(chooserTag).assertIsDisplayed()
+        ui.onNodeWithTag(buttonTag).performClick().assertIsNotSelected()
+        ui.onNodeWithTag(chooserTag).assertDoesNotExist()
         assertOrder("TAG-001", "TAG-2")
 
         val generation = model.inventoryState.value.generation
@@ -191,6 +213,7 @@ class InventorySortRobolectricTest {
         awaitScope(model, a, generation + 2, aTags)
         assertOrder("TAG-10", "TAG-2", "TAG-001")
         ui.onNodeWithTag("asset_item_GUEST-10").assertDoesNotExist()
+        finishScreen()
     }
 
     @Test @Config(qualifiers = "ar-ldrtl-w360dp-h900dp")
@@ -217,7 +240,8 @@ class InventorySortRobolectricTest {
         }
         ui.onNodeWithTag("inventory_sort_RECENTLY_UPDATED").assertIsSelected()
         ui.onNodeWithTag("inventory_sort_TAG_DESC").performScrollTo().performClick()
-        ui.onNodeWithTag("inventory_sort_dialog").assertDoesNotExist()
+        ui.onNodeWithTag(chooserTag).assertDoesNotExist()
         readable(buttonTag, summary(InventorySort.TAG_DESC))
+        finishScreen()
     }
 }
