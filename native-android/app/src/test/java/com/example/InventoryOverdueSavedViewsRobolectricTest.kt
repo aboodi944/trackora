@@ -141,8 +141,33 @@ class InventoryOverdueSavedViewsRobolectricTest {
                 stage = "$step / bring saved views button into viewport"
                 ui.onNodeWithTag("saved_views_button").performScrollTo().assertIsDisplayed()
                 ui.waitForIdle()
-                stage = "$step / invoke saved views"
-                click("saved_views_button")
+                stage = "$step / invoke saved views with controlled frame"
+                // Opening the separate Dialog requires both Compose frames and Android
+                // window layout. The previous run got stuck in automatic frame pumping
+                // until Robolectric's idling timeout before any dialog assertion.
+                // Drive a bounded frame sequence, then restore and require normal idle.
+                val clock = ui.mainClock
+                val previousAutoAdvance = clock.autoAdvance
+                try {
+                    clock.autoAdvance = false
+                    ui.onNodeWithTag("saved_views_button").assertIsDisplayed().assertIsEnabled()
+                        .performSemanticsAction(SemanticsActions.OnClick)
+                    stage = "$step / first dialog frame and window layout"
+                    clock.advanceTimeByFrame()
+                    ui.waitForIdle()
+                    stage = "$step / finish dialog transition frames"
+                    // Virtual Compose time, not a wall-clock delay.
+                    repeat(24) {
+                        clock.advanceTimeByFrame()
+                        ui.waitForIdle()
+                    }
+                    stage = "$step / verify dialog on controlled clock"
+                    ui.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
+                } finally {
+                    clock.autoAdvance = previousAutoAdvance
+                }
+                stage = "$step / require normal idle after dialog open"
+                ui.waitForIdle()
                 stage = "$step / verify modal visible"
                 ui.onNodeWithTag("saved_views_dialog").assertIsDisplayed()
             }

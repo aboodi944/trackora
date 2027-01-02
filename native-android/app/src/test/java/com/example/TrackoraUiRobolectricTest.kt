@@ -1159,9 +1159,26 @@ class TrackoraUiRobolectricTest {
             viewModel.setWorkspace(opened.scope)
             assertEquals(generation + 2L, viewModel.inventoryState.value.generation)
         }
+        // A -> B -> A returns to the same count. The old rendered chip may
+        // still report 1 while its selected state belongs to the old generation.
+        // Require the actual cleared selection, count and reopened inventory together.
+        val reopenedGeneration = generation + 2L
+        val expected = context.getString(R.string.filter_overdue_returns_count, 1)
+        composeRule.waitUntil(10_000) {
+            val cleared = composeRule.onAllNodes(
+                hasTestTag(chipTag) and hasText(expected, substring = false) and
+                    androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.Selected, false)
+            ).fetchSemanticsNodes().size == 1
+            val current = viewModel.inventoryState.value
+            cleared && current.scope == opened.scope && current.generation == reopenedGeneration &&
+                current.assets.all { it.workspaceId == opened.scope.id } &&
+                current.assets.filterNot { it.isArchived }.map { it.assetTag }.toSet() ==
+                    setOf("L-OVERDUE", "L-TODAY") && current.assets.any { it.isArchived && it.assetTag == "L-ARCHIVED" }
+        }
         waitCount(1)
         chip.assertIsNotSelected()
         visibleAsset("L-TODAY")
+        composeRule.onNodeWithTag("asset_item_L-GUEST").assertDoesNotExist()
     }
 
     @Test @Config(qualifiers = "ar-ldrtl-w360dp-h900dp")
